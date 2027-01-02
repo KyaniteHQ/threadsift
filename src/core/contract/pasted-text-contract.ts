@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isLongerThan } from "./encoding.ts";
+import { fencedText } from "./fenced-text.ts";
 import type { Source } from "./item-contract.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -11,12 +12,7 @@ export function exceedsPastedText(text: string): boolean {
 }
 
 export function postMarkdown(source: Source | undefined, text: string): string {
-  if (source !== "reddit") return text;
-
-  const ticks = text.split(/[^`]+/u).reduce((most, run) => (run.length > most.length ? run : most));
-  const fence = `\`\`\`${ticks}`;
-
-  return `${fence}\n${text}\n${fence}`;
+  return source === "reddit" ? fencedText(text) : text;
 }
 
 export const PastedTextSchema = z.object({

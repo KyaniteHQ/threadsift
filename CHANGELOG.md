@@ -208,6 +208,7 @@
 - A shared or listed link keeps a closing bracket that belongs to it, as in `https://en.wikipedia.org/wiki/Mercury_(planet)`.
 - A GitHub page outside every repository, such as an advisory, a Git guide or a page of the Trust Center, is saved with its title and text, where it was taken for a repository that does not exist. To repair an Item saved before, save its link again. The title of a page that the Extension or an agent sends is shortened after 1,024 characters, as the title of a page that Threadsift reads itself.
 - An issue, a pull request or a file in a public GitHub repository is saved with its own text, where it got the README and the stars of its repository. To repair an Item saved before, save its link again. A page in a private repository is still saved as a link without text.
+- A file of code in a public GitHub repository is saved as one block of code, with its indentation and every line, and a file under 100 words or too long for GitHub's page has a text too. Before, each line number stood on a line of its own, and the text ended after 1,000 lines. To repair an Item saved before, save its link again or refresh it. A Highlight within one line keeps its place. One over several lines, or on words that the text holds more than once, keeps its quote and is marked as no longer found. A file over 512 KB or 20,000 lines is saved as before, and when a file cannot be read later, its Item keeps the code it has.
 - Short links of 13 more services, such as `amzn.to`, `goo.gl` and `spoti.fi`, are opened to the page they lead to before they are saved.
 - A page with more than 8 MiB of text is saved with its title only, and an Item that held a text keeps it. Before, the Export held such a text and a Restore dropped it without a word.
 - One stored text or image that is lost no longer stops every Export. The Export finishes and names the Items that miss a file. A Daily copy still counts as failed then, and says which Items it is about.
@@ -303,6 +304,7 @@
 - **Remove** on a Waiting link waits 8 seconds and offers **Undo** in its row and in a message, as **Delete** does on an Item. Before, the link was gone at once. Closing the tab removes it at once.
 - On a phone the Waiting links are folded under **Show links**, where they filled the first screen. An open list folds again, at every width.
 - The library list shows new links and loads more while a very large import is worked through. Before, with many pages loaded, it stood still until the import ended or you reloaded the page.
+- A pasted link, or a new address from **Fix address**, is no longer lost when its save fails after you opened another page. A message names the link, with **Try again** where a new try can help.
 - With thousands of Waiting links the library loads 50 of them at a time, with **Show more**, where it loaded and drew all of them again every minute. The number still counts all, and **Try all again** still tries all.
 - **Show all items** also clears the filters, and **Clear filters** stays when nothing matches.
 - Control or Command with K no longer leaves Settings or the Highlights while you type in a field.

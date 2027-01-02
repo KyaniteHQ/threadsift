@@ -8,6 +8,7 @@ import type { Ending, Progress } from "./batch-run.ts";
 import { forgetRun, keepRun, newRun, whenLeft, whileItRuns } from "./link-runs.ts";
 import type { LinkRun } from "./link-runs.ts";
 import type { SetShown } from "./shown.ts";
+import { forgetUnsaved } from "./unsaved-link.ts";
 
 interface ManyInputs {
   readonly setShown: SetShown;
@@ -42,6 +43,7 @@ export function useManyLinks({ setShown, numbered, landed, settled }: ManyInputs
   const send = useCallback<SendMany>(
     async (links, from) => {
       waitingRemovals.keepSaved(links);
+      for (const link of links) forgetUnsaved(link);
 
       const signal = ticket.take();
       const seq = numbered();
