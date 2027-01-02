@@ -82,7 +82,7 @@ describe("the text of the Reader", () => {
 
   it("draws the start of a very long text first, and then all of it", async () => {
     const paragraphs = "Words of a very long page.\n\n".repeat(5000);
-    const referring = `${paragraphs}[one]: https://example.com/one\n`;
+    const referring = `${paragraphs}> [one]: https://example.com/one\n`;
     vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 0));
     vi.stubGlobal("cancelAnimationFrame", clearTimeout);
 
@@ -95,7 +95,7 @@ describe("the text of the Reader", () => {
       const arrival = { place: null, waiting: () => waits, end: () => {} };
 
       const Probe = () => {
-        draws(useStartFirst(text));
+        draws(useStartFirst(text).shown);
 
         return null;
       };

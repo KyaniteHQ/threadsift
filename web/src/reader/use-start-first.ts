@@ -7,17 +7,22 @@ const LONG_TEXT = 100_000;
 
 const START = 24_000;
 
-const REFERENCE = /^ {0,3}\[[^\]\n]+\]:/mu;
+const REFERENCE = /^[ \t>*+\d.)-]*\[[^\]\n]+\]:/mu;
 
-function startOf(text: string): string | null {
+interface Start {
+  readonly of: string;
+  readonly text: string;
+}
+
+function startOf(text: string): Start | null {
   if (text.length < LONG_TEXT || REFERENCE.test(text)) return null;
 
   const end = text.lastIndexOf("\n\n", START);
 
-  return end === -1 ? null : text.slice(0, end);
+  return end === -1 ? null : { of: text, text: text.slice(0, end) };
 }
 
-export function useStartFirst(text: string): string {
+export function useStartFirst(text: string): Readonly<{ shown: string; isWhole: boolean }> {
   const { waiting } = useArrival();
   const [start, setStart] = useState(() => (waiting() ? null : startOf(text)));
 
@@ -35,5 +40,7 @@ export function useStartFirst(text: string): string {
     };
   }, [start]);
 
-  return start ?? text;
+  return start?.of === text
+    ? { shown: start.text, isWhole: false }
+    : { shown: text, isWhole: true };
 }

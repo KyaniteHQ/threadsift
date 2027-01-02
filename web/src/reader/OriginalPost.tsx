@@ -23,10 +23,10 @@ export function OriginalPost({
   text: string;
   onHeadings: ReportHeadings | null;
 }>) {
-  const shown = useStartFirst(postMarkdown(item.source, text));
+  const { shown, isWhole } = useStartFirst(postMarkdown(item.source, text));
 
   return (
-    <section id={id} className="rd-orig">
+    <section id={id} className="rd-orig" aria-busy={!isWhole || undefined}>
       <h2 className="rd-h" tabIndex={-1}>
         {SECTION_TITLES[item.kind]}
       </h2>
