@@ -153,6 +153,21 @@ export async function detailsOfSuppliedPage(
   return articleDetails(await pages.page(page, deadline), url);
 }
 
+export async function detailsOfCode(
+  pages: Readonly<PageReader>,
+  { text, url }: Readonly<Page>,
+  code: string,
+  deadline: AbortSignal,
+): Promise<Concluded> {
+  return titleOnly(await pages.title(pages.readablePart(text), deadline), {
+    kind: "article",
+    postText: code,
+    postedAt: null,
+    images: [],
+    url,
+  });
+}
+
 async function readWithinLimits(
   pages: Readonly<PageReader>,
   { text, url }: Readonly<Page>,

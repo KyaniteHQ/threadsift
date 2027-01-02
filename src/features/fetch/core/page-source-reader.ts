@@ -3,8 +3,10 @@ import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import { SMALL_POLICY } from "../../../core/kernel/fetch-policies.ts";
 import type { PageReader } from "../../../core/kernel/page-reader.ts";
+import { codeOfGithubFile } from "../../github/core/github-file.ts";
 import {
   NOT_REQUESTED,
+  detailsOfCode,
   detailsOfPage,
   detailsOfSuppliedPage,
   fetchedOf,
@@ -33,7 +35,13 @@ export const pageSourceReader: SourceReader = {
         { ...SMALL_POLICY, htmlMaxBytes: pages.maxHtmlBytes },
         deadline,
       ),
-      (page) => detailsOfPage(pages, page, parseLink(address), deadline),
+      async (page) => {
+        const code = await codeOfGithubFile(network, page.url, deadline);
+
+        return code === null
+          ? detailsOfPage(pages, page, parseLink(address), deadline)
+          : detailsOfCode(pages, page, code, deadline);
+      },
       "redirect-stopped",
     );
   },
