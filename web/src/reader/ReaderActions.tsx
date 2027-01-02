@@ -63,15 +63,17 @@ export function ReaderActions({
   look,
   panel,
   listsComments,
+  toMine,
 }: Readonly<{
   item: Item;
   controls: ReaderControls;
   look: Look;
   panel: PanelState;
   listsComments: boolean;
+  toMine: boolean;
 }>) {
   const { commentCount } = item;
-  const jumps = !listsComments && commentCount !== null && commentCount.shown > 0;
+  const toComments = !listsComments && commentCount !== null && commentCount.shown > 0;
 
   return (
     <div className="rd-actions">
@@ -82,7 +84,7 @@ export function ReaderActions({
       )}
       <LookPanel look={look} panel={panel} />
       <OriginalLink item={item} />
-      <ReaderMore item={item} jumps={jumps} remove={remove} />
+      <ReaderMore item={item} toComments={toComments} toMine={toMine} remove={remove} />
     </div>
   );
 }

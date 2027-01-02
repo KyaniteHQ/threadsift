@@ -26,19 +26,23 @@ export function handOverFocus(to: HTMLElement): void {
 
 const pending = new WeakMap<Element, () => void>();
 
-function headingIn(reader: Element): HTMLElement | null {
-  return reader.querySelector<HTMLElement>(".rd-comments .rd-h");
+const PARTS = { comments: ".rd-comments .rd-h", mine: ".rd-mine .rd-h" } as const;
+
+export type ReaderPart = keyof typeof PARTS;
+
+function headingIn(reader: Element, part: ReaderPart): HTMLElement | null {
+  return reader.querySelector<HTMLElement>(PARTS[part]);
 }
 
 function isLoading(reader: Element): boolean {
   return reader.querySelector(".rd-loading") !== null;
 }
 
-function jumpWhenRendered(reader: Element): void {
+function jumpWhenRendered(reader: Element, part: ReaderPart): void {
   pending.get(reader)?.();
 
   const observer = new MutationObserver(() => {
-    const heading = headingIn(reader);
+    const heading = headingIn(reader, part);
 
     if (heading === null && isLoading(reader)) return;
 
@@ -62,13 +66,13 @@ function jumpWhenRendered(reader: Element): void {
   observer.observe(reader, { childList: true, subtree: true });
 }
 
-export function jumpToComments(from: HTMLElement): void {
+export function jumpToPart(from: HTMLElement, part: ReaderPart): void {
   const reader = from.closest(".reader");
 
   if (reader === null) return;
 
-  const heading = headingIn(reader);
+  const heading = headingIn(reader, part);
 
   if (heading !== null) scrollAndFocus(heading, "start");
-  else if (isLoading(reader)) jumpWhenRendered(reader);
+  else if (isLoading(reader)) jumpWhenRendered(reader, part);
 }

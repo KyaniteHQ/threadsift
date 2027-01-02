@@ -18,6 +18,7 @@ export function useRoot(initial: Settings, database: string | null) {
     },
     narrow,
     single: bands.includes("single"),
+    medium: bands.includes("medium"),
     wide: bands.includes("wide"),
     ...look,
   };

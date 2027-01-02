@@ -1,6 +1,6 @@
 import type { RefCallback } from "react";
 
-import { handOverFocus } from "./jump-to-comments.ts";
+import { handOverFocus } from "./jump-to-part.ts";
 
 export const focusHeir: RefCallback<HTMLElement> = (control) => () => {
   if (control?.contains(document.activeElement) === true) {

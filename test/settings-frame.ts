@@ -13,6 +13,7 @@ const LOOK = {
   ready: true,
   narrow: false,
   single: false,
+  medium: false,
   wide: true,
   settings: DEFAULTS,
   unsaved: [],

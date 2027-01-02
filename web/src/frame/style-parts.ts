@@ -16,6 +16,6 @@ export function stylePartsOf({
     filterDialog: wide || style === "gallery",
     railLast: style === "field" && !wide,
     peek: style === "gallery" && !single,
-    pictureFirst: style === "gallery" || single,
+    pictureFirst: style === "gallery" || style === "desk" || single,
   };
 }

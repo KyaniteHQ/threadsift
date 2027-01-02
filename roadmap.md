@@ -50,7 +50,7 @@ They wait for nothing above, except where a line says so.
 
 ## Questions for the owner
 
-- **Layouts, in a session of their own:** one shared layout for every Style, drawn with Tailwind CSS alone? A parked draft exists. Until then every screen stays as it is.
+- **Layouts, in a session of their own:** one shared layout for every Style, drawn with Tailwind CSS alone? A parked draft exists. The Reader already shares its columns, and each Style draws its own head. Until then every other screen stays as it is.
 - **Posts from X on a touch screen:** X asks that [the empty space around the text and the author opens the post on X](https://docs.x.com/developer-terms/display-requirements). In the Reader a tap beside the text would then leave the app. Follow the rule?
 
 ## After v1

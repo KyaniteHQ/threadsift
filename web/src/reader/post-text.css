@@ -40,10 +40,10 @@
   margin-top: 0.4em;
 }
 .md .h-2 {
-  font-size: min(1.25em, max(var(--t-read), calc(var(--t-h2) * 0.96)));
+  font-size: min(1.25em, max(var(--t-read), calc(var(--t-h2) * 0.9)));
 }
 .md .h-3 {
-  font-size: min(1.08em, max(var(--t-read), calc(var(--t-h2) * 0.88)));
+  font-size: min(1.08em, max(var(--t-read), calc(var(--t-h2) * 0.82)));
 }
 .app .md .h:focus {
   outline: none;

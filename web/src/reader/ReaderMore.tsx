@@ -1,30 +1,53 @@
 import { useCallback, useRef } from "react";
-import type { ReactNode, RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { COMMENTS_TITLE } from "../../../src/core/contract/reader-text.ts";
 import { useVisitor } from "../data/database-context.ts";
 import { Menu, MenuAction, MenuPopup, MenuTrigger } from "../frame/Menu.tsx";
 import { DELETE_LABEL } from "../store/delete-text.ts";
-import { jumpToComments } from "./jump-to-comments.ts";
+import { jumpToPart } from "./jump-to-part.ts";
+import type { ReaderPart } from "./jump-to-part.ts";
 import { useArrival } from "./place-arrival.ts";
-import { MORE_LABEL } from "./reader-text.ts";
+import { MINE_LABEL, MORE_LABEL } from "./reader-text.ts";
 
-function MoreMenu({
-  trigger,
-  jumps,
-  children,
+const PART_LABELS = { comments: COMMENTS_TITLE, mine: MINE_LABEL } as const;
+
+function Jump({ part, go }: Readonly<{ part: ReaderPart; go: (part: ReaderPart) => void }>) {
+  const run = useCallback(() => {
+    go(part);
+  }, [go, part]);
+
+  return <MenuAction run={run}>{PART_LABELS[part]}</MenuAction>;
+}
+
+export function ReaderMore({
+  item,
+  toComments,
+  toMine,
+  remove,
 }: Readonly<{
-  trigger: RefObject<HTMLButtonElement | null>;
-  jumps: boolean;
-  children?: ReactNode;
+  item: Item;
+  toComments: boolean;
+  toMine: boolean;
+  remove: (item: Item) => void;
 }>) {
+  const visitor = useVisitor();
+  const trigger = useRef<HTMLButtonElement>(null);
   const { end } = useArrival();
 
-  const jump = useCallback(() => {
-    end();
-    if (trigger.current !== null) jumpToComments(trigger.current);
-  }, [end, trigger]);
+  const go = useCallback(
+    (part: ReaderPart) => {
+      end();
+      if (trigger.current !== null) jumpToPart(trigger.current, part);
+    },
+    [end],
+  );
+
+  const deleteIt = useCallback(() => {
+    remove(item);
+  }, [item, remove]);
+
+  if (visitor && !toComments && !toMine) return null;
 
   return (
     <Menu>
@@ -32,37 +55,10 @@ function MoreMenu({
         {MORE_LABEL}
       </MenuTrigger>
       <MenuPopup>
-        {jumps ? <MenuAction run={jump}>{COMMENTS_TITLE}</MenuAction> : null}
-        {children}
+        {toComments ? <Jump part="comments" go={go} /> : null}
+        {toMine ? <Jump part="mine" go={go} /> : null}
+        {visitor ? null : <MenuAction run={deleteIt}>{DELETE_LABEL}</MenuAction>}
       </MenuPopup>
     </Menu>
   );
-}
-
-interface MoreProps {
-  readonly item: Item;
-  readonly jumps: boolean;
-  readonly remove: (item: Item) => void;
-}
-
-function OwnerMore({ item, jumps, remove }: MoreProps) {
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  const deleteIt = useCallback(() => {
-    remove(item);
-  }, [item, remove]);
-
-  return (
-    <MoreMenu trigger={trigger} jumps={jumps}>
-      <MenuAction run={deleteIt}>{DELETE_LABEL}</MenuAction>
-    </MoreMenu>
-  );
-}
-
-export function ReaderMore(props: MoreProps) {
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  if (!useVisitor()) return <OwnerMore {...props} />;
-
-  return props.jumps ? <MoreMenu trigger={trigger} jumps /> : null;
 }
