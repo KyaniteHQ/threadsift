@@ -1,7 +1,8 @@
 import { vi } from "vitest";
 import type { TestContext } from "vitest";
 
-import { WaitingLinksSchema } from "../src/core/contract/waiting-contract.ts";
+import { WaitingLinksSchema, WaitingPageSchema } from "../src/core/contract/waiting-contract.ts";
+import type { WaitingLink, WaitingPage } from "../src/core/contract/waiting-contract.ts";
 import { sweepWaitingLinks } from "../src/features/paste/core/waiting-sweep.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -37,8 +38,27 @@ export async function instanceBefore(t: TestContext, hosts: ReadonlyArray<string
 export const save = (instance: Instance, url: string, replaces?: string) =>
   instance.send("POST", "/api/v1/items", replaces === undefined ? { url } : { url, replaces });
 
-export const waitingLinks = async (instance: Instance) =>
-  (await instance.read("GET", "/api/waiting-links", WaitingLinksSchema)).links;
+export const waitingPageAfter = (instance: Instance, cursor: string) =>
+  instance.read("GET", `/api/waiting-links?cursor=${cursor}`, WaitingPageSchema);
+
+export async function waitingLinks(instance: Instance): Promise<ReadonlyArray<WaitingLink>> {
+  const all: Array<WaitingLink> = [];
+  let read: WaitingPage = await instance.read("GET", "/api/waiting-links", WaitingLinksSchema);
+
+  all.push(...read.links);
+
+  while (read.next !== null) {
+    read = await waitingPageAfter(instance, read.next);
+    all.push(...read.links);
+  }
+
+  return all;
+}
+
+export const numberedLink = (number: number) => `https://late.test/${String(number)}`;
+
+export const waitingFrom = (first: number, last: number) =>
+  `with recursive n(i) as (select ${String(first)} union all select i + 1 from n where i < ${String(last)}) insert into waiting_links (normalized_url, typed_url, state, next_try_at) select 'https://late.test/' || i, 'https://late.test/' || i, 'unopened', 99999999999999 from n`;
 
 export const removed = async (instance: Instance, url: string) => {
   const link = (await waitingLinks(instance)).find((each) => each.url === url);
