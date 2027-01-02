@@ -1,6 +1,12 @@
 const MAX_TABLE_COLUMNS = 1000;
 const MAX_ADDED_CELLS = 10_000;
 
+const ROW_END = "\u2029";
+const CODE = "pre, code";
+const ONE_LINE = "table, a, b, strong, em, i, h1, h2, h3, h4, h5, h6";
+const TABLE_PARTS = "caption, colgroup, col, thead, tbody, tfoot, tr, td, th";
+const EQUATIONS = ".ltx_equation, .ltx_eqn_table, .numblk";
+
 type Span = "colspan" | "rowspan";
 
 interface Row {
@@ -133,4 +139,112 @@ export function fillTableSpans(document: Document): void {
       }
     }
   }
+}
+
+export function markRowEnds(document: Document): void {
+  for (const table of document.querySelectorAll("table")) {
+    if (table.closest(CODE) !== null || table.querySelector(CODE) !== null) continue;
+
+    const rows = rowsOf(table);
+
+    if (rows.some(({ cells }) => cells.length > 1 || cells[0]?.matches("th") === true)) continue;
+
+    rows.find(({ cells }) => cells.length > 0)?.cells[0]?.prepend(ROW_END);
+
+    for (const { cells } of rows) cells[0]?.append(ROW_END);
+  }
+}
+
+function endRows(document: Document): boolean {
+  const walker = document.createTreeWalker(document.body, 4);
+  const ends: Array<Element> = [];
+
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const parent = node.parentElement;
+
+    if (parent !== null && node.textContent?.includes(ROW_END) === true && ends.at(-1) !== parent) {
+      ends.push(parent);
+    }
+  }
+
+  for (const parent of ends) {
+    const isCode = parent.closest(CODE) !== null;
+    const isOneLine = parent.closest(ONE_LINE) !== null;
+
+    const marked = [...parent.childNodes].filter(
+      (node) => node.nodeType === node.TEXT_NODE && node.textContent?.includes(ROW_END) === true,
+    );
+
+    for (const node of marked) {
+      const [first = "", ...rest] = (node.textContent ?? "").split(ROW_END);
+
+      if (isCode || isOneLine) {
+        node.textContent = [first, ...rest].join(isCode ? "\n" : " ");
+        continue;
+      }
+
+      node.before(first, ...rest.flatMap((words) => [document.createElement("p"), words]));
+      node.remove();
+    }
+  }
+
+  return ends.length > 0;
+}
+
+function movedInto(target: Element, source: Element): void {
+  while (source.firstChild !== null) target.append(source.firstChild);
+}
+
+function wordsOutsideCells(table: Element): ReadonlyArray<ChildNode> {
+  const holders = [...table.querySelectorAll("thead, tbody, tfoot, tr")].filter(
+    (part) => part.closest("table") === table,
+  );
+
+  return [table, ...holders].flatMap((holder) => {
+    const parts = new Set<ChildNode>(
+      [...holder.children].filter((child) => child.matches(TABLE_PARTS)),
+    );
+
+    return [...holder.childNodes].filter((node) => !parts.has(node));
+  });
+}
+
+export function unwrapLayoutTables(document: Document): boolean {
+  const hasRowEnds = endRows(document);
+
+  const layouts = [...document.querySelectorAll("table")].filter(
+    (table) =>
+      table.querySelector("table") !== null &&
+      !table.matches(EQUATIONS) &&
+      table.closest(CODE) === null,
+  );
+
+  for (const table of layouts) {
+    const caption = [...table.children].find((child) => child.matches("caption"));
+    const lines = rowsOf(table).map(({ cells }) => {
+      const line = document.createElement("div");
+
+      for (const cell of cells) {
+        line.append(" ");
+        movedInto(line, cell);
+      }
+
+      return line;
+    });
+
+    for (const node of wordsOutsideCells(table)) table.before(node);
+
+    if (caption !== undefined) {
+      const line = document.createElement("div");
+
+      movedInto(line, caption);
+      table.before(line);
+    }
+
+    for (const line of lines) table.before(line);
+
+    table.remove();
+  }
+
+  return hasRowEnds || layouts.length > 0;
 }
