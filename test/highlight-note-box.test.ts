@@ -41,6 +41,8 @@ const [BEFORE = "", AFTER = ""] = textHolding("|").split("|");
 
 const KEPT = "red fox";
 
+const KEPT_EXACTLY = "exact red fox";
+
 const BETWEEN = " and a ";
 
 const FREE = "green owl";
@@ -144,7 +146,8 @@ describe("the note in the box of a Highlight", () => {
         note: null,
         announce: NOTHING,
         actions,
-        exactQuote: (_commentId: string | null, shown: string) => shown,
+        exactQuote: (_commentId: string | null, shown: string) =>
+          shown === KEPT ? KEPT_EXACTLY : shown,
         children: createElement(Words, { free }),
       };
 
@@ -278,6 +281,7 @@ describe("the note in the box of a Highlight", () => {
   it("is shown before the list of Highlights removes it", async (t) => {
     const { notes, writtenElsewhere } = await opened(t);
 
+    assert.equal(page.querySelector(".hl-entry .hl-quote")?.textContent, KEPT_EXACTLY);
     await writtenElsewhere();
     await crossOut();
     await until(() => box()?.textContent.includes(THEIRS) === true);
