@@ -10,6 +10,7 @@ import {
   X_API_POST_MICROS,
   X_CHECK_RETRY_MS,
   batchNeedMicros,
+  postsPaidBy,
 } from "../../../src/core/contract/x-api-contract.ts";
 import type {
   XCheckFailure,
@@ -53,22 +54,22 @@ export const X_API_TEXT = {
   checkLimit: "Daily check limit (USD)",
   checkError: `Enter a daily check limit from ${CHECK_RANGE}. Use a period or comma, with up to 6 decimal places.`,
   checkHelp:
-    "The daily check runs once per UTC day. It removes the content of posts X no longer shows, which leaves link-only items, and rereads edited posts. It reserves {batchPrice} per stored post, then counts what X bills. After an interrupted run, that day’s count can differ from X’s bill. A post deleted up to an hour before the check may stay until the next day. Check now looks for the same posts but not for edits. It costs {price} per post X still shows. Both use the daily check limit, which is separate from the reading limit.",
+    "The daily check runs once per UTC day. It removes the content of posts X no longer shows, which leaves link-only items, and rereads edited posts. It reserves {batchPrice} per stored post, then counts what X bills. After an interrupted run, that day’s count can differ from X’s bill. A post deleted up to an hour before its check may stay until its next check. Check now looks for the same posts but not for edits. It costs {price} per post X still shows. Both use the daily check limit, which is separate from the reading limit.",
   checkNow: "Check now",
   checkingNow: "Checking…",
   checkNeed:
-    "Stored posts: {posts}; the daily check reserves {batchNeed}, and Check now costs at most {need}.",
+    "Stored posts: {posts}. To check all of them, the daily check reserves {batchNeed}, and Check now costs at most {need}.",
   lastCheck: "Last check",
   stateWaiting: "The daily check is waiting for X to finish.",
   stateProgress: "Check now: {looked} of {ids} posts so far",
   stateDone: "{name}: {day}",
+  stateDonePart: "{name}: {day}. {days}",
   stateFailed: "{name}: stopped {day}.",
   doneDetail: "{ids} checked, {removed} removed, {refreshed} refreshed. Finished {when}.",
   failedDetail: "Stopped {when}.",
   partOld:
-    "X didn’t finish in time, so the daily check runs in two parts. This one checked posts older than a year.",
-  partRecent:
-    "X didn’t finish in time, so the daily check runs in two parts. This one checked posts newer than a year.",
+    "X didn’t finish in time, so the daily check was split. This part checked only posts older than a year.",
+  partRecent: "This check went on after the posts that an earlier one checked.",
   retryHourly: `The daily check tries again within ${String(X_CHECK_RETRY_MS / MINUTE_MS)} minutes.`,
   checkRestoring:
     "Check now couldn’t start during a restore. Try again after it finishes, or cancel it under Backup in Settings.",
@@ -211,12 +212,16 @@ export const CHECK_REASONS = {
 
 const CHECK_LIMIT_TEXT = {
   tooSmall: [
-    "The daily check limit is too small for 1 stored X post. Raise it to {limit}.",
-    "The daily check limit is too small for {count} stored X posts. Raise it to {limit}.",
+    "The daily check limit is too small to check your stored X post. Raise it to {limit}.",
+    "The daily check limit is too small to check any X post. Raise it to {limit} to check all {count} each day. From {least}, the check goes over several days.",
   ],
+  tooSmallForMany:
+    "The daily check limit is too small to check any X post. From {least}, the check goes over several days. Even the highest limit, {highest}, doesn’t check all {count} each day.",
   orMore: "{limit} or more",
-  aboveHighest:
-    "{count} stored X posts need more than the highest daily check limit, {highest}. Check now can still check them in parts, up to the limit each day.",
+  overDays:
+    "The daily check limit pays for {paid} of {count} stored X posts a day, so checking all of them takes about {days} days.",
+  allDaily: "A limit of {limit} checks all of them each day.",
+  neverDaily: "Even the highest limit, {highest}, doesn’t check all of them each day.",
   roomAgain: "The daily check limit has room for the next try.",
 } as const;
 
@@ -230,8 +235,40 @@ function limitToSet(needMicros: number): string {
     : xAmount(X_API_CHECK_LIMIT_MAX_MICROS);
 }
 
-export function fitsNoCheckLimit(posts: number): boolean {
+function fitsNoCheckLimit(posts: number): boolean {
   return batchNeedMicros(posts) > X_API_CHECK_LIMIT_MAX_MICROS;
+}
+
+export function overDaysText(posts: number, limitMicros: number): string {
+  const paid = postsPaidBy(limitMicros);
+
+  if (paid === 0 || paid >= posts) return "";
+
+  return [
+    filled(CHECK_LIMIT_TEXT.overDays, {
+      paid: groupedNumber(paid),
+      count: groupedNumber(posts),
+      days: groupedNumber(Math.ceil(posts / paid)),
+    }),
+    fitsNoCheckLimit(posts)
+      ? filled(CHECK_LIMIT_TEXT.neverDaily, { highest: xAmount(X_API_CHECK_LIMIT_MAX_MICROS) })
+      : filled(CHECK_LIMIT_TEXT.allDaily, { limit: limitToSet(batchNeedMicros(posts)) }),
+  ].join(" ");
+}
+
+function tooSmallText(posts: number): string {
+  const least = xAmount(batchNeedMicros(1));
+
+  return fitsNoCheckLimit(posts)
+    ? filled(CHECK_LIMIT_TEXT.tooSmallForMany, {
+        count: groupedNumber(posts),
+        least,
+        highest: xAmount(X_API_CHECK_LIMIT_MAX_MICROS),
+      })
+    : plural(posts, ...CHECK_LIMIT_TEXT.tooSmall, {
+        limit: limitToSet(batchNeedMicros(posts)),
+        least,
+      });
 }
 
 interface CheckBudget {
@@ -246,22 +283,13 @@ export function dailyCheckReason(
 ): string {
   if (reason !== "over-limit") return CHECK_REASONS[reason];
 
-  if (fitsNoCheckLimit(posts)) {
-    return filled(CHECK_LIMIT_TEXT.aboveHighest, {
-      count: groupedNumber(posts),
-      highest: xAmount(X_API_CHECK_LIMIT_MAX_MICROS),
-    });
-  }
+  if (postsPaidBy(limitMicros) === 0) return tooSmallText(posts);
 
-  const needMicros = batchNeedMicros(posts);
-
-  if (needMicros > limitMicros) {
-    return plural(posts, ...CHECK_LIMIT_TEXT.tooSmall, { limit: limitToSet(needMicros) });
-  }
-
-  return needMicros > limitMicros - spentMicros
-    ? CHECK_REASONS[reason]
-    : CHECK_LIMIT_TEXT.roomAgain;
+  return postsPaidBy(limitMicros - spentMicros) > 0
+    ? CHECK_LIMIT_TEXT.roomAgain
+    : [CHECK_REASONS[reason], overDaysText(posts, limitMicros)]
+        .filter((text) => text !== "")
+        .join(" ");
 }
 
 export function checkLimitHelp(spend: Readonly<XApiSettingsView>) {

@@ -1,14 +1,18 @@
+import { postsPaidBy } from "../../../core/contract/x-api-contract.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
+import { utcDayOf } from "./x-api-spend.ts";
 import { loadXApi } from "./x-api-token.ts";
 import { balanceMicros, reservationOf, reservedBatch } from "./x-check-charge.ts";
 import { cancelledQuietly, endedBatch, failedBatch, uploadedBatch } from "./x-check-end.ts";
-import type { OpenBatch } from "./x-check-end.ts";
-import { storedPostIds } from "./x-check-ids.ts";
+import type { OpenBatch, Part } from "./x-check-end.ts";
+import { storedPostCount, storedPostIds } from "./x-check-ids.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
-import { scopeAfter } from "./x-check-slice.ts";
+import { scopeAfter, waitsForRoom } from "./x-check-slice.ts";
+import { checkRoomOn } from "./x-check-spend.ts";
 import { claimedRun, jobNameOf, recordedRun } from "./x-check-state.ts";
 import type { CheckRow, Claim } from "./x-check-state.ts";
 import { activeOwnJob, createdJob, openedOf } from "./x-check-wire.ts";
@@ -29,7 +33,7 @@ async function adoptedJob(batch: Readonly<OpenBatch>, name: string): Promise<Ado
 
 async function openedBatch(
   batch: Readonly<OpenBatch>,
-  ids: ReadonlyArray<string>,
+  part: Readonly<Part>,
   name: string,
 ): Promise<void> {
   const { ports, token, fence, lease } = batch;
@@ -54,12 +58,23 @@ async function openedBatch(
 
   if (opened.job.status !== "created") return;
 
-  return uploadedBatch(batch, opened, ids);
+  return uploadedBatch(batch, opened, part);
+}
+
+interface Before {
+  readonly row: Readonly<CheckRow> | undefined;
+  readonly next: string | null;
+}
+
+function sizeOf(db: Database, ids: number, roomMicros: number): Promise<number> {
+  const paid = postsPaidBy(roomMicros);
+
+  return ids > 0 && paid === 0 ? storedPostCount(db) : Promise.resolve(Math.min(ids, paid));
 }
 
 export async function startedBatch(
   ports: Readonly<CheckPorts>,
-  previous: Readonly<CheckRow> | undefined,
+  { row: previous, next }: Readonly<Before>,
   now: number,
   lease: Readonly<CheckLease>,
 ): Promise<void> {
@@ -68,15 +83,21 @@ export async function startedBatch(
 
   if (auth.kind !== "token" || !(await sameLibraryOpen(db, lease))) return;
 
-  const scope = scopeAfter(previous, now);
+  const limitMicros = limits.checkLimitMicros;
+  const roomMicros = await checkRoomOn(db, utcDayOf(now), limitMicros);
+
+  if (waitsForRoom(previous, limitMicros, roomMicros)) return;
+
+  const scope = scopeAfter(previous, next, now);
   const jobName = jobNameOf(previous);
   const ids = await storedPostIds(db, scope);
+  const size = await sizeOf(db, ids.length, roomMicros);
   const claim = {
     trigger: "schedule",
     jobName,
     run: crypto.randomUUID(),
     now,
-    ids: ids.length,
+    ids: size,
     ...scope,
     cursor: null,
     reservedMicros: 0,
@@ -86,20 +107,15 @@ export async function startedBatch(
 
   if ((await claimedRun(db, claim, lease)) !== "claimed") return;
 
-  if (ids.length === 0) return endedBatch(batch, { kind: "done" });
+  if (size === 0) return endedBatch(batch, { kind: "done" });
 
-  const reservation = reservationOf(ids.length, now);
-  const reserved = await reservedBatch(
-    db,
-    claim,
-    { reservation, limitMicros: limits.checkLimitMicros, now },
-    lease,
-  );
+  const reservation = reservationOf(size, now);
+  const reserved = await reservedBatch(db, claim, { reservation, limitMicros, now }, lease);
 
   if (reserved === "over-limit") return failedBatch(batch, "over-limit");
 
   if (reserved === "superseded") return;
 
-  report("x-check", { phase: "started", trigger: "schedule", slice: claim.slice, ids: ids.length });
-  return openedBatch(batch, ids, jobName);
+  report("x-check", { phase: "started", trigger: "schedule", slice: claim.slice, ids: size });
+  return openedBatch(batch, { ids, size }, jobName);
 }

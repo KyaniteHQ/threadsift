@@ -73,7 +73,7 @@ The text of a Reddit post that the owner copies into its Item by hand.
 _Avoid_: Paste, supplied content, manual text
 
 **Daily check**:
-The daily job that asks X about every stored X post, removes what X no longer shows and reads edited posts again. **Check now** is the button that asks at once and finds no edit.
+The daily job that asks X about the stored X posts, all of them or as many as its limit pays for that day, removes what X no longer shows and reads edited posts again. **Check now** is the button that asks at once and finds no edit.
 _Avoid_: Sweep, compliance job, sync
 
 **Threadsift bot**:

@@ -104,7 +104,7 @@ async function uploadedAgain(
 
   const ids = await storedPostIds(batch.ports.db, { slice: row.slice, bound: row.bound });
 
-  return uploadedBatch(batch, opened, ids.slice(0, row.ids));
+  return uploadedBatch(batch, opened, { ids, size: row.ids });
 }
 
 async function steppedJob(

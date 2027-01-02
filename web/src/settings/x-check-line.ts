@@ -9,7 +9,7 @@ import {
   CHECK_REASONS,
   X_API_TEXT as copy,
   dailyCheckReason,
-  fitsNoCheckLimit,
+  overDaysText,
 } from "../base/x-api-text.ts";
 
 export type CheckTrigger = "schedule" | "manual";
@@ -48,16 +48,17 @@ function reasonText(
   return trigger === "manual"
     ? CHECK_REASONS[reason]
     : dailyCheckReason(reason, {
-        posts: check.scheduled.ids,
+        posts: check.storedPosts,
         limitMicros: checkLimitMicros,
         spentMicros: check.spentTodayMicros,
       });
 }
 
-function retryText({ reason, ids }: Readonly<XCheckRunView>, trigger: CheckTrigger): string {
-  const neverFits = reason === "over-limit" && fitsNoCheckLimit(ids);
-
-  return trigger === "schedule" && !neverFits ? copy.retryHourly : "";
+function daysText(
+  { check, checkLimitMicros }: Readonly<XApiSettingsView>,
+  trigger: CheckTrigger,
+): string {
+  return trigger === "schedule" ? overDaysText(check.storedPosts, checkLimitMicros) : "";
 }
 
 function endedLine(
@@ -72,8 +73,10 @@ function endedLine(
   const when = `${new Date(endedAt).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
   if (run.state === "done") {
+    const days = daysText(spend, trigger);
+
     return {
-      text: filled(copy.stateDone, { name, day }),
+      text: filled(days === "" ? copy.stateDone : copy.stateDonePart, { name, day, days }),
       detail: filled(copy.doneDetail, {
         when,
         ids: String(run.ids),
@@ -87,7 +90,7 @@ function endedLine(
     text: sentences(
       filled(copy.stateFailed, { name, day }),
       run.reason === null ? "" : reasonText(run.reason, trigger, spend),
-      retryText(run, trigger),
+      trigger === "schedule" ? copy.retryHourly : "",
     ),
     detail: filled(copy.failedDetail, { when }),
   };
@@ -103,7 +106,9 @@ export function checkLine(
 
   if (run.state === "never") return null;
 
-  if (run.state === "running") return { text: progressText(run, trigger), detail: part };
+  if (run.state === "running") {
+    return { text: sentences(progressText(run, trigger), daysText(spend, trigger)), detail: part };
+  }
 
   if (run.endedAt === null) return null;
 
