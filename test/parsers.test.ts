@@ -578,6 +578,58 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.doesNotMatch(postText, /\[\^/u);
   });
 
+  it.for([
+    [
+      "in one list item with the text",
+      '<ul><li><p>One claim<sup><a id="m1" href="#n1">1</a></sup> and another<sup><a id="m2" href="#n2">2</a></sup>.</p><div><p id="n1">The first source.</p><p id="n2">The second source.</p></div></li></ul>',
+      "[^1]: The first source.",
+    ],
+    [
+      "that name only a page",
+      '<p>One claim<sup><a id="m1" href="#n1">1</a></sup> and another<sup><a id="m2" href="#n2">2</a></sup>.</p><div><p id="n1">1 p. 45.</p><p id="n2">2 § 12.</p></div>',
+      "p. 45.",
+    ],
+  ])("keeps the marks of notes %s", async ([, parts, note]) => {
+    const page = HTML.replace("</article>", `<section>${parts}</section></article>`);
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.match(postText, /One claim\[\^1\] and another\[\^2\]/u);
+    assert.ok(postText.includes(note ?? ""), postText);
+  });
+
+  it("keeps a list with the class of notes whose parts are no notes", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section><dl class="footnote"><dt>Term alpha</dt><dd>The first meaning.</dd></dl><p>${PARAGRAPH}</p></section></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.match(postText, /Term alpha[^]*The first meaning\./u);
+  });
+
+  it("leaves out hidden notes", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section><p>${PARAGRAPH}</p><aside class="footnote-list" hidden><aside class="footnote" id="n1"><p>A hidden source.</p></aside></aside></section></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.doesNotMatch(postText, /hidden source/u);
+  });
+
+  it("keeps a numbered link to another page", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section><figure id="f1"><p>Drawing one.</p></figure><figure id="f2"><p>Drawing two.</p></figure><p>Compare <a href="https://example.org/doc#f1">1</a> and <a href="https://example.org/doc#f2">2</a>. ${PARAGRAPH}</p></section></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(
+      postText.includes("[1](https://example.org/doc#f1) and [2](https://example.org/doc#f2)"),
+      postText,
+    );
+  });
+
   it("keeps the real notes of a page that also numbers its sections", async () => {
     const sections = ["1", "2", "3", "4", "5", "6"];
     const page = HTML.replace(
@@ -600,7 +652,7 @@ describe("the parsers turn literal input into the values the library stores", ()
 
     nameBoxes(document);
     keepShortEnds(document, false);
-    repairNotes(document);
+    repairNotes(document, "https://example.com/backup");
     renameContentParts(document, "https://example.com/backup");
 
     assert.equal(document.querySelector("h2 a[href]"), null);

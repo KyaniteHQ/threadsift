@@ -22,7 +22,7 @@ function textOf(node: Node): string {
   return (node.textContent ?? "").trim();
 }
 
-function isHidden(element: Element): boolean {
+export function isHidden(element: Element): boolean {
   for (let around: Element | null = element; around !== null; around = around.parentElement) {
     if (around.matches(HIDDEN) || HIDDEN_STYLE.test(around.getAttribute("style") ?? "")) {
       return true;

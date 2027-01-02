@@ -114,7 +114,7 @@ function extractedFrom(live: Document, url: string) {
         markRowEnds(copy);
         nameBoxes(copy);
         keepShortEnds(copy, !hasShadowRoots);
-        repairNotes(copy);
+        repairNotes(copy, live.baseURI);
         renameContentParts(copy, live.baseURI);
       }
 

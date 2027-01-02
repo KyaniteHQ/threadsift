@@ -1,3 +1,5 @@
+import { isHidden } from "./article-ends.ts";
+
 const PANEL_LINKS = ".dfn-panel a[href]";
 const PAGE_LINKS = 'a[href*="#"]';
 const MARK = /^\[?\(?\d{1,4}\)?\]?$/u;
@@ -5,7 +7,8 @@ const NAMED_RETURN = /^(?:_ftnref|ftnt_ref|cite_ref)/u;
 const NOTE_LISTS = "aside.footnote-list, dl.footnote";
 const NOTE_MARKS = 'a.footnote-reference, a[role="doc-noteref"]';
 const NOTE_LABELS = ":scope > .label, :scope > .backrefs";
-const WORD = /\p{L}{2}/u;
+const SIGN = "¶";
+const MAX_MARK = 12;
 
 function textOf(node: Node): string {
   return (node.textContent ?? "").trim();
@@ -27,16 +30,42 @@ function namedElements(document: Document): ReadonlyMap<string, Element> {
   return named;
 }
 
+function shortText(node: Node): string {
+  let text = "";
+
+  for (let child = node.firstChild; child !== null; child = child.nextSibling) {
+    if (child.nodeType === child.TEXT_NODE) {
+      text += (child.textContent ?? "").replaceAll(/\s+/gu, "");
+    } else if (child.nodeType === child.ELEMENT_NODE) {
+      text += shortText(child);
+    }
+
+    if (text.length > MAX_MARK) return text;
+  }
+
+  return text;
+}
+
+interface Target {
+  readonly element: Element;
+  readonly text: string;
+  readonly mark: Element | null;
+}
+
+function targetOf(element: Element): Target {
+  const mark = element.matches("sup, span") ? element.querySelector(PAGE_LINKS) : element;
+  const isMark = mark !== null && mark.matches(PAGE_LINKS) && MARK.test(shortText(mark));
+
+  return { element, text: shortText(element), mark: isMark ? mark : null };
+}
+
 function isReturn(
   link: Element,
-  target: Element,
+  { mark }: Target,
   named: ReadonlyMap<string, Element>,
   order: ReadonlyMap<Element, number>,
 ): boolean {
-  const mark = target.matches("sup, span") ? target.querySelector(PAGE_LINKS) : target;
-
-  if (mark === null || !mark.matches(PAGE_LINKS) || !MARK.test(textOf(mark))) return false;
-  if ((order.get(mark) ?? 0) >= (order.get(link) ?? 0)) return false;
+  if (mark === null || (order.get(mark) ?? 0) >= (order.get(link) ?? 0)) return false;
 
   const note = named.get(targetName(mark));
 
@@ -47,25 +76,27 @@ function isReturn(
     : note.contains(link);
 }
 
-function isWordless(target: Element): boolean {
-  const text = textOf(target);
+function isStepBeside(link: Element, target: Element): boolean {
+  const step = target.closest("li");
 
-  return target.matches("div, li, p") && text !== "" && !WORD.test(text);
+  return (
+    step !== null && step !== link.closest("li") && step.parentElement?.contains(link) === true
+  );
 }
 
-function isNoNote(link: Element, target: Element, wordless: ReadonlySet<Element>): boolean {
+function isNoNote(link: Element, { element, text }: Target): boolean {
   return (
-    target.closest("li")?.parentElement?.contains(link) === true ||
-    target.matches("figure, emu-alg li") ||
-    target.firstElementChild?.localName === "figure" ||
-    wordless.has(target)
+    isStepBeside(link, element) ||
+    element.matches("figure, emu-alg li") ||
+    element.firstElementChild?.localName === "figure" ||
+    (element.matches("div, li, p") && text.replaceAll(SIGN, "") === shortText(link))
   );
 }
 
 function renamed(element: Element, name: string, role: string | null): Element {
   const copy = element.ownerDocument.createElement(name);
 
-  copy.append(...element.childNodes);
+  while (element.firstChild !== null) copy.append(element.firstChild);
   if (role !== null) copy.setAttribute("role", role);
   element.replaceWith(copy);
 
@@ -90,12 +121,29 @@ function joinMarkWords(mark: Element): void {
   first.append(words);
 }
 
+function isNoteList(list: Element): boolean {
+  const parts = [...list.children];
+
+  const isWhole = list.matches("dl")
+    ? parts.length % 2 === 0 &&
+      parts.every((part, index) => part.matches(index % 2 === 0 ? "dt.label[id]" : "dd"))
+    : parts.every((part) => part.matches("aside.footnote[id]"));
+
+  const isOnlyNotes = [...list.childNodes].every(
+    (node) => node.nodeType !== node.TEXT_NODE || textOf(node) === "",
+  );
+
+  return isWhole && isOnlyNotes && !parts.some((part) => isHidden(part));
+}
+
 function nameNotes(document: Document): void {
-  if (document.querySelector(NOTE_LISTS) === null) return;
+  const lists = [...document.querySelectorAll(NOTE_LISTS)].filter((list) => isNoteList(list));
+
+  if (lists.length === 0) return;
 
   for (const mark of document.querySelectorAll(NOTE_MARKS)) joinMarkWords(mark);
 
-  for (const list of document.querySelectorAll(NOTE_LISTS)) {
+  for (const list of lists) {
     for (const part of list.querySelectorAll(":scope > aside.footnote[id]")) {
       for (const label of part.querySelectorAll(NOTE_LABELS)) clearWords(label);
 
@@ -116,30 +164,38 @@ function nameNotes(document: Document): void {
   }
 }
 
-export function repairNotes(document: Document): void {
+function isOnPage(link: Element, page: string): boolean {
+  const address = link.getAttribute("href") ?? "";
+
+  return address.startsWith("#") || URL.parse(address, page)?.href.split("#")[0] === page;
+}
+
+export function repairNotes(document: Document, base: string): void {
   for (const link of document.querySelectorAll(PANEL_LINKS)) link.removeAttribute("href");
 
   nameNotes(document);
 
   const links = [...document.querySelectorAll(PAGE_LINKS)];
-  const marks = links.filter((link) => MARK.test(textOf(link)));
+  const page = (URL.parse(base)?.href ?? base).split("#")[0] ?? base;
+  const marks = links.filter((link) => MARK.test(textOf(link)) && isOnPage(link, page));
 
   if (marks.length < 2) return;
 
   const named = namedElements(document);
   const order = new Map(links.map((link, index) => [link, index]));
 
-  const targets = new Set(marks.flatMap((link) => named.get(targetName(link)) ?? []));
-  const wordless = new Set([...targets].filter((target) => isWordless(target)));
+  const elements = new Set(marks.flatMap((link) => named.get(targetName(link)) ?? []));
+  const targets = new Map([...elements].map((element) => [element, targetOf(element)]));
 
   const falseMarks = marks.filter((link) => {
     const name = targetName(link);
-    const target = named.get(name);
+    const element = named.get(name);
+    const target = element === undefined ? undefined : targets.get(element);
 
     return (
       target !== undefined &&
       !NAMED_RETURN.test(name) &&
-      (isNoNote(link, target, wordless) || isReturn(link, target, named, order))
+      (isNoNote(link, target) || isReturn(link, target, named, order))
     );
   });
 

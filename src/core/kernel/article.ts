@@ -155,7 +155,7 @@ export async function readArticle(
   markRowEnds(document);
   nameBoxes(document);
   keepShortEnds(document, true);
-  repairNotes(document);
+  repairNotes(document, url);
   renameContentParts(document, url);
   checkUnevenTables(document);
 
