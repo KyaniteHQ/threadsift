@@ -32,10 +32,10 @@ const SIGNS = /^(?<opening>\$+\s?).*?(?<closing>\s?\$+)$/su;
 
 const SPACES = /\s+/gu;
 
-function exactOf(shown: string, tex: string): string {
+export function exactFormula(shown: string, tex: string): string {
   const { opening = "", closing = "" } = SIGNS.exec(shown)?.groups ?? {};
 
-  return `${opening}${tex.trim().replaceAll(SPACES, " ")}${closing}`;
+  return `${opening}${tex.trim()}${closing}`.replaceAll(SPACES, " ");
 }
 
 function readText(markdown: string): ReadText {
@@ -67,12 +67,32 @@ function readText(markdown: string): ReadText {
       formulas.push({
         from,
         to,
-        exact: exactOf(text.slice(from, to), TEXT.parse(formula.properties?.dataTex)),
+        exact: exactFormula(text.slice(from, to), TEXT.parse(formula.properties?.dataTex)),
       });
     }
   }
 
   return { text, formulas };
+}
+
+export function withExactFormulas(words: string, markdown: string): string {
+  if (!MAY_HOLD.test(words)) return words;
+
+  const { text, formulas } = readText(markdown);
+  const parts: Array<string> = [];
+  let at = 0;
+
+  for (const { from, to, exact } of formulas) {
+    const shown = text.slice(from, to);
+    const found = words.indexOf(shown, at);
+
+    if (found !== -1) {
+      parts.push(words.slice(at, found), exact);
+      at = found + shown.length;
+    }
+  }
+
+  return [...parts, words.slice(at)].join("");
 }
 
 function exactBetween({ text, formulas }: ReadText, from: number, to: number): string {

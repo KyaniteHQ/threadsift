@@ -491,9 +491,9 @@ describe("the text a Highlight is anchored in", () => {
     }
   });
 
-  it("copies raised words, a break in a cell and a drawing as the words that it shows", async () => {
+  it("copies raised words, a break in a cell, a drawing and a formula as the words that it shows", async () => {
     const { close } = await openPost(
-      "10<sup>36</sup> and 2<sup>(1/2)</sup>[^1]\n\n| a | b |\n|---|---|\n| INT<br>INTEGER | `<br>` |\n\n<svg><title>A map</title><desc>Two roads</desc><path/></svg> and <svg/>\n\n[^1]: Note.",
+      "10<sup>36</sup> and 2<sup>(1/2)</sup>[^1]\n\n| a | b |\n|---|---|\n| INT<br>INTEGER | `<br>` |\n\n<svg><title>A map</title><desc>Two roads</desc><path/></svg> and <svg/>\n\nLet $\\{a\\}$ and $\\{\\unheardof\\}$ be.\n\n[^1]: Note.",
     );
     const range = {
       intersectsNode: () => true,
@@ -504,7 +504,7 @@ describe("the text a Highlight is anchored in", () => {
     assert.ok(isRange(range));
     assert.equal(
       copiedText(body(), range),
-      "10³⁶ and 2^(1/2)\na\tb\nINT\nINTEGER\t<br>\nA map: Two roads and Drawing\nNote.",
+      "10³⁶ and 2^(1/2)\na\tb\nINT\nINTEGER\t<br>\nA map: Two roads and Drawing\nLet $\\{a\\}$ and $\\{\\unheardof\\}$ be.\nNote.",
     );
     await close();
   });

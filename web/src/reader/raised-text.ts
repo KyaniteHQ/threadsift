@@ -4,10 +4,10 @@ import {
   isBreakTag,
   isDrawnTag,
 } from "../../../src/core/contract/drawn-tags.ts";
+import { FORMULA } from "../../../src/core/contract/formulas.ts";
 import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { hidden } from "./callouts.ts";
-import { FORMULA } from "./formulas.ts";
 import { textOf } from "./ReaderLink.tsx";
 
 export const CELL_BREAK = "cell-break";
