@@ -53,7 +53,7 @@ function ranked(db: Database, wanted: Wanted, scope: SQL | undefined): SQL {
       ? sql`1`
       : inArray(searchParts.itemId, db.select({ id: items.id }).from(items).where(scope));
 
-  return sql`(with hit as materialized (select wanted.key as word, ${searchParts.itemId} as item_id, ${searchParts.id} as part, ${searchParts.kind} as kind, bm25(search_words) * (case ${searchParts.kind} ${WEIGHT} end) as score from ${wantedRows(wanted)} where ${scoped}), word_best as (select item_id, min(score) as score from hit group by item_id, word), counted as (select item_id, count(*) as matched, sum(score) as score from word_best group by item_id having count(*) >= ${wanted.least}), best as (select * from counted order by matched desc, score, item_id desc limit ${PAGE_SIZE}), place as (select hit.item_id, part, row_number() over (partition by hit.item_id order by count(*) desc, count(*) < best.matched and ${inArray(sql`kind`, TITLE_PART_KINDS)}, sum(hit.score)) as nth from hit join best on best.item_id = hit.item_id group by part) select best.item_id, best.matched, best.score, ${searchParts.kind} as kind, iif(length(${searchParts.body}) <= ${PLACE_BODY_CHARACTERS}, ${searchParts.body}, null) as body from best join place on place.item_id = best.item_id and place.nth = 1 join ${searchParts} on ${searchParts.id} = place.part) as ranked`;
+  return sql`(with hit as materialized (select wanted.key as word, ${searchParts.itemId} as item_id, ${searchParts.id} as part, ${searchParts.kind} as kind, bm25(search_words) * (case ${searchParts.kind} ${WEIGHT} end) as score from ${wantedRows(wanted)} where ${scoped}), word_best as (select item_id, min(score) as score from hit group by item_id, word), counted as (select item_id, count(*) as matched, sum(score) as score from word_best group by item_id having count(*) >= ${wanted.least}), best as (select * from counted order by matched desc, score, item_id desc limit ${PAGE_SIZE}), place as (select hit.item_id, part, row_number() over (partition by hit.item_id order by count(*) desc, count(*) < best.matched and ${inArray(sql`kind`, TITLE_PART_KINDS)}, sum(hit.score)) as nth from hit join best on best.item_id = hit.item_id group by part) select best.item_id, best.matched, best.score, ${searchParts.kind} as kind, iif(length(${searchParts.body}) <= ${PLACE_BODY_CHARACTERS}, ${searchParts.body}, null) as body, ${searchParts.highlightId} as highlight_id from best join place on place.item_id = best.item_id and place.nth = 1 join ${searchParts} on ${searchParts.id} = place.part) as ranked`;
 }
 
 export function rankedItems(db: Database, wanted: Wanted, scope: SQL | undefined) {
@@ -62,6 +62,7 @@ export function rankedItems(db: Database, wanted: Wanted, scope: SQL | undefined
     ranked: {
       kind: sql<SearchPartKind>`ranked.kind`.as("ranked_kind"),
       body: sql<string | null>`ranked.body`.as("ranked_body"),
+      highlightId: sql<number | null>`ranked.highlight_id`.as("ranked_highlight"),
     },
   })
     .innerJoin(ranked(db, wanted, scope), sql`${items.id} = ranked.item_id`)

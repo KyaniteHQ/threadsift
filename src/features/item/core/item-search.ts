@@ -4,6 +4,7 @@ import { searchPiece } from "../../../core/contract/search-marks.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { libraryName, libraryRead } from "../../../core/library-hold/library-identity.ts";
+import { firstHighlightLine } from "./cover-excerpt.ts";
 import { countQueries, filterCounts, itemConditions } from "./item-filters.ts";
 import type { ItemFilters } from "./item-filters.ts";
 import { listItems } from "./item-selection.ts";
@@ -13,6 +14,8 @@ import { PART_FACTS } from "./search-part-facts.ts";
 import { everyWord, matchedItems, rankedItems } from "./search-rank.ts";
 import type { Wanted } from "./search-rank.ts";
 import { shownBodies } from "./search-shown.ts";
+import { shownQuotes } from "./shown-quotes.ts";
+import type { Quote, ShownQuotes } from "./shown-quotes.ts";
 
 const MARKDOWN_AROUND = { before: 300, after: 600 };
 
@@ -37,12 +40,17 @@ function textShown(
 }
 
 function placeText(
-  { kind, body }: RankedRow["ranked"],
+  { kind, body, highlightId }: RankedRow["ranked"],
   from: RankedRow["source"],
   words: ReadonlyArray<string>,
+  quotes: ShownQuotes["byHighlight"],
 ): string | null {
   if (body === null) return null;
-  if (PART_FACTS[kind].markdown !== true) return searchPiece(body, words);
+  if (PART_FACTS[kind].markdown !== true) {
+    const shown = highlightId === null ? body : highlightBody(body, quotes.get(highlightId));
+
+    return searchPiece(shown, words) ?? searchPiece(body, words);
+  }
 
   const isPost = kind === "post-text";
   const [shown = body] = isPost ? shownBodies(from, body, [body]) : [body];
@@ -51,18 +59,57 @@ function placeText(
   return piece === null ? null : searchPiece(textShown(kind, from, piece), words);
 }
 
-function answered(
+function highlightBody(body: string, quote: Quote | undefined): string {
+  return quote !== undefined && body.startsWith(quote.saved)
+    ? quote.shown + body.slice(quote.saved.length)
+    : body;
+}
+
+interface Listed {
+  readonly id: number;
+  highlightLine: string | null;
+}
+
+async function exactLines(
+  db: Database,
+  rows: ReadonlyArray<Listed>,
+  highlights: Parameters<typeof shownQuotes>[1]["highlights"],
+) {
+  const { byHighlight, newestOfItem } = await shownQuotes(db, {
+    highlights,
+    newestOfItems: rows.map(({ id, highlightLine }) => ({ id, text: highlightLine })),
+  });
+
+  for (const row of rows) {
+    const shown = newestOfItem.get(row.id);
+
+    if (shown !== undefined) row.highlightLine = firstHighlightLine(shown);
+  }
+
+  return byHighlight;
+}
+
+async function answered(
+  db: Database,
   library: string,
   rows: ReadonlyArray<RankedRow>,
   counts: Parameters<typeof filterCounts>[0],
   { words }: Wanted,
   close: boolean,
 ) {
+  const quotes = await exactLines(
+    db,
+    rows,
+    rows.flatMap(({ ranked: { highlightId, body } }) =>
+      highlightId === null ? [] : [{ id: highlightId, text: body }],
+    ),
+  );
+
   return {
     library,
     items: rows.map(({ ranked, ...item }) => ({
       ...item,
-      match: { kind: ranked.kind, text: placeText(ranked, item.source, words) },
+      match: { kind: ranked.kind, text: placeText(ranked, item.source, words, quotes) },
     })),
     next: null,
     counts: filterCounts(counts),
@@ -77,7 +124,13 @@ export async function foundItems(
 ) {
   const { terms } = filters;
 
-  if (terms.length === 0) return listItems(db, filters, place);
+  if (terms.length === 0) {
+    const listed = await listItems(db, filters, place);
+
+    await exactLines(db, listed.items, []);
+
+    return listed;
+  }
 
   const every = everyWord(terms);
   const [identity, held, exact, ...exactCounts] = await db.batch([
@@ -91,8 +144,8 @@ export async function foundItems(
   if (near !== null) {
     const [close, ...closeCounts] = await db.batch(searchQueries(db, filters, near));
 
-    if (close.length > 0) return answered(library, close, closeCounts, near, true);
+    if (close.length > 0) return answered(db, library, close, closeCounts, near, true);
   }
 
-  return answered(library, exact, exactCounts, every, false);
+  return answered(db, library, exact, exactCounts, every, false);
 }

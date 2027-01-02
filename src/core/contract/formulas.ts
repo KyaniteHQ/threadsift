@@ -38,6 +38,7 @@ interface Found {
   readonly to: Place;
   readonly tex: string;
   readonly block: boolean;
+  readonly offsets: readonly [from: number, to: number];
 }
 
 interface Leaf {
@@ -179,6 +180,7 @@ function formulasIn(siblings: ReadonlyArray<HastNode>, source: string): Readonly
       to: { child: close.child, at: close.at + close.size },
       tex,
       block: open.size === 2,
+      offsets: [open.offset, close.offset + close.size],
     });
     at = end;
   }
@@ -253,11 +255,11 @@ export function rehypeFormulas() {
       const nodes: Array<HastNode> = [];
       let from: Place = { child: 0, at: 0 };
 
-      for (const { to, tex, block, ...found } of formulasIn(siblings, source)) {
+      for (const { to, tex, block, offsets, ...found } of formulasIn(siblings, source)) {
         nodes.push(...between(siblings, from, found.from).map((node) => visit(node)), {
           type: "element",
           tagName: FORMULA,
-          properties: { dataTex: tex, dataBlock: block },
+          properties: { dataTex: tex, dataBlock: block, dataOffsets: offsets },
           children: between(siblings, found.from, to),
         });
         from = to;
