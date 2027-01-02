@@ -8,7 +8,6 @@ import {
   isBreakTag,
   raisedInPlainText,
 } from "../../../core/contract/drawn-tags.ts";
-import { withExactFormulas } from "../../../core/contract/exact-quotes.ts";
 import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
@@ -149,9 +148,7 @@ function coverWords(source: string, kind: Kind): string {
 
   const shown = sourceWindow(source);
 
-  const words = kind === ARTICLE_KIND ? (firstParagraph(shown) ?? "") : postExcerpt(shown);
-
-  return SOURCE_OF_KIND[kind] === "x" ? words : withExactFormulas(words, shown);
+  return kind === ARTICLE_KIND ? (firstParagraph(shown) ?? "") : postExcerpt(shown);
 }
 
 function coverExcerpt(source: string | null, kind: Kind): string | null {

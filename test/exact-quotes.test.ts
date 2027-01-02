@@ -5,9 +5,11 @@ import { describe, it } from "vitest";
 import { codePointCount } from "../src/core/contract/code-points.ts";
 import type { CommentNode } from "../src/core/contract/comment-node.ts";
 import { exactQuotes } from "../src/core/contract/exact-quotes.ts";
+import type { Highlight } from "../src/core/contract/highlight-contract.ts";
 import type { Source } from "../src/core/contract/item-contract.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
+import { exactSelector } from "../web/src/reader/use-exact-quotes.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { notesOf } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
@@ -40,7 +42,13 @@ const QUOTES: ReadonlyArray<
     `Let ${SHOWN} be`,
     `Let ${SET} be`,
   ],
-  ["a part of a formula", "article", `Let ${SET} be.`, "1)}_{t=1}^T$ be", "1)}_{t=1}^T$ be"],
+  [
+    "a part of two formulas",
+    "article",
+    String.raw`Let $\{a_1\}$ be, so $\{b_1\}$ holds.`,
+    "a_1}$ be, so ${b_1",
+    "a_1}$ be, so ${b_1",
+  ],
   [
     "prices",
     "article",
@@ -72,6 +80,27 @@ describe("the exact words of a passage with a formula", () => {
     assert.equal(quote(null, passage, selectorIn(text, passage).hint), exact);
   });
 
+  it("stand in the quote of a Highlight and in the words beside it", () => {
+    const postText = `Let $\\{a\\}$ be 🦊 in $\\{b\\}$ and $\\{c\\}$.`;
+    const shown = "${b}$";
+    const start = codePointCount("Let ${a}$ be 🦊 in ");
+    const exactQuote = exactQuotes({ source: "article", postText, comments: [] });
+    const highlight: Highlight = {
+      id: 1,
+      target: { kind: "post" },
+      selector: { exact: shown, prefix: "Let ${a}$ be 🦊 in ", suffix: " and ${c}$." },
+      note: { body: null, revision: 0 },
+      status: "attached",
+      start,
+    };
+
+    assert.deepEqual(exactSelector(exactQuote, highlight), {
+      exact: String.raw`$\{b\}$`,
+      prefix: String.raw`Let $\{a\}$ be 🦊 in `,
+      suffix: String.raw` and $\{c\}$.`,
+    });
+  });
+
   it("come from the comment, and stay as saved when the place is unknown or no longer holds them", () => {
     const quote = exactQuotes({ source: "x", postText: "Words.", comments: [COMMENT] });
     const start = codePointCount("I say ");
@@ -82,7 +111,7 @@ describe("the exact words of a passage with a formula", () => {
     assert.equal(quote("other", SHOWN, start), SHOWN);
   });
 
-  it("stand in a search, on the Cover and in the note of an Export, and the saved Highlight stays", async (t) => {
+  it("stand in a search and in the note of an Export, and the saved Highlight stays", async (t) => {
     const { instance } = await container(t);
     const postText = `Let ${SET} be the variance.`;
     const id = await storedItem(instance.core.db, { title: "Noise", postText });
@@ -108,8 +137,8 @@ describe("the exact words of a passage with a formula", () => {
     const after = await instance.detail(id);
 
     assert.deepEqual(
-      items.map(({ match, excerpt }) => [match?.text, excerpt]),
-      [[String.raw`…\in (0, 1)\}_{t=1}^T$ be the variance.`, postText]],
+      items.map(({ match }) => match?.text),
+      [String.raw`…\in (0, 1)\}_{t=1}^T$ be the variance.`],
     );
     assert.ok(
       noteText(zip, id).includes(String.raw`> Let \$\\{\\beta\_t \\in (0, 1)\\}\_{t=1}^T$ be`),

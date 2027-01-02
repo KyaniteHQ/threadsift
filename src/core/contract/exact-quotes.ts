@@ -75,26 +75,6 @@ function readText(markdown: string): ReadText {
   return { text, formulas };
 }
 
-export function withExactFormulas(words: string, markdown: string): string {
-  if (!MAY_HOLD.test(words)) return words;
-
-  const { text, formulas } = readText(markdown);
-  const parts: Array<string> = [];
-  let at = 0;
-
-  for (const { from, to, exact } of formulas) {
-    const shown = text.slice(from, to);
-    const found = words.indexOf(shown, at);
-
-    if (found !== -1) {
-      parts.push(words.slice(at, found), exact);
-      at = found + shown.length;
-    }
-  }
-
-  return [...parts, words.slice(at)].join("");
-}
-
 function exactBetween({ text, formulas }: ReadText, from: number, to: number): string {
   const parts: Array<string> = [];
   let at = from;
