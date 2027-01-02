@@ -37,7 +37,8 @@ export interface WaitingRemovals {
 
 const keyOf = (url: string): string => `waiting-link-${url}`;
 
-const linkOf = (url: string): string => (URL.canParse(url) ? parseLink(url).normalizedUrl : url);
+export const linkOf = (url: string): string =>
+  URL.canParse(url) ? parseLink(url).normalizedUrl : url;
 
 function withoutLink(read: Readonly<WaitingRead>, url: string): WaitingRead {
   const isRead = read.pages.some(({ links }) => links.some((link) => link.url === url));
