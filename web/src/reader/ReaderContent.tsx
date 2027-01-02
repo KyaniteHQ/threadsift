@@ -4,6 +4,7 @@ import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts"
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { DetailState } from "./detail-state.ts";
+import { useExactCopy } from "./exact-copy.ts";
 import { HighlightsProvider } from "./Highlights.tsx";
 import type { SectionIds } from "./reader-sections.ts";
 import { Agent } from "./ReaderColumn.tsx";
@@ -66,6 +67,8 @@ export function ReaderContent({
   const attribution = useXAttribution(item, detail);
   const exactQuote = useExactQuotes(item.source, detail);
   const ids = useSectionIds();
+
+  useExactCopy();
 
   return (
     <HighlightsProvider

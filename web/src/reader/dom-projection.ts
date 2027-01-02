@@ -54,23 +54,24 @@ function lettersIn(nodes: ReadonlyArray<HastNode>): number {
   );
 }
 
+export function selectedPart(text: Text, range: Range): string {
+  const from = text === range.startContainer ? range.startOffset : 0;
+  const to = text === range.endContainer ? range.endOffset : text.length;
+
+  return text.data.slice(from, to);
+}
+
+export function leftOutOfCopy(node: HTMLElement): boolean {
+  return (
+    node.getAttribute("hidden") === "" || (isAdded(node) && !Object.hasOwn(node.dataset, "copied"))
+  );
+}
+
 function copiedPart(node: Node, range: Range): HastNode | null {
   if (!range.intersectsNode(node)) return null;
 
-  if (node instanceof Text) {
-    const from = node === range.startContainer ? range.startOffset : 0;
-    const to = node === range.endContainer ? range.endOffset : node.length;
-
-    return { type: "text", value: node.data.slice(from, to) };
-  }
-
-  if (
-    !(node instanceof HTMLElement) ||
-    node.getAttribute("hidden") === "" ||
-    (isAdded(node) && !Object.hasOwn(node.dataset, "copied"))
-  ) {
-    return null;
-  }
+  if (node instanceof Text) return { type: "text", value: selectedPart(node, range) };
+  if (!(node instanceof HTMLElement) || leftOutOfCopy(node)) return null;
 
   const children = Array.from(node.childNodes).flatMap((child) => copiedPart(child, range) ?? []);
 
