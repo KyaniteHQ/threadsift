@@ -12,20 +12,45 @@ const SHOWN = "${a}$";
 
 const EXACT = String.raw`$\{a\}$`;
 
-const FORMULA = { text: SHOWN, exact: EXACT };
+const FORMULA = { text: SHOWN, exact: EXACT, line: 0 };
 
 describe("the words of a selection with formulas", () => {
   it("are exact in each formula, across the line breaks of the browser, and nowhere else", () => {
     assert.equal(
       withExactParts(`Code ${SHOWN} and \n${SHOWN}\n,\n\n$$ {b \\ c} $$`, [
-        { text: "Code " },
-        { text: SHOWN },
-        { text: " and " },
+        { text: "Code ", line: 0 },
+        { text: SHOWN, line: 0 },
+        { text: " and ", line: 0 },
         FORMULA,
-        { text: "," },
-        { text: "$$\n{b \\\nc}\n$$", exact: String.raw`$$ \{b \\ c\} $$` },
+        { text: ",", line: 0 },
+        { text: "$$\n{b \\\nc}\n$$", exact: String.raw`$$ \{b \\ c\} $$`, line: 1 },
       ]),
-      `Code ${SHOWN} and \n${EXACT}\n,\n\n$$ \\{b \\\\ c\\} $$`,
+      `Code ${SHOWN} and ${EXACT},\n\n$$ \\{b \\\\ c\\} $$`,
+    );
+  });
+
+  it("lose only the line breaks that a browser puts around a formula within a line", () => {
+    const space = { text: " ", line: 0 };
+    const formula = { text: "$x$", exact: "$x$", line: 0 };
+    const parts = [
+      { text: "In (", line: 0 },
+      formula,
+      { text: ") and", line: 0 },
+      space,
+      formula,
+      space,
+      formula,
+      { text: "\n", line: 1 },
+      { ...formula, line: 2 },
+      { text: " ends.", line: 2 },
+      { ...formula, line: 3 },
+      { text: "\n", line: 3 },
+      { text: "Last", line: 4 },
+    ];
+
+    assert.equal(
+      withExactParts("In (\n$x$\n) and \n$x$\n \n$x$\n\n$x$\nends.\n$x$\nLast", parts),
+      "In ($x$) and $x$ $x$\n\n$x$ ends.\n$x$\nLast",
     );
   });
 
@@ -67,7 +92,12 @@ describe("a copy in the Reader", () => {
         createElement("a", { href: "https://e.test/", className: "link" }, "Let"),
         " ",
         createElement("span", { "data-projection-ignore": "" }, "drawn"),
-        createElement("span", { "data-exact": EXACT }, SHOWN),
+        createElement(
+          "span",
+          { className: "box" },
+          createElement("div", null, createElement("span", { "data-exact": EXACT }, SHOWN)),
+        ),
+        " be",
         createElement("span", { className: "away" }, "a closed page"),
         createElement("button", null, "Copy"),
       );
@@ -81,8 +111,8 @@ describe("a copy in the Reader", () => {
       endContainer: page,
     };
 
-    vi.stubGlobal("getComputedStyle", ({ className }: HTMLElement) => ({
-      display: "inline",
+    vi.stubGlobal("getComputedStyle", ({ className, localName }: HTMLElement) => ({
+      display: className === "box" ? "inline-flex" : localName === "div" ? "block" : "inline",
       visibility: className === "away" ? "hidden" : "visible",
     }));
     vi.stubGlobal("getSelection", () => ({
@@ -105,10 +135,10 @@ describe("a copy in the Reader", () => {
   };
 
   it("gives the exact formula and keeps the links, without what is not selected", async () => {
-    assert.deepEqual(await copied(`Let \n${SHOWN}`), {
+    assert.deepEqual(await copied(`Let \n${SHOWN}\n be`), {
       data: {
-        "text/plain": `Let \n${EXACT}`,
-        "text/html": `<a href="https://e.test/">Let</a> ${EXACT}`,
+        "text/plain": `Let ${EXACT} be`,
+        "text/html": `<a href="https://e.test/">Let</a> <span><div>${EXACT}</div></span> be`,
       },
       taken: true,
     });
