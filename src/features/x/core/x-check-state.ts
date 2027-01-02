@@ -2,10 +2,6 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { DAY_MS, MINUTE_MS } from "../../../core/contract/time-units.ts";
-import {
-  X_API_BATCH_ID_MICROS,
-  X_API_USAGE_READ_MICROS,
-} from "../../../core/contract/x-api-contract.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import { endedRuns, notedRun, runsNamed } from "../../../core/jobs/scheduled-run.ts";
@@ -325,8 +321,4 @@ export function balanceLearned(db: Database, micros: number, when: Readonly<SQLW
 
 export function resetCheckProgress(db: Database, when: SQLWrapper = sql`true`) {
   return db.delete(xChecks).where(sql`${when}`);
-}
-
-export function batchNeedMicros(posts: number): number {
-  return posts * X_API_BATCH_ID_MICROS + 2 * X_API_USAGE_READ_MICROS;
 }

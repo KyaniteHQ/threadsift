@@ -2,7 +2,6 @@ import {
   X_API_BATCH_ID_MICROS,
   X_API_POST_MICROS,
 } from "../../../src/core/contract/x-api-contract.ts";
-import type { XCheckRunView } from "../../../src/core/contract/x-api-contract.ts";
 import { filled } from "../base/filled.ts";
 import { useToday } from "../base/today.ts";
 import { X_API_TEXT as copy, xAmount } from "../base/x-api-text.ts";
@@ -13,12 +12,16 @@ import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
 import type { ActionButton } from "../kit/use-settings-action.ts";
 import type { XAction, XControls } from "./x-api-form.ts";
 import { runXCheck, X_API_SETTINGS } from "./x-api.ts";
-import { CHECK_NAMES, checkLine } from "./x-check-line.ts";
+import { CHECK_NAMES, checkLine, runOf } from "./x-check-line.ts";
 import type { CheckTrigger } from "./x-check-line.ts";
 
-function RunLine({ run, trigger }: Readonly<{ run: XCheckRunView; trigger: CheckTrigger }>) {
+function RunLine({
+  spend,
+  trigger,
+}: Readonly<{ spend: XControls["view"]["spend"]; trigger: CheckTrigger }>) {
   const now = useToday();
-  const line = checkLine(run, trigger, now);
+  const run = runOf(spend, trigger);
+  const line = checkLine(spend, trigger, now);
   const ended = line !== null && run.state !== "running";
 
   return (
@@ -101,7 +104,6 @@ function buttonsOf(spend: XControls["view"]["spend"]) {
 
 export function XCheckPanel(props: Readonly<XControls>) {
   const { view, running } = props;
-  const { check } = view.spend;
   const submit = useCheckSubmit(props);
 
   return (
@@ -111,8 +113,8 @@ export function XCheckPanel(props: Readonly<XControls>) {
       busy={running !== null}
       submit={submit}
     >
-      <RunLine run={check.scheduled} trigger="schedule" />
-      <RunLine run={check.manual} trigger="manual" />
+      <RunLine spend={view.spend} trigger="schedule" />
+      <RunLine spend={view.spend} trigger="manual" />
       <SettingsActions running={running} buttons={buttonsOf(view.spend)} />
     </SettingsForm>
   );

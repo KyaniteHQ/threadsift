@@ -1,3 +1,4 @@
+import { groupedNumber } from "../../../src/core/contract/format.ts";
 import { MINUTE_MS } from "../../../src/core/contract/time-units.ts";
 import {
   MICROS_PER_USD,
@@ -8,6 +9,7 @@ import {
   X_API_ITEM_LIMIT_MIN_MICROS,
   X_API_POST_MICROS,
   X_CHECK_RETRY_MS,
+  batchNeedMicros,
 } from "../../../src/core/contract/x-api-contract.ts";
 import type {
   XCheckFailure,
@@ -16,6 +18,7 @@ import type {
 } from "../../../src/core/contract/x-api-contract.ts";
 import type { XStoppedReadNote } from "../../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
+import { plural } from "./plural.ts";
 
 const PLAIN_AMOUNT = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
@@ -205,6 +208,61 @@ export const CHECK_REASONS = {
   "api-refused": "X refused a request. Check your developer app’s access in X’s developer console.",
   "api-unreachable": VERIFY_REFUSALS["api-unreachable"],
 } as const satisfies Readonly<Record<XCheckFailure, string>>;
+
+const CHECK_LIMIT_TEXT = {
+  tooSmall: [
+    "The daily check limit is too small for 1 stored X post. Raise it to {limit}.",
+    "The daily check limit is too small for {count} stored X posts. Raise it to {limit}.",
+  ],
+  orMore: "{limit} or more",
+  aboveHighest:
+    "{count} stored X posts need more than the highest daily check limit, {highest}. Check now can still check them in parts, up to the limit each day.",
+  roomAgain: "The daily check limit has room for the next try.",
+} as const;
+
+const SPARE_MICROS = MICROS_PER_USD / 2;
+
+function limitToSet(needMicros: number): string {
+  const spared = Math.ceil((needMicros + SPARE_MICROS) / MICROS_PER_USD) * MICROS_PER_USD;
+
+  return spared < X_API_CHECK_LIMIT_MAX_MICROS
+    ? filled(CHECK_LIMIT_TEXT.orMore, { limit: xAmount(spared) })
+    : xAmount(X_API_CHECK_LIMIT_MAX_MICROS);
+}
+
+export function fitsNoCheckLimit(posts: number): boolean {
+  return batchNeedMicros(posts) > X_API_CHECK_LIMIT_MAX_MICROS;
+}
+
+interface CheckBudget {
+  readonly posts: number;
+  readonly limitMicros: number;
+  readonly spentMicros: number;
+}
+
+export function dailyCheckReason(
+  reason: XCheckFailure,
+  { posts, limitMicros, spentMicros }: CheckBudget,
+): string {
+  if (reason !== "over-limit") return CHECK_REASONS[reason];
+
+  if (fitsNoCheckLimit(posts)) {
+    return filled(CHECK_LIMIT_TEXT.aboveHighest, {
+      count: groupedNumber(posts),
+      highest: xAmount(X_API_CHECK_LIMIT_MAX_MICROS),
+    });
+  }
+
+  const needMicros = batchNeedMicros(posts);
+
+  if (needMicros > limitMicros) {
+    return plural(posts, ...CHECK_LIMIT_TEXT.tooSmall, { limit: limitToSet(needMicros) });
+  }
+
+  return needMicros > limitMicros - spentMicros
+    ? CHECK_REASONS[reason]
+    : CHECK_LIMIT_TEXT.roomAgain;
+}
 
 export function checkLimitHelp(spend: Readonly<XApiSettingsView>) {
   return filled(X_API_TEXT.checkLimitHelp, {

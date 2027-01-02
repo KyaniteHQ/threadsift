@@ -1,10 +1,10 @@
-import { X_API_POST_MICROS } from "../../../core/contract/x-api-contract.ts";
+import { X_API_POST_MICROS, batchNeedMicros } from "../../../core/contract/x-api-contract.ts";
 import type { XCheckRunView, XCheckView } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { storedPostCount } from "./x-check-ids.ts";
 import { checkSpentOn } from "./x-check-spend.ts";
-import { batchNeedMicros, checkRow } from "./x-check-state.ts";
+import { checkRow } from "./x-check-state.ts";
 import type { CheckRow } from "./x-check-state.ts";
 
 const NEVER: XCheckRunView = {

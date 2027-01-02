@@ -5,7 +5,7 @@ import { filled } from "../base/filled.ts";
 import { listedNames } from "../base/listed-names.ts";
 import { plural } from "../base/plural.ts";
 import { ageLabel } from "../base/saved-label.ts";
-import { CHECK_REASONS } from "../base/x-api-text.ts";
+import { dailyCheckReason } from "../base/x-api-text.ts";
 import { SERVICE_LINKS } from "./service-text.ts";
 
 export const NOTICE_TEXT = {
@@ -102,7 +102,7 @@ export function noticeLineOf(shown: LibraryNotice, now: number): Line {
       return {
         text: [
           "The daily check for posts deleted on X failed.",
-          ...(shown.reason === null ? [] : [CHECK_REASONS[shown.reason]]),
+          ...(shown.reason === null ? [] : [dailyCheckReason(shown.reason, shown)]),
         ].join(" "),
         link: SERVICE_LINKS["x-api"],
       };

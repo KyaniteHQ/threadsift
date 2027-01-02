@@ -7,6 +7,8 @@ import { copyReads, copyStatusOf } from "../../features/backup/core/daily-copy-s
 import { githubAuthOf } from "../../features/github/core/github-credential.ts";
 import type { GithubAuth } from "../../features/github/core/github-credential.ts";
 import { lostTextsRead } from "../../features/item/core/text-check.ts";
+import { utcDayOf } from "../../features/x/core/x-api-spend.ts";
+import { checkBudgetRead } from "../../features/x/core/x-check-spend.ts";
 import { X_REMOVED, checkRead, removedPostsOf } from "../../features/x/core/x-check-state.ts";
 import type { OpenedXReaders } from "../../features/x/core/x-reader.ts";
 import { AiRefusalSchema } from "../contract/ai-contract.ts";
@@ -109,6 +111,7 @@ export function noticeReads(
     db.select({ at: bookmarkWindow.updatedAt }).from(bookmarkWindow),
     db.select({ since: min(items.savedAt) }).from(items),
     lostTextsRead(db),
+    checkBudgetRead(db, utcDayOf(now)),
     ...newAccessReads(db, crypto, session, accessSince),
     ...copyReads(db, config, now),
   ] as const;
@@ -231,9 +234,9 @@ function removedNotice(runs: Runs): ReadonlyArray<LibraryNotice> {
 }
 
 function accessNotice(
-  signIns: NoticeRows[8],
-  passkeys: NoticeRows[9],
-  tokens: NoticeRows[10],
+  signIns: NoticeRows[9],
+  passkeys: NoticeRows[10],
+  tokens: NoticeRows[11],
 ): ReadonlyArray<LibraryNotice> {
   const all = [...signIns, ...passkeys, ...tokens];
 
@@ -258,16 +261,25 @@ export async function noticesOf(
   now: number,
 ): Promise<ReadonlyArray<LibraryNotice>> {
   const [work, runs, [savedGithub], [check], tasks, ...others] = rows;
-  const [[bookmarks], [library], texts, signIns, passkeys, tokens, ...copies] = others;
+  const [[bookmarks], [library], texts, [budget], signIns, passkeys, tokens, ...copies] = others;
   const github = await githubAuthOf(secrets, savedGithub);
-  const checkFailed = check?.state === "failed" && readers.api.kind === "token";
+  const failedCheck = readers.api.kind === "token" && check?.state === "failed" ? check : undefined;
 
   return [
     ...workNotice(work, config.startedAt, now),
     ...texts.map(({ id, title }) => ({ notice: "text-lost", id, title }) as const),
     ...copyNotices(copyStatusOf(config, copies, now), runs, library?.since ?? now, now),
     ...keyNotices(readers, github, services),
-    ...(checkFailed ? [{ notice: "x-check", reason: check.reason } as const] : []),
+    ...(failedCheck === undefined || budget === undefined
+      ? []
+      : [
+          {
+            notice: "x-check",
+            reason: failedCheck.reason,
+            posts: failedCheck.ids,
+            ...budget,
+          } as const,
+        ]),
     ...sortingNotices(tasks, runs, services),
     ...bookmarkNotice(bookmarks?.at ?? now, runs, now),
     ...removedNotice(runs),

@@ -86,6 +86,10 @@ export const XApiLimitsWriteSchema = XApiLimitsInputSchema.safeExtend({
 
 export type XApiLimitsWrite = z.infer<typeof XApiLimitsWriteSchema>;
 
+export function batchNeedMicros(posts: number): number {
+  return posts * X_API_BATCH_ID_MICROS + 2 * X_API_USAGE_READ_MICROS;
+}
+
 export function maxSpendBefore(limitMicros: number, worstMicros: number): number {
   return limitMicros - worstMicros;
 }

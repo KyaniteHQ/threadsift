@@ -1,7 +1,16 @@
-import type { XCheckRunView } from "../../../src/core/contract/x-api-contract.ts";
+import type {
+  XApiSettingsView,
+  XCheckFailure,
+  XCheckRunView,
+} from "../../../src/core/contract/x-api-contract.ts";
 import { filled } from "../base/filled.ts";
 import { ageLabel } from "../base/saved-label.ts";
-import { CHECK_REASONS, X_API_TEXT as copy } from "../base/x-api-text.ts";
+import {
+  CHECK_REASONS,
+  X_API_TEXT as copy,
+  dailyCheckReason,
+  fitsNoCheckLimit,
+} from "../base/x-api-text.ts";
 
 export type CheckTrigger = "schedule" | "manual";
 
@@ -14,6 +23,13 @@ export const CHECK_NAMES = { schedule: copy.lastCheck, manual: copy.checkNow } a
 
 const PART_TEXT = { all: "", old: copy.partOld, recent: copy.partRecent } as const;
 
+export function runOf(
+  { check }: Readonly<XApiSettingsView>,
+  trigger: CheckTrigger,
+): Readonly<XCheckRunView> {
+  return trigger === "schedule" ? check.scheduled : check.manual;
+}
+
 function sentences(...texts: ReadonlyArray<string>): string {
   return texts.filter((text) => text !== "").join(" ");
 }
@@ -24,12 +40,33 @@ function progressText({ looked, ids }: Readonly<XCheckRunView>, trigger: CheckTr
     : filled(copy.stateProgress, { looked: String(looked), ids: String(ids) });
 }
 
+function reasonText(
+  reason: XCheckFailure,
+  trigger: CheckTrigger,
+  { check, checkLimitMicros }: Readonly<XApiSettingsView>,
+): string {
+  return trigger === "manual"
+    ? CHECK_REASONS[reason]
+    : dailyCheckReason(reason, {
+        posts: check.scheduled.ids,
+        limitMicros: checkLimitMicros,
+        spentMicros: check.spentTodayMicros,
+      });
+}
+
+function retryText({ reason, ids }: Readonly<XCheckRunView>, trigger: CheckTrigger): string {
+  const neverFits = reason === "over-limit" && fitsNoCheckLimit(ids);
+
+  return trigger === "schedule" && !neverFits ? copy.retryHourly : "";
+}
+
 function endedLine(
-  run: Readonly<XCheckRunView>,
+  spend: Readonly<XApiSettingsView>,
   trigger: CheckTrigger,
   endedAt: number,
   now: number,
 ): CheckLine {
+  const run = runOf(spend, trigger);
   const name = CHECK_NAMES[trigger];
   const day = ageLabel(endedAt, now);
   const when = `${new Date(endedAt).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -49,18 +86,19 @@ function endedLine(
   return {
     text: sentences(
       filled(copy.stateFailed, { name, day }),
-      run.reason === null ? "" : CHECK_REASONS[run.reason],
-      trigger === "schedule" ? copy.retryHourly : "",
+      run.reason === null ? "" : reasonText(run.reason, trigger, spend),
+      retryText(run, trigger),
     ),
     detail: filled(copy.failedDetail, { when }),
   };
 }
 
 export function checkLine(
-  run: Readonly<XCheckRunView>,
+  spend: Readonly<XApiSettingsView>,
   trigger: CheckTrigger,
   now: number,
 ): CheckLine | null {
+  const run = runOf(spend, trigger);
   const part = trigger === "schedule" ? PART_TEXT[run.slice] : "";
 
   if (run.state === "never") return null;
@@ -69,7 +107,7 @@ export function checkLine(
 
   if (run.endedAt === null) return null;
 
-  const { text, detail } = endedLine(run, trigger, run.endedAt, now);
+  const { text, detail } = endedLine(spend, trigger, run.endedAt, now);
 
   return { text, detail: sentences(detail, part) };
 }
