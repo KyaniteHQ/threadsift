@@ -71,17 +71,26 @@ function slotOf(element: Element): Element | null {
   return element.closest(".reader-slot");
 }
 
-function placeBefore(heading: HTMLElement): number | null {
-  const slot = slotOf(heading);
+export interface LeftPlace {
+  readonly top: number;
+  readonly inText: boolean;
+}
+
+function placeBefore(reader: Element, heading: HTMLElement): LeftPlace | null {
+  const slot = slotOf(reader);
 
   if (slot === null) return null;
 
-  const below = heading.getBoundingClientRect().top >= slot.getBoundingClientRect().bottom;
+  const { bottom } = slot.getBoundingClientRect();
+  const isBelow = (element: HTMLElement) => element.getBoundingClientRect().top >= bottom;
+  const comments = headingIn(reader, "comments");
 
-  return below ? slot.scrollTop : null;
+  return isBelow(heading)
+    ? { top: slot.scrollTop, inText: comments === null || isBelow(comments) }
+    : null;
 }
 
-export function jumpToPart(from: HTMLElement, part: ReaderPart): number | null {
+export function jumpToPart(from: HTMLElement, part: ReaderPart): LeftPlace | null {
   const reader = from.closest(".reader");
 
   if (reader === null) return null;
@@ -94,7 +103,7 @@ export function jumpToPart(from: HTMLElement, part: ReaderPart): number | null {
     return null;
   }
 
-  const left = placeBefore(heading);
+  const left = placeBefore(reader, heading);
 
   scrollAndFocus(heading, "start");
 

@@ -42,7 +42,7 @@ export function ReaderMore({
 
       const left = trigger.current === null ? null : jumpToPart(trigger.current, part);
 
-      if (left !== null) setPlace(left);
+      if (left !== null) setPlace((held) => (left.inText ? left.top : (held ?? left.top)));
     },
     [end],
   );
