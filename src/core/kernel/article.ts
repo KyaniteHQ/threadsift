@@ -5,6 +5,7 @@ import { nameBoxes } from "../contract/article-boxes.ts";
 import { keepShortEnds } from "../contract/article-ends.ts";
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { renameContentParts } from "../contract/article-names.ts";
+import { repairNotes } from "../contract/article-notes.ts";
 import { fillTableSpans, markRowEnds, unwrapTableForms } from "../contract/article-tables.ts";
 import { collapsed } from "../contract/format.ts";
 import { MAX_ARTICLE_TITLE, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
@@ -154,6 +155,7 @@ export async function readArticle(
   markRowEnds(document);
   nameBoxes(document);
   keepShortEnds(document, true);
+  repairNotes(document);
   renameContentParts(document, url);
   checkUnevenTables(document);
 

@@ -6,6 +6,7 @@ import { describe, it } from "vitest";
 import { nameBoxes } from "../src/core/contract/article-boxes.ts";
 import { keepShortEnds } from "../src/core/contract/article-ends.ts";
 import { renameContentParts } from "../src/core/contract/article-names.ts";
+import { repairNotes } from "../src/core/contract/article-notes.ts";
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { readArticle, readTitle } from "../src/core/kernel/article.ts";
 
@@ -522,14 +523,84 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.doesNotMatch(postText, /¶/u);
   });
 
+  it.for([
+    [
+      "an older",
+      (number: number) =>
+        `<a class="footnote-reference" href="#n${String(number)}" id="m${String(number)}">[${String(number)}]</a>`,
+      '<dl class="footnote"><dt class="label" id="n1">[<a href="#m1">1</a>]</dt><dd>The first source.</dd><dt class="label" id="n2">[<a href="#m2">2</a>]</dt><dd>The second source.</dd></dl>',
+    ],
+    [
+      "a newer",
+      (number: number) =>
+        `<a class="footnote-reference" href="#n${String(number)}" id="m${String(number)}" role="doc-noteref"><span>[</span>${String(number)}<span>]</span></a>`,
+      '<aside class="footnote-list"><aside class="footnote" id="n1" role="doc-footnote"><span class="label"><span>[</span><a href="#m1">1</a><span>]</span></span><p>The first source.</p></aside><aside class="footnote" id="n2" role="doc-footnote"><span class="label">[2]</span><span class="backrefs">(<a href="#m2">1</a>,<a href="#m2">2</a>)</span><p>The second source.</p></aside></aside>',
+    ],
+  ] as const)("keeps the notes and marks of %s Python manual", async ([, mark, notes]) => {
+    const page = HTML.replace(
+      "</article>",
+      `<section><p>One claim ${mark(1)}. ${PARAGRAPH}</p><p>Another claim ${mark(2)}. ${PARAGRAPH}</p>${notes}</section></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.match(postText, /One claim \[\^1\]\..*\n\nAnother claim \[\^2\]\./u);
+    assert.ok(
+      postText.endsWith("[^1]: The first source.\n\n[^2]: The second source."),
+      postText.slice(-200),
+    );
+  });
+
+  it.for([
+    [
+      "figures",
+      '<div id="t7"><figure><pre>Drawing seven</pre></figure></div><div id="t8"><figure><pre>Drawing eight</pre></figure></div><p>Figures <a href="#t7">7</a> and <a href="#t8">8</a> agree.</p>',
+      "Figures 7 and 8 agree.",
+      "Drawing seven",
+    ],
+    [
+      "steps of its own list",
+      '<ol><li id="t7">Open the copy.</li><li id="t8">Close the copy.</li><li>Go to step <a href="#t7">1</a> or step <a href="#t8">2</a>.</li></ol>',
+      "Go to step 1 or step 2.",
+      "Open the copy.",
+    ],
+    [
+      "sources that are no notes",
+      '<div><p>Ada <a id="t7" href="#s1">[1]</a> wrote it.</p><p>Bob <a id="t8" href="#s2">[2]</a> read it.</p></div><table><tr><td id="s1"><a href="#t7">1</a></td><td>Book</td></tr><tr><td id="s2"><a href="#t8">2</a></td><td>Paper</td></tr></table>',
+      "| 1 | Book |",
+      "wrote it.",
+    ],
+  ])("stores a part once when a number links to %s", async ([, parts, kept, once]) => {
+    const page = HTML.replace("</article>", `<section>${parts}</section></article>`);
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes(kept ?? ""), postText);
+    assert.equal(postText.split(once ?? "").length, 2, postText);
+    assert.doesNotMatch(postText, /\[\^/u);
+  });
+
+  it("keeps the real notes of a page that also numbers its sections", async () => {
+    const sections = ["1", "2", "3", "4", "5", "6"];
+    const page = HTML.replace(
+      "</article>",
+      `${sections.map((number) => `<h2 id="s${number}">Part ${number}</h2><p>See <a href="#s${number}">${number}</a>. ${PARAGRAPH}</p>`).join("")}
+      <p>One claim<sup><a href="#n1">1</a></sup> and another<sup><a href="#n2">2</a></sup>.</p>
+      <div id="footnotes"><p id="n1">The first source.</p><p id="n2">The second source.</p></div></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.match(postText, /One claim\[\^1\] and another\[\^2\]/u);
+    assert.match(postText, /\[\^1\]: The first source\.\n\n\[\^2\]: The second source\./u);
+  });
+
   it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
     const { document } = parseHTML(
-      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> Text.</p></aside></td></tr></table>${`<p>${PARAGRAPH}</p>`.repeat(5)}<h2 id="next-steps">Next steps</h2><p>Copy.</p></body></html>`,
+      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> Text.</p></aside></td></tr></table>${`<p>${PARAGRAPH}</p>`.repeat(5)}<dl class="footnote"><dt class="label" id="n1">[<a href="#m1">1</a>]</dt><dd>A source.</dd></dl><h2 id="next-steps">Next steps</h2><p>Copy.</p></body></html>`,
     );
     const count = document.querySelectorAll("*").length;
 
     nameBoxes(document);
     keepShortEnds(document, false);
+    repairNotes(document);
     renameContentParts(document, "https://example.com/backup");
 
     assert.equal(document.querySelector("h2 a[href]"), null);

@@ -5,6 +5,7 @@ import { keepShortEnds } from "../../src/core/contract/article-ends.ts";
 import { joinTeaserLinks } from "../../src/core/contract/article-links.ts";
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
 import { renameContentParts } from "../../src/core/contract/article-names.ts";
+import { repairNotes } from "../../src/core/contract/article-notes.ts";
 import {
   fillTableSpans,
   markRowEnds,
@@ -113,6 +114,7 @@ function extractedFrom(live: Document, url: string) {
         markRowEnds(copy);
         nameBoxes(copy);
         keepShortEnds(copy, !hasShadowRoots);
+        repairNotes(copy);
         renameContentParts(copy, live.baseURI);
       }
 
