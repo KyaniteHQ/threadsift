@@ -1,5 +1,3 @@
-import { wordCount } from "./word-count.ts";
-
 interface Family {
   readonly boxes: string;
   readonly accepts?: (box: Element) => boolean;
@@ -83,9 +81,6 @@ const FAMILIES: ReadonlyArray<Family> = [
   { boxes: "aside:not([class])", accepts: isOfRfc, kindOf: () => "note" },
 ];
 
-const SHORT_WORDS = 25;
-const HEADINGS = "h1, h2, h3, h4, h5, h6";
-const NOTES = "#footnotes, .footnotes";
 const RFC_BOX = /^(?:section|appendix)-[\dA-Z][\dA-Z.]*-\d+$/u;
 const RFC_PARAGRAPH = /^rfc\.section\.[\dA-Z.]+\.p\.\d/u;
 const HIDDEN =
@@ -147,21 +142,6 @@ function labelOf(box: Element, kind: string): Element | null {
   return label;
 }
 
-function isBeforeShortEnd(box: Element): boolean {
-  if (wordCount(textOf(box)) <= SHORT_WORDS) return false;
-
-  let hasHeading = false;
-
-  for (let next = box.nextElementSibling; next !== null; next = next.nextElementSibling) {
-    if (next.matches(NOTES)) continue;
-    if (wordCount(textOf(next)) > SHORT_WORDS) return false;
-
-    hasHeading ||= next.matches(HEADINGS) || next.querySelector(HEADINGS) !== null;
-  }
-
-  return hasHeading;
-}
-
 function opened(box: Element): void {
   const plain = box.ownerDocument.createElement("div");
 
@@ -172,7 +152,7 @@ function opened(box: Element): void {
 export function nameBoxes(document: Document): void {
   for (const { boxes, accepts, kindOf, title, words } of FAMILIES) {
     for (const box of document.querySelectorAll(boxes)) {
-      if (box.matches(HIDDEN) || accepts?.(box) === false || isBeforeShortEnd(box)) continue;
+      if (box.matches(HIDDEN) || accepts?.(box) === false) continue;
 
       if (box.closest("td, th") !== null) {
         opened(box);

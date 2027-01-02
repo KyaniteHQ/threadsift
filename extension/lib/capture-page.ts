@@ -1,6 +1,7 @@
 import Defuddle, { createMarkdownContent } from "defuddle/full";
 
 import { nameBoxes } from "../../src/core/contract/article-boxes.ts";
+import { keepShortEnds } from "../../src/core/contract/article-ends.ts";
 import { joinTeaserLinks } from "../../src/core/contract/article-links.ts";
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
 import { renameContentParts } from "../../src/core/contract/article-names.ts";
@@ -101,6 +102,7 @@ function showSelectedImages(
 
 function extractedFrom(live: Document, url: string) {
   const cloneNode = live.cloneNode.bind(live);
+  const hasShadowRoots = [...live.querySelectorAll("*")].some(({ shadowRoot }) => shadowRoot);
 
   Object.defineProperty(live, "cloneNode", {
     configurable: true,
@@ -110,6 +112,7 @@ function extractedFrom(live: Document, url: string) {
       if (copy instanceof Document) {
         markRowEnds(copy);
         nameBoxes(copy);
+        keepShortEnds(copy, !hasShadowRoots);
         renameContentParts(copy, live.baseURI);
       }
 

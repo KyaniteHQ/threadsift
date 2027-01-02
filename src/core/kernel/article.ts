@@ -2,6 +2,7 @@ import { parseHTML } from "linkedom";
 import { z } from "zod";
 
 import { nameBoxes } from "../contract/article-boxes.ts";
+import { keepShortEnds } from "../contract/article-ends.ts";
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { renameContentParts } from "../contract/article-names.ts";
 import { fillTableSpans, markRowEnds, unwrapTableForms } from "../contract/article-tables.ts";
@@ -152,6 +153,7 @@ export async function readArticle(
   fillTableSpans(document);
   markRowEnds(document);
   nameBoxes(document);
+  keepShortEnds(document, true);
   renameContentParts(document, url);
   checkUnevenTables(document);
 
