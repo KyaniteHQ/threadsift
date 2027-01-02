@@ -15,6 +15,7 @@ import { Related } from "./Related.tsx";
 import type { ContentsList } from "./use-contents.ts";
 import { useExactQuotes } from "./use-exact-quotes.ts";
 import type { DetailActions } from "./use-item-detail.ts";
+import { useWholeParagraph } from "./whole-paragraph.ts";
 import { quoteLines } from "./x-quote-lines.ts";
 import { XAttributionScope } from "./XPostByline.tsx";
 
@@ -69,6 +70,7 @@ export function ReaderContent({
   const ids = useSectionIds();
 
   useExactCopy();
+  useWholeParagraph();
 
   return (
     <HighlightsProvider
