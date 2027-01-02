@@ -238,6 +238,7 @@
 - "This key can’t be activated" no longer shows for a new owner key whose activation may have worked. The page says that it could not confirm the activation.
 - Removing the Grok Bot now says that the change could not be confirmed when no answer came. Before, it said that nothing had changed.
 - On a phone, a press on the paste field no longer lands on **Add**, which said "Paste a link first".
+- **Extension (with its next store version):** when a proxy or Cloudflare in front of Threadsift refuses a save, the Extension says “Couldn’t save this page. Check access to your instance in Settings.” Before, it blamed the agent token, and a new token did not help.
 - The Extension marks its icon when a save failed after you closed its popup, also when you saved another page in the meantime.
 - A robot check, a sign-in page or a page with less than half of the saved text no longer replaces a saved article, also when the Extension sends it. The Item keeps its text, Highlights and Digest, and its row and the Reader say why. When the page really became shorter, **Use the new text** takes it.
 - The library no longer hides a link that was saved without its text. The row says when the page had no article text, was too large, showed a robot check or answered with an error, and when an article may be cut off. The Reader says how many pictures of an article could not be saved, and when the stored text of an Item is missing.

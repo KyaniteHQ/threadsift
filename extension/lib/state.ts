@@ -35,6 +35,7 @@ const SaveStateSchema = z.discriminatedUnion("kind", [
       "token-refused",
       "scope-refused",
       "delete-refused",
+      "access-refused",
       "too-large",
       "private-link",
       "budget-spent",
