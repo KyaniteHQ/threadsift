@@ -11,7 +11,7 @@ import { listItems } from "./item-selection.ts";
 import type { ItemPlace } from "./item-selection.ts";
 import { closeWords, heldWords } from "./search-near.ts";
 import { PART_FACTS } from "./search-part-facts.ts";
-import { everyWord, matchedItems, rankedItems } from "./search-rank.ts";
+import { everyWord, longBodies, matchedItems, rankedItems } from "./search-rank.ts";
 import type { Wanted } from "./search-rank.ts";
 import { shownBodies } from "./search-shown.ts";
 import { shownQuotes } from "./shown-quotes.ts";
@@ -63,6 +63,20 @@ function placeText(
   return piece === null ? null : searchPiece(textShown(kind, from, piece), words);
 }
 
+async function readLongBodies(db: Database, rows: ReadonlyArray<RankedRow>): Promise<void> {
+  const missing = rows.flatMap(({ ranked }) => (ranked.body === null ? [ranked] : []));
+
+  if (missing.length === 0) return;
+
+  const long = await longBodies(
+    db,
+    missing.map(({ part }) => part),
+  );
+  const bodies = new Map(long.map(({ part, body }) => [part, body]));
+
+  for (const ranked of missing) ranked.body = bodies.get(ranked.part) ?? null;
+}
+
 interface Listed {
   readonly id: number;
   highlightLine: string | null;
@@ -95,6 +109,8 @@ async function answered(
   { words }: Wanted,
   close: boolean,
 ) {
+  await readLongBodies(db, rows);
+
   const quotes = await exactLines(
     db,
     rows,
