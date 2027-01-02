@@ -9,13 +9,27 @@ const NOT_PART_OF_END = "footer, nav, aside, script, style, template, link, .foo
 const CALLS = "form, button, input, select, textarea, iframe";
 const CALL_WORDS = /\b(?:newsletter|subscribe|sign[ -]?up)\b/iu;
 const HIDDEN =
-  '[hidden], [aria-hidden="true"], .hidden, .invisible, [style*="display:none"], [style*="display: none"]';
+  '[hidden], [aria-hidden="true"], .hidden, .invisible, [class*=":hidden"], [class*=":invisible"]';
+const HIDDEN_STYLE =
+  /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0*)?)\s*(?:!|;|$)/iu;
+const FORMULA =
+  "math, mjx-container, [data-mathml], [data-math], [data-latex], [data-tex], [class*='katex'], [class*='MathJax']";
 const READING_NAMES: ReadonlySet<string> = new Set(["further-reading", "see-also"]);
 const NOTES_LABEL = "#footnote-label";
 const CONTENT_MARK = "data-mathml";
 
 function textOf(node: Node): string {
   return (node.textContent ?? "").trim();
+}
+
+function isHidden(element: Element): boolean {
+  for (let around: Element | null = element; around !== null; around = around.parentElement) {
+    if (around.matches(HIDDEN) || HIDDEN_STYLE.test(around.getAttribute("style") ?? "")) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function isAloneIn(parent: Element, part: Element): boolean {
@@ -39,14 +53,28 @@ function wrapperOf(heading: Element): Element {
   return part;
 }
 
+function nextPart(element: Element): Element | null {
+  let next = element.nextElementSibling;
+
+  while (next !== null && (next.matches(NOT_PART_OF_END) || textOf(next) === "")) {
+    next = next.nextElementSibling;
+  }
+
+  return next;
+}
+
 function partsAfter(element: Element): ReadonlyArray<Element> {
   const parts: Array<Element> = [];
 
-  for (let next = element.nextElementSibling; next !== null; next = next.nextElementSibling) {
-    if (!next.matches(NOT_PART_OF_END) && textOf(next) !== "") parts.push(next);
-  }
+  for (let next = nextPart(element); next !== null; next = nextPart(next)) parts.push(next);
 
   return parts;
+}
+
+function sectionAround({ parentElement }: Element): Element | null {
+  return parentElement?.localName === "section" && nextPart(parentElement) === null
+    ? parentElement
+    : null;
 }
 
 function isAfterArticle(element: Element): boolean {
@@ -63,27 +91,30 @@ function isAfterArticle(element: Element): boolean {
   return words > ARTICLE_WORDS;
 }
 
-function isOfArticle(heading: Element): boolean {
+function isOfArticle(heading: Element, section: Element | null): boolean {
   return (
-    isNamedAfter(heading, heading.id) &&
+    (isNamedAfter(heading, heading.id) || isNamedAfter(heading, section?.id ?? "")) &&
     (READING_NAMES.has(slugOf(textOf(heading))) || !usuallyFollowsArticle(heading)) &&
-    heading.closest(AROUND_ARTICLE) === null
+    heading.closest(AROUND_ARTICLE) === null &&
+    !isHidden(heading)
   );
 }
 
 function isShortText(part: Element): boolean {
   return (
     wordCount(textOf(part)) <= SHORT_WORDS &&
-    !part.matches(`${HEADINGS}, ${CALLS}, ${HIDDEN}`) &&
+    !part.matches(`${HEADINGS}, ${CALLS}`) &&
     part.querySelector(`${HEADINGS}, ${CALLS}`) === null &&
     !CALL_WORDS.test(textOf(part))
   );
 }
 
 function markContent(parts: ReadonlyArray<Element>, canAddElements: boolean): void {
+  if (parts.some((part) => part.matches(FORMULA) || part.querySelector(FORMULA) !== null)) return;
+
   for (const part of parts) {
     const inner = [...part.querySelectorAll("*")].find(
-      (element) => textOf(element) !== "" && element.closest(HIDDEN) === null,
+      (element) => textOf(element) !== "" && !isHidden(element),
     );
 
     if (inner !== undefined) {
@@ -93,7 +124,7 @@ function markContent(parts: ReadonlyArray<Element>, canAddElements: boolean): vo
     }
   }
 
-  const [first] = parts;
+  const first = parts.find((part) => !isHidden(part));
 
   if (first === undefined || !canAddElements) return;
 
@@ -105,19 +136,26 @@ function markContent(parts: ReadonlyArray<Element>, canAddElements: boolean): vo
 }
 
 export function keepShortEnds(document: Document, canAddElements: boolean): void {
-  const parts = [...document.querySelectorAll(HEADINGS)].map((heading) => ({
-    heading,
-    part: wrapperOf(heading),
-  }));
+  const parts = [...document.querySelectorAll(HEADINGS)].flatMap((heading) =>
+    textOf(heading) === "" ? [] : [{ heading, part: wrapperOf(heading) }],
+  );
 
   for (const sections of Map.groupBy(parts, ({ part }) => part.parentElement).values()) {
     const last = sections.at(-1);
 
-    if (last === undefined || !isOfArticle(last.heading)) continue;
+    if (last === undefined) continue;
+
+    const section = sectionAround(last.part);
+
+    if (!isOfArticle(last.heading, section)) continue;
 
     const end = partsAfter(last.part);
 
-    if (end.length > 0 && end.every((part) => isShortText(part)) && isAfterArticle(last.part)) {
+    if (
+      end.length > 0 &&
+      end.every((part) => isShortText(part)) &&
+      (isAfterArticle(last.part) || (section !== null && isAfterArticle(section)))
+    ) {
       markContent(end, canAddElements);
       last.part.parentElement?.querySelector(NOTES_LABEL)?.setAttribute("hidden", "");
     }

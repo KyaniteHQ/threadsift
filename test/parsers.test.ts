@@ -46,6 +46,16 @@ const SHORT_ENDS: ReadonlyArray<readonly [name: string, end: string, stored: str
     "### Save time\n\n- Copy at night.",
   ],
   [
+    "inside a section",
+    '<section id="save-time"><h2>Save time</h2><p>Copy at night.</p></section>',
+    "## Save time\n\nCopy at night.",
+  ],
+  [
+    "with a formula",
+    `<h2 id="the-area">The area</h2><p>It is <span class="MathJax" data-mathml="<math><msup><mi>x</mi><mn>2</mn></msup></math>">x2</span>.</p>`,
+    "## The area\n\nIt is $x^{2}$.",
+  ],
+  [
     "above the notes",
     '<p>A claim<sup><a href="#user-content-fn-1" id="user-content-fnref-1" data-footnote-ref>1</a></sup>.</p><h2 id="save-time">Save time</h2><p>Copy at night.</p><section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2><ol><li id="user-content-fn-1"><p>A source.</p></li></ol></section>',
     "## Save time\n\nCopy at night.\n\n[^1]: A source.",
@@ -53,6 +63,14 @@ const SHORT_ENDS: ReadonlyArray<readonly [name: string, end: string, stored: str
 ];
 
 const CLUTTER_ENDS: ReadonlyArray<readonly [name: string, end: string]> = [
+  [
+    "that is hidden",
+    `<div style="color:red; display : none">${`<p>${PARAGRAPH}</p>`.repeat(5)}<h2 id="more-info">More info</h2><p>A <b>hidden</b> end.</p></div>`,
+  ],
+  [
+    "that cannot be seen",
+    '<h2 id="more-info">More info</h2><p style="opacity:0">A <b>hidden</b> end.</p>',
+  ],
   ["whose heading has no name", "<h2>Our people</h2><p><b>Ada</b> and Bob run this site.</p>"],
   [
     "that asks for an address",
