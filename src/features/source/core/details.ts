@@ -4,9 +4,16 @@ import type { FetchFailure, TextDoubt } from "../../../core/contract/fetch-resul
 import { collapsed } from "../../../core/contract/format.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { WaitReason } from "../../../core/contract/job-contract.ts";
-import { isGitHubLink, isInRepository, isVideoLink } from "../../../core/contract/links.ts";
+import { MAX_ARTICLE_TITLE } from "../../../core/contract/limits.ts";
+import {
+  isGitHubLink,
+  isInReadSection,
+  isInRepository,
+  isVideoLink,
+} from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { pageLook } from "../../../core/contract/page-look.ts";
+import { shortened } from "../../../core/contract/shortened.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { ArticleReading } from "../../../core/kernel/article.ts";
@@ -80,7 +87,10 @@ function isDiscussion(url: string): boolean {
 }
 
 function isArticleAddress(url: string): boolean {
-  return !isVideoLink(url) && (!isGitHubLink(url) || isInRepository(url) || isDiscussion(url));
+  return (
+    !isVideoLink(url) &&
+    (!isGitHubLink(url) || isInRepository(url) || isInReadSection(url) || isDiscussion(url))
+  );
 }
 
 function isArticleCandidate(page: Readonly<Page>): boolean {
@@ -137,7 +147,7 @@ export async function detailsOfSuppliedPage(
   deadline: AbortSignal,
 ): Promise<Concluded> {
   if (!isArticleAddress(url)) {
-    return titleOnly(collapsed(page.title), NOT_AN_ARTICLE);
+    return titleOnly(shortened(collapsed(page.title), MAX_ARTICLE_TITLE), NOT_AN_ARTICLE);
   }
 
   return articleDetails(await pages.page(page, deadline), url);

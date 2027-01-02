@@ -1,3 +1,12 @@
+export const GITHUB_READ_SECTIONS: ReadonlySet<string> = new Set([
+  "advisories",
+  "git-guides",
+  "mcp",
+  "newsletter",
+  "social-impact",
+  "trust-center",
+]);
+
 export const GITHUB_NON_OWNER_PATHS: ReadonlySet<string> = new Set([
   "about",
   "account",

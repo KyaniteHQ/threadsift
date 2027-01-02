@@ -79,6 +79,98 @@ it("gives every way to write the address of one thing one saved address, which r
   );
 });
 
+const ADVISORY = "https://github.com/advisories/GHSA-w4g8-mp59-hhc3";
+
+const ADVISORY_TEXT = "The parser reads past its buffer when a header is cut short. ".repeat(20);
+
+const advisoryBefore = (t: TestContext) =>
+  instanceBefore(
+    t,
+    ["github.com"],
+    () =>
+      new Response(`<title>Header parser</title><article><p>${ADVISORY_TEXT}</p></article>`, {
+        headers: { "content-type": "text/html" },
+      }),
+  );
+
+const failedAdvisory = (instance: Instance) =>
+  storedItem(instance.core.db, {
+    normalizedUrl: ADVISORY.toLowerCase(),
+    originalUrl: ADVISORY,
+    kind: "github-repo",
+    source: "github",
+    postText: null,
+    fetch: "status",
+  });
+
+describe("a page of GitHub that is in no repository", () => {
+  it("is not taken for a repository", () => {
+    const pages = [
+      ADVISORY,
+      "https://github.com/git-guides/git-pull",
+      "https://github.com/MCP/github",
+      "https://github.com/newsletter/archive",
+      "https://github.com/social-impact/areas",
+      "https://github.com/trust-center/privacy",
+    ];
+
+    for (const url of pages) assert.equal(parseLink(url).kind, "link", url);
+  });
+
+  it("is saved with its title and its text, from the address as it was pasted", async (t) => {
+    const { instance, asked } = await advisoryBefore(t);
+    const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
+      url: ADVISORY,
+    });
+
+    await instance.settledItem(item.id);
+
+    const { title, kind, postText, originalUrl } = await instance.detail(item.id);
+
+    assert.deepEqual(
+      [title, kind, postText?.trim(), originalUrl],
+      ["Header parser", "article", ADVISORY_TEXT.trim(), ADVISORY],
+    );
+    assert.deepEqual(new Set(asked()), new Set([ADVISORY]));
+  });
+
+  it.for([ADVISORY, `${ADVISORY}?from=feed`])(
+    "gives its text to the Item that failed as a repository before, when %s is pasted",
+    async (pasted, t) => {
+      const { instance } = await advisoryBefore(t);
+      const id = await failedAdvisory(instance);
+
+      assert.equal((await save(instance, pasted)).status, 200);
+      await instance.settledItem(id);
+
+      const { title, kind, postText } = await instance.detail(id);
+
+      assert.deepEqual(
+        [title, kind, postText?.trim()],
+        ["Header parser", "article", ADVISORY_TEXT.trim()],
+      );
+      assert.equal(instance.database.rowCount("items"), 1);
+    },
+  );
+
+  it("leaves a second Item of the same page as it is", async (t) => {
+    const { instance } = await advisoryBefore(t);
+    const id = await failedAdvisory(instance);
+    const other = await storedItem(instance.core.db, {
+      normalizedUrl: ADVISORY,
+      originalUrl: ADVISORY,
+      postText: "Its own text.",
+    });
+    const before = await instance.detail(other);
+
+    assert.equal((await save(instance, ADVISORY)).status, 200);
+    await instance.settledItem(id);
+    assert.equal((await instance.detail(id)).postText?.trim(), ADVISORY_TEXT.trim());
+    assert.deepEqual(await instance.detail(other), before);
+    assert.equal(instance.database.rowCount("items"), 2);
+  });
+});
+
 const HOSTS = [
   "example.com",
   "github.com",

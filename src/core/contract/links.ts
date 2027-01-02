@@ -1,5 +1,5 @@
 import { isRefusedHost, withoutTrailingDot } from "./addresses.ts";
-import { GITHUB_NON_OWNER_PATHS } from "./github-owners.ts";
+import { GITHUB_NON_OWNER_PATHS, GITHUB_READ_SECTIONS } from "./github-owners.ts";
 import { SOURCE_OF_KIND } from "./item-contract.ts";
 import type { Kind, Source } from "./item-contract.ts";
 import {
@@ -184,8 +184,8 @@ function namesRepository([owner = "", repo = ""]: ReadonlyArray<string>): boolea
   );
 }
 
-function githubKind(segments: ReadonlyArray<string>): Kind {
-  return segments.length === 2 && namesRepository(segments) ? "github-repo" : "link";
+function inReadSection([section = ""]: ReadonlyArray<string>): boolean {
+  return GITHUB_READ_SECTIONS.has(section.toLowerCase());
 }
 
 const TEXT_FRAGMENT = ":~:";
@@ -253,9 +253,10 @@ export function parseLink(absoluteUrl: string): Link {
     return xLink(statusId);
   }
 
-  const kind = host === GITHUB_HOST ? githubKind(segments) : "link";
+  const isNamePair = host === GITHUB_HOST && segments.length === 2 && namesRepository(segments);
+  const kind = isNamePair && !inReadSection(segments) ? "github-repo" : "link";
 
-  if (kind === "github-repo") {
+  if (isNamePair) {
     url.pathname = repositoryRootPath(segments);
     url.search = "";
   } else if (YOUTUBE_HOSTS.has(host)) {
@@ -302,6 +303,10 @@ export function isInRepository(absoluteUrl: string): boolean {
   const segments = segmentsOf(new URL(absoluteUrl).pathname);
 
   return isGitHubLink(absoluteUrl) && segments.length > 2 && namesRepository(segments);
+}
+
+export function isInReadSection(absoluteUrl: string): boolean {
+  return isGitHubLink(absoluteUrl) && inReadSection(segmentsOf(new URL(absoluteUrl).pathname));
 }
 
 export function isVideoLink(absoluteUrl: string): boolean {
