@@ -71,7 +71,7 @@ export class JobLoop {
     );
   }
 
-  private async giveBack(which: "all" | "ask-a-cli"): Promise<void> {
+  private async giveBack(which: "all" | "ai-work"): Promise<void> {
     await bestEffort({ event: "jobs-not-given-back", fields: {} }, () =>
       giveBackRunning(this.ports(), which),
     );
@@ -86,7 +86,7 @@ export class JobLoop {
 
     await this.starting;
 
-    if (ran) await this.giveBack("ask-a-cli");
+    if (ran) await this.giveBack("ai-work");
 
     stopClis();
     await this.settleWithin(STOP_WAIT_MS);
