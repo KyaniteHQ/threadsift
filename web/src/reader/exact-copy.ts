@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { copiedText, holdsWhole, leftOutOfCopy } from "./dom-projection.ts";
-import { selectedText } from "./highlight-draft.ts";
+import { selectedText } from "./selected-text.ts";
 
 const EXACT = "[data-exact]";
 
@@ -13,7 +13,7 @@ function copiedHtml(formulas: ReadonlyArray<HTMLElement>, range: Range): string 
     const formula = formulas[at];
 
     if (formula !== undefined && holdsWhole(range, formula)) {
-      copy.textContent = formula.dataset["exact"] ?? "";
+      copy.replaceWith(formula.dataset["exact"] ?? "");
     }
   });
 
@@ -21,7 +21,9 @@ function copiedHtml(formulas: ReadonlyArray<HTMLElement>, range: Range): string 
     if (part instanceof HTMLElement && leftOutOfCopy(part)) part.remove();
   }
 
+  for (const mark of page.querySelectorAll("mark")) mark.replaceWith(...mark.childNodes);
   for (const link of page.querySelectorAll("a")) link.setAttribute("href", link.href);
+  for (const picture of page.querySelectorAll("img")) picture.setAttribute("src", picture.src);
 
   const { commonAncestorContainer: around } = range;
   const isCut = around instanceof Element && around.matches("table, thead, tbody, tr");
@@ -44,7 +46,9 @@ function copyExactly(event: ClipboardEvent): void {
   }
 
   const { body, range } = selected;
-  const around = range.commonAncestorContainer.parentElement?.closest<HTMLElement>(EXACT);
+  const { commonAncestorContainer: common } = range;
+  const inner = common instanceof Element ? common : common.parentElement;
+  const around = inner?.closest<HTMLElement>(EXACT);
 
   if (around && holdsWhole(range, around)) range.selectNode(around);
 

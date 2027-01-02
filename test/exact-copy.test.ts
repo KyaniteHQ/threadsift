@@ -42,7 +42,7 @@ describe("a copy in the Reader", () => {
         createElement(
           "div",
           { className: "md", "data-target": "post" },
-          createElement("a", { href: "https://e.test/" }, "Let"),
+          createElement("a", { href: "https://e.test/" }, createElement("mark", null, "Let")),
           " ",
           createElement("span", { "data-projection-ignore": "" }, "drawn"),
           createElement("span", { "data-exact": EXACT }, SHOWN),
@@ -57,16 +57,21 @@ describe("a copy in the Reader", () => {
 
     assert.ok(body !== null && start !== null);
 
+    let copiedNode = start;
+
     const range = {
       intersectsNode: () => true,
-      commonAncestorContainer: body,
+      selectNode: (node: Element) => {
+        copiedNode = node.parentElement ?? node;
+      },
+      commonAncestorContainer: start,
       startContainer: from === 0 ? start : start.firstChild,
       startOffset: from,
-      endContainer: body,
+      endContainer: start,
       cloneRange: () => range,
       cloneContents: () => {
         const contents = document.createDocumentFragment();
-        contents.append(...body.cloneNode(true).childNodes);
+        contents.append(...copiedNode.cloneNode(true).childNodes);
 
         return contents;
       },
@@ -94,10 +99,19 @@ describe("a copy in the Reader", () => {
     assert.deepEqual(await copied(0), {
       data: {
         "text/plain": `Let ${EXACT}`,
-        "text/html": `<a href="https://e.test/">Let</a> <span data-exact="${EXACT}">${EXACT}</span>`,
+        "text/html": `<a href="https://e.test/">Let</a> ${EXACT}`,
       },
       taken: true,
     });
+  });
+
+  it("gives the exact formula when the browser selects inside the formula", async () => {
+    const { data } = await copied(0, "[data-exact]");
+
+    const html = data["text/html"] ?? "";
+
+    assert.ok(html.includes(EXACT), html);
+    assert.ok(!html.includes(SHOWN), html);
   });
 
   it("is left to the browser when it holds only a part of a formula", async () => {
