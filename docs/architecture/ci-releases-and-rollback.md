@@ -144,7 +144,11 @@ Read the step, not the `deploy` job: the job also succeeds when `main` had moved
 
 - A tag is `v<X.Y.Z>` or `v<X.Y.Z>-rc.<N>`. Any other `v*` tag that starts with a digit fails the `plan` job and publishes nothing.
 - A patch release never carries a migration, so an image tag such as `1.4` is always safe to follow.
-- When a stable tag fails, delete it, fix the cause on `main` and tag again. Until it is deleted, it keeps the moving image tags from every older tag, and the plan reads the changelog at the tagged commit.
+- When a stable release fails, look first whether its image is public. It is once `ghcr.io/kyanitehq/threadsift:<X.Y.Z>` exists, which `publish` creates before the `release` branch and the GitHub Release. Never delete a public image version.
+  - **The image is not public yet:** delete the tag, fix the cause on `main` and tag again. The plan reads the changelog at the tagged commit.
+  - **The image is public and only a later step failed:** rerun the failed jobs within 7 days. The run keeps its digests, notes and Extension files no longer.
+  - **The image is public and the build has to change:** keep the tag and release the next version, because a new build of the same version is refused. After v1.0.0 that is v1.0.1, or v1.1.0 when a migration changed since the tag. Without the tag v1.0.0, `tools/release.ts` refuses both. If the GitHub Release of the failed version was never published, first move the notes of its changelog section back under `## Unreleased`, because a GitHub Release shows only the notes of its own section. A patch takes no headline.
+- While a failed stable tag exists, it keeps the moving image tags from every older tag.
 - Rerun only the failed jobs, never all jobs: a new build pushes new digests, and the version tag never moves to them.
 - A rerun of a stable release's `publish` repeats the saved plan. Once a newer release has moved the `release` branch, the job stops before it moves an image tag. When the `publish` of a newer stable tag has not finished, finish that one first, because the job moves the image tags before the branch.
 - A published GitHub Release takes no new file, because the repository uses immutable releases. So the job fills a draft first.
