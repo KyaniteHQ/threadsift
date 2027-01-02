@@ -18,6 +18,8 @@ const JOB_DEADLINE_MS = 40 * HOUR_MS;
 
 const MAX_DOWNLOAD_ATTEMPTS = 6;
 
+const ENDED_STATUSES: ReadonlySet<string> = new Set(["failed", "expired"]);
+
 const TRANSIENT = new Set<XCheckFailure>(["api-unreachable", "api-rate-limited"]);
 
 function passed(at: number | null | undefined, now: number): boolean {
@@ -104,7 +106,7 @@ async function uploadedAgain(
 
   const ids = await storedPostIds(batch.ports.db, { slice: row.slice, bound: row.bound });
 
-  return uploadedBatch(batch, opened, ids.slice(0, row.ids));
+  return uploadedBatch(batch, opened, { ids, size: row.ids });
 }
 
 async function steppedJob(
@@ -120,7 +122,11 @@ async function steppedJob(
   } else if (status === "complete") {
     await downloadedBatch(batch, row, opened, now);
   } else if (status !== "in_progress") {
-    await failedBatch(batch, "job-failed");
+    await endedBatch(batch, {
+      kind: "failed",
+      reason: "job-failed",
+      jobMayRun: !ENDED_STATUSES.has(status),
+    });
   }
 }
 
@@ -148,7 +154,7 @@ export async function steppedBatch(
   if (read.kind === "gone") return failedBatch(batch, "job-failed");
 
   if (read.kind === "failed") {
-    return TRANSIENT.has(read.reason) ? undefined : endedBatch(batch, read);
+    return TRANSIENT.has(read.reason) ? undefined : endedBatch(batch, { ...read, jobMayRun: true });
   }
 
   return steppedJob({ ...batch, token }, row, read.opened, now);

@@ -9,7 +9,7 @@ import { continuedManual } from "./x-check-manual.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { due } from "./x-check-slice.ts";
-import { checkPending, checkRead } from "./x-check-state.ts";
+import { checkPending, checkRead, nextOf, nextRead } from "./x-check-state.ts";
 import type { CheckRow } from "./x-check-state.ts";
 import { steppedBatch } from "./x-check-step.ts";
 
@@ -37,9 +37,10 @@ async function checkedUnderLease(
   now: number,
   lease: Readonly<CheckLease>,
 ): Promise<void> {
-  const [[manual], [row]] = await ports.db.batch([
+  const [[manual], [row], notes] = await ports.db.batch([
     checkRead(ports.db, "manual"),
     checkRead(ports.db, "schedule"),
+    nextRead(ports.db),
   ]);
 
   if (manual?.state === "running") await continuedManual(ports, manual, now, lease);
@@ -50,9 +51,11 @@ async function checkedUnderLease(
 
   if (row !== undefined) await leftReservationReleased(ports, row, lease);
 
-  if (!due(row, now)) return;
+  const next = nextOf(notes, row);
 
-  return startedBatch(ports, row, now, lease);
+  if (!due(row, next, now)) return;
+
+  return startedBatch(ports, { row, next }, now, lease);
 }
 
 export async function runXCheck(ports: Readonly<CheckPorts>, now: number): Promise<void> {

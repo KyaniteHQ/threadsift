@@ -90,6 +90,10 @@ export function batchNeedMicros(posts: number): number {
   return posts * X_API_BATCH_ID_MICROS + 2 * X_API_USAGE_READ_MICROS;
 }
 
+export function postsPaidBy(micros: number): number {
+  return Math.max(0, Math.floor((micros - batchNeedMicros(0)) / X_API_BATCH_ID_MICROS));
+}
+
 export function maxSpendBefore(limitMicros: number, worstMicros: number): number {
   return limitMicros - worstMicros;
 }

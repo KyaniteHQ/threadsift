@@ -51,7 +51,7 @@ it("starts a new Daily check when the clock was set back after a check that neve
 
   await db.insert(xChecks).values({ ...CHECK, startedAt: ahead, touchedAt: ahead });
 
-  assert.equal(due(await checkRow(db, "schedule"), now), true);
+  assert.equal(due(await checkRow(db, "schedule"), null, now), true);
   assert.equal(
     await underCheckLease(db, now, (lease) =>
       claimedRun(
@@ -154,5 +154,5 @@ it.for([
     endedAt: noon + by,
   };
 
-  assert.equal(due(row, noon), isDue);
+  assert.equal(due(row, null, noon), isDue);
 });

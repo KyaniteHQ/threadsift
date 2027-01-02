@@ -6,7 +6,7 @@ import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import { endedRuns, notedRun, runsNamed } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { evenIfOvertaken, guardedWrite } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardedBatch, guardedWrite } from "../../../core/kernel/guards.ts";
 import { longAgo, inArray } from "../../../core/kernel/sql-expressions.ts";
 import { scheduledRuns, xChecks } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary, openLibrary } from "./x-check-lease.ts";
@@ -22,6 +22,22 @@ export const X_REMOVED = "x-removed/";
 
 export function removedPostsOf(task: string): number {
   return Number(task.split("/").at(-1));
+}
+
+const X_NEXT = "x-check-next/";
+
+export function nextRead(db: Database) {
+  return db.select({ task: scheduledRuns.task }).from(scheduledRuns).where(runsNamed(X_NEXT));
+}
+
+export function nextOf(
+  notes: Awaited<ReturnType<typeof nextRead>>,
+  row: Readonly<Pick<CheckRow, "jobId">> | undefined,
+): string | null {
+  const [note] = notes;
+  const [jobId, next] = note?.task.slice(X_NEXT.length).split("/") ?? [];
+
+  return next !== undefined && jobId === row?.jobId ? next : null;
 }
 
 const REMOVED_KEPT_MS = 90 * DAY_MS;
@@ -195,6 +211,19 @@ export async function recordedRun(
   return written.length > 0;
 }
 
+export function notedNext(
+  db: Database,
+  { fence, lease }: Readonly<Holding>,
+  jobId: string,
+  next: string | null,
+  now: number,
+): Promise<boolean> {
+  return guardedBatch(db, sql`${holdsOpenLibrary(db, lease)} and ${runLive(fence)}`, [
+    endedRuns(db, runsNamed(X_NEXT)),
+    ...(next === null ? [] : [notedRun(db, `${X_NEXT}${jobId}/${next}`, now)]),
+  ]);
+}
+
 export async function stampedDownload(
   db: Database,
   fence: Readonly<Fence>,
@@ -254,7 +283,12 @@ export function countedRun(db: Database, fence: Readonly<Fence>, counted: Readon
 
 export type Outcome =
   | { readonly kind: "done"; readonly counts?: Counts }
-  | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly counts?: Counts };
+  | {
+      readonly kind: "failed";
+      readonly reason: XCheckFailure;
+      readonly counts?: Counts;
+      readonly jobMayRun?: boolean;
+    };
 
 export async function endedRun(
   db: Database,
@@ -263,6 +297,7 @@ export async function endedRun(
   outcome: Readonly<Outcome>,
   lease: Readonly<CheckLease>,
 ): Promise<CheckRow | null> {
+  const keepsReservation = outcome.kind === "failed" && outcome.jobMayRun === true;
   const ending = db
     .update(xChecks)
     .set({
@@ -270,6 +305,7 @@ export async function endedRun(
       endedAt: now,
       touchedAt: now,
       reason: outcome.kind === "failed" ? outcome.reason : null,
+      reservedMicros: keepsReservation ? 0 : sql`${xChecks.reservedMicros}`,
       looked: outcome.counts?.looked ?? sql`${xChecks.looked}`,
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
       downloadedAt: outcome.kind === "done" ? null : sql`${xChecks.downloadedAt}`,
