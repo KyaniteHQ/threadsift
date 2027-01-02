@@ -9,6 +9,7 @@ import { watchedStatements } from "./database-connection.ts";
 import { Instance } from "./instance.ts";
 import { sortedReadsOf } from "./statement-plans.ts";
 import { seedTopicItems } from "./topic-fixtures.ts";
+import { waitingFrom } from "./waiting-fixtures.ts";
 
 const ROWS = 101;
 
@@ -40,6 +41,8 @@ const ORDER = /^(?:sort|order)/iu;
 
 const READ = /^\s*(?:select|with)\b/iu;
 
+const BESIDE_LIST = new Map([["/api/waiting-links", /\bfrom "scheduled_runs"/u]]);
+
 function seed(instance: Instance): void {
   instance.database.script(`
     ${NUMBERS} insert into topics (id, key, name) select i, 'topic ' || i, 'Topic ' || i from n;`);
@@ -48,6 +51,7 @@ function seed(instance: Instance): void {
   instance.database.script(`
     ${NUMBERS} insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status)
     select i, 'kept', '', '', 0, i, 'gone' from n;`);
+  instance.database.script(waitingFrom(1, ROWS));
 }
 
 type Parameter = z.infer<typeof ParametersSchema>[number];
@@ -132,7 +136,9 @@ describe("a page of a long list costs a page, not the library", () => {
         assert.ok(next !== null, `${asked}: seed more rows than one page holds`);
 
         const later = await pageOf(`${asked}&cursor=${encodeURIComponent(next)}`);
-        const paged = changed(first.statements, later.statements);
+        const paged = changed(first.statements, later.statements).filter(
+          (statement) => BESIDE_LIST.get(route)?.test(statement) !== true,
+        );
 
         assert.ok(paged.length > 0, `${asked}: both pages ask the same, so no list is judged`);
         assert.notDeepEqual(later.page, first.page, `${asked}: the cursor goes nowhere`);
