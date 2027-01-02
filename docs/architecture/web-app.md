@@ -72,10 +72,10 @@ The removal of a Waiting link waits the same way (`createWaitingRemovals`), and 
 ## Selected passages
 
 - A triple-click in Chromium and WebKit ends its selection at the start of the next block, which can lie outside the text. So `draftOf` looks at which words are selected, not where the selection ends: words of one text only make a Highlight, and the range is cut to that text. Labels of buttons, hidden words and the box itself do not count.
-- **Copy** in the box gives the words that the Highlight would hold, because the text of the range also holds the label of a fold button and hidden words.
+- **Copy** in the box gives the words that the page shows (`copiedText`), not the quote, because a quote also holds hidden tags and would say `10<sup>36</sup>`. A raised word is copied as `10³⁶`. What the Reader adds is left out, apart from parts with `data-copied`.
 - A folded code block goes into a Highlight with its hidden lines.
 - WebKit empties the selection when the focus moves into the box, so an empty selection closes the box only while the focus is outside it.
-- A Highlight holds a place in the text that the Instance projects, so `projectDom` must read the same text from the page. What the Reader adds to a post, such as the line above a code block or the name of a box, is a button, an `input` or carries `data-projection-ignore`. What it draws in another form stays in the page: the `[!NOTE]` of a box is hidden and still counts. A drawn formula leaves out its drawing and keeps its source. `reader-text.test.ts` compares both sides, so add each new form there.
+- A Highlight holds a place in the text that the Instance projects, so `projectDom` must read the same text from the page. What the Reader adds to a post, such as the line above a code block or the name of a box, is a button, an `input` or carries `data-projection-ignore`. What it draws in another form stays in the page: the `[!NOTE]` of a box, the tags of a raised word and the source of a drawing are hidden and still count. A drawn formula leaves out its drawing and keeps its source. `reader-text.test.ts` compares both sides, so add each new form there.
 - `CodeText` cuts the coloured code where a Highlight starts or ends.
 
 ## Code, boxes and links in a post
@@ -87,6 +87,7 @@ The removal of a Waiting link waits the same way (`createWaitingRemovals`), and 
 - A drawing uses the device's own font, because the frame loads no file. It gets narrower only down to `SMALLEST_SCALE` and then scrolls in its own box.
 - `sugar-high` loads with the first code block that names a language. The Reader draws from its tokens, never from its HTML. Code stays plain when the tokens do not add up to it, when it is longer than `COLORED_MAX` and when the chunk does not load.
 - The fetcher stores a box of an article as `> [!kind] Title`, always with a title, and GitHub writes `> [!NOTE]` alone. `rehypeCallouts` takes any kind with a title and the five kinds of GitHub without one. A post on X keeps the characters as written.
+- A stored text can hold HTML tags, and the Reader shows them as text. `rehypeRaisedText` draws only `sup`, `sub`, a `br` in a table cell and the title and description of an `svg`. It never copies an attribute, and a tag without its partner among the same siblings stays text. The quote of a Highlight and the line under a search result show the tags, because both come from the stored text. A Cover and the contents write raised words as `10³⁶` or `2^(1/2)`, because `1036` says something else (`raisedInPlainText`).
 - A link such as `#install` goes to the heading with that GitHub slug in the same post, and the address does not change, because a fragment would be a new place in the app. When the post has no such heading, the words are drawn without a link.
 
 ## Formulas in a post

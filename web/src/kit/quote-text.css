@@ -1,6 +1,7 @@
 .quote-pic {
   display: inline-flex;
   align-items: center;
+  gap: var(--s1);
   padding: 0 var(--s1);
   border: var(--hw) solid var(--line);
   border-radius: var(--r1);

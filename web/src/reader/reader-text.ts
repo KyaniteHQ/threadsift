@@ -92,6 +92,7 @@ export const DIAGRAM = {
 } as const;
 export const TASK_LABEL = "Task";
 export const FORMULA_LABEL = "Formula";
+export const DRAWING_LABEL = "Drawing";
 export const CALLOUT_NAMES = {
   note: "Note",
   tip: "Tip",

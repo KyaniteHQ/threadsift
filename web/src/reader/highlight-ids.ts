@@ -19,7 +19,9 @@ export function markIds(mark: HTMLElement): Array<number> {
 export function firstMarkOf(ids: ReadonlyArray<number>): HTMLElement | null {
   return ids.length === 0
     ? null
-    : document.querySelector<HTMLElement>(ids.map((id) => `mark[data-highlights~="${id}"]`).join());
+    : document.querySelector<HTMLElement>(
+        ids.map((id) => `mark[data-highlights~="${id}"]:not([hidden] *)`).join(),
+      );
 }
 
 export function joinedHighlights(attributes: ReadonlyArray<string>): string | null {

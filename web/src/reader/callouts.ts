@@ -78,7 +78,7 @@ function span(
   return { type: "element", tagName: "span", properties, children };
 }
 
-function hidden(children: ReadonlyArray<HastNode>): ReadonlyArray<HastNode> {
+export function hidden(children: ReadonlyArray<HastNode>): ReadonlyArray<HastNode> {
   return children.length === 0 ? [] : [span({ hidden: true, dir: "ltr" }, children)];
 }
 

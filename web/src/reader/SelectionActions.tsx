@@ -38,11 +38,9 @@ export function Act({
   );
 }
 
-export function CopyAction({ text }: Readonly<{ text: string }>) {
-  const { copied, announcement, failed, copy } = useCopyText(
-    text.replaceAll(STORED_PICTURE_TEXT, ""),
-    NOTHING,
-  );
+export function CopyAction({ read }: Readonly<{ read: () => string }>) {
+  const words = useCallback(() => read().replaceAll(STORED_PICTURE_TEXT, ""), [read]);
+  const { copied, announcement, failed, copy } = useCopyText(words, NOTHING);
 
   return (
     <>
@@ -61,6 +59,7 @@ export function SelectionActions({
   const [keeping, setKeeping] = useState<typeof draft | null>(null);
   const text = draft.selector.exact;
   const busy = keeping === draft;
+  const read = useCallback(() => draft.copied, [draft]);
 
   const highlight = useCallback((): void => {
     void keep(draft, false);
@@ -81,7 +80,7 @@ export function SelectionActions({
       <Act off={busy} press={note}>
         {HIGHLIGHT_NOTE.add}
       </Act>
-      <CopyAction key={text} text={text} />
+      <CopyAction key={text} read={read} />
     </div>
   );
 }
