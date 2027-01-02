@@ -46,12 +46,12 @@ const BOXES: ReadonlyArray<readonly [site: string, html: string, stored: string]
   ],
   [
     "web.dev",
-    '<aside class="key-point"><b>Key point:</b> Stable metrics can be retired.</aside>',
+    '<devsite-content><aside class="key-point"><b>Key point:</b> Stable metrics can be retired.</aside></devsite-content>',
     "> [!important] Key point\n> Stable metrics can be retired.",
   ],
   [
     "the docs of Google",
-    '<aside class="warning"><p><b>Warning</b>: The file hides no page.</p></aside>',
+    '<devsite-content><aside class="warning"><!-- box --><p><b>Warning</b>: The file hides no page.</p></aside></devsite-content>',
     "> [!warning] Warning\n> The file hides no page.",
   ],
   [
@@ -179,20 +179,95 @@ describe("the parsers turn literal input into the values the library stores", ()
   it("keeps the words of a box in a table cell, and no other part at the side", async () => {
     const page = HTML.replace(
       "</article>",
-      `<table><tr><td>File</td><td>Use</td></tr><tr><td>robots.txt</td><td>For crawlers.<aside class="warning"><b>Warning</b>: It hides no page.</aside></td></tr></table>
+      `<table><tr><td>File</td><td>Use</td></tr><tr><td>robots.txt</td><td>For crawlers.<aside id="section-2-3"><p id="section-2-3.1"><b>Note</b>: It hides no page.</p></aside></td></tr></table>
       <aside><p>Most read</p><p>Ten offers of the week</p></aside><aside class="note promo">Sign up now</aside>
       <p>${PARAGRAPH}</p></article>`,
     );
     const { postText } = await readArticle(page, "https://example.com/backup");
 
-    assert.ok(postText.includes("For crawlers.<br>**Warning**: It hides no page. |"), postText);
+    assert.ok(postText.includes("For crawlers.<br>**Note**: It hides no page. |"), postText);
     assert.equal(/Most read|Sign up now|\[!/u.test(postText), false);
+  });
+
+  it.for([
+    ["a class", '<aside id="section-promo" class="sidebar promo">Save half of the price</aside>'],
+    [
+      "the id of a box and a class",
+      '<aside id="section-2-3" class="widget"><p id="section-2-3.1">Save half of the price</p></aside>',
+    ],
+    [
+      "a name for a number",
+      '<aside id="section-promo"><p id="section-promo.1">Save half of the price</p></aside>',
+    ],
+    [
+      "a named part",
+      '<aside><div id="section-most-read"><p>Save half of the price</p></div></aside>',
+    ],
+    [
+      "a hidden box",
+      '<aside hidden id="section-2-3"><p id="section-2-3.1">Save half of the price</p></aside>',
+    ],
+    [
+      "a hidden box in a cell",
+      '<table><tr><td>File</td><td>Use<aside hidden id="section-2-3"><p id="section-2-3.1">Save half of the price</p></aside></td></tr></table>',
+    ],
+    ["a class that Google uses too", '<aside class="special">Save half of the price</aside>'],
+    [
+      "an example without a title",
+      '<aside class="example">Save <span class="marker">half</span> of the price</aside>',
+    ],
+  ])("takes no part at the side with %s for a box", async ([, part]) => {
+    const page = HTML.replace("</article>", `${part}<p>${PARAGRAPH}</p></article>`);
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.equal(/of the price|\[!/u.test(postText), false, postText);
+  });
+
+  it.for([
+    [
+      "a list",
+      "note",
+      "<ul><li><strong>Free plan:</strong> 100 requests a day.</li><li><strong>Paid plan:</strong> no limit.</li></ul>",
+      "> [!note] Note\n> - **Free plan:** 100 requests a day.\n> - **Paid plan:** no limit.",
+    ],
+    [
+      "code",
+      "note",
+      "<pre><code>note: candidate function not viable</code></pre>",
+      "> [!note] Note\n> ```\n> note: candidate function not viable\n> ```",
+    ],
+    [
+      "a quotation",
+      "note",
+      "<blockquote><p>Note: the words of another.</p></blockquote>",
+      "> [!note] Note\n> > Note: the words of another.",
+    ],
+    [
+      "a later paragraph",
+      "note",
+      "<p>Read this.</p><p><b>Note:</b> it is long.</p>",
+      "> [!note] Note\n> Read this.\n> \n> **Note:** it is long.",
+    ],
+    [
+      "a box of another kind",
+      "warning",
+      "<p>Note: the file is public.</p>",
+      "> [!warning] Warning\n> Note: the file is public.",
+    ],
+  ])("leaves the words of %s in a box as they are", async ([, kind, words, stored]) => {
+    const page = HTML.replace(
+      "</article>",
+      `<devsite-content><aside class="${kind}">${words}</aside></devsite-content><p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes(`\n\n${stored}\n\n`), postText);
   });
 
   it("keeps the short last section of a page whose last box stands before it", async () => {
     const page = HTML.replace(
       "</article>",
-      `${`<p>${PARAGRAPH}</p>`.repeat(5)}<pre><code>dig example.com</code></pre><aside class="note"><b>Note:</b> ${PARAGRAPH}</aside>
+      `${`<p>${PARAGRAPH}</p>`.repeat(5)}<pre><code>dig example.com</code></pre><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> ${PARAGRAPH}</p></aside>
       <h2>Sign the zone again</h2><p>Turn the signature on when the move is over.</p></article>`,
     );
     const { postText } = await readArticle(page, "https://example.com/backup");
@@ -316,7 +391,7 @@ describe("the parsers turn literal input into the values the library stores", ()
 
   it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
     const { document } = parseHTML(
-      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside class="note"><b>Note:</b> Text.</aside></td></tr></table></body></html>`,
+      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> Text.</p></aside></td></tr></table></body></html>`,
     );
     const count = document.querySelectorAll("*").length;
 
