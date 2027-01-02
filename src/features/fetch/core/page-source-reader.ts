@@ -11,6 +11,7 @@ import {
   detailsOfSuppliedPage,
   fetchedOf,
   readOrTimeOut,
+  withoutCode,
 } from "../../source/core/details.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import type { SourceReader } from "../../source/core/source-reader.ts";
@@ -38,9 +39,11 @@ export const pageSourceReader: SourceReader = {
       async (page) => {
         const code = await codeOfGithubFile(network, page.url, deadline);
 
-        return code === null
-          ? detailsOfPage(pages, page, parseLink(address), deadline)
-          : detailsOfCode(pages, page, code, deadline);
+        if (code.kind === "code") return detailsOfCode(pages, page, code.text, deadline);
+
+        const details = await detailsOfPage(pages, page, parseLink(address), deadline);
+
+        return code.kind === "failed" ? withoutCode(details, code.doubt) : details;
       },
       "redirect-stopped",
     );

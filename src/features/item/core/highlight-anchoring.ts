@@ -29,7 +29,7 @@ interface PublicationAt {
 }
 
 export function displayedBesideThread(after: Readonly<DisplayedAfter>): Displayed {
-  return ({ threaded }) => ({ post: after.post, comments: threaded ? undefined : after.comments });
+  return ({ threaded }) => ({ ...after, comments: threaded ? undefined : after.comments });
 }
 
 export function anchorReadsAt(db: Database, owner: Readonly<SQLWrapper>) {

@@ -15,7 +15,8 @@ const TITLE = "mirror/src/copy.py at main";
 const FILE = "src/a%20copy%23.py";
 const PAGE = `${SITE}/blob/main/${FILE}`;
 const LINES = Array.from({ length: 120 }, (_, at) => `copied line ${String(at)}`);
-const PAGE_TEXT = LINES.map((line, at) => `${String(at + 1)}\n\n${line}`).join("\n\n");
+const NUMBERS = LINES.map((_, at) => String(at + 1));
+const PAGE_TEXT = [...NUMBERS, ...LINES].join("\n\n");
 
 const CODE = 'def copy(text):\n\tmark = "````"\n\n    return f"{mark}\\n{text}"';
 
@@ -24,11 +25,12 @@ const html = (body: string) =>
     headers: { "content-type": "text/html" },
   });
 
-const filePage = () =>
-  html(LINES.map((line, at) => `<p>${String(at + 1)}</p><p>${line}</p>`).join(""));
+const filePage = () => html([...NUMBERS, ...LINES].map((line) => `<p>${line}</p>`).join(""));
 
 const plain = (body: string | Uint8Array<ArrayBuffer>) =>
   new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } });
+
+const FILE_BYTES = 512 * 1024;
 
 const libraryBefore = (t: TestContext, raw: () => Response, direct?: () => Response) =>
   instanceBefore(t, ["github.com", "raw.githubusercontent.com"], (url) => {
@@ -46,6 +48,21 @@ async function saved(instance: Instance, url: string) {
   return instance.detail(item.id);
 }
 
+async function keep(instance: Instance, id: number, passage: string) {
+  const { postText, highlights } = await instance.detail(id);
+
+  const { status } = await instance.send("POST", `/api/items/${String(id)}/highlights`, {
+    target: { kind: "post" },
+    revision: highlights.revisions.post,
+    selector: selectorIn(projectText(postText ?? ""), passage),
+  });
+
+  assert.equal(status, 201);
+}
+
+const placesOf = ({ highlights }: Awaited<ReturnType<Instance["detail"]>>) =>
+  highlights.items.map(({ selector, status }) => [selector.exact, status]);
+
 describe("a file of code on GitHub", () => {
   it("is saved as one block of code, with every space and line of the file", async (t) => {
     const { instance, asked } = await libraryBefore(t, () =>
@@ -59,44 +76,72 @@ describe("a file of code on GitHub", () => {
     assert.ok(asked().includes(`${RAW}/main/${FILE}`));
   });
 
-  it("gives its code to an Item that holds the numbered lines, and keeps its Highlights", async (t) => {
+  it("gives its code to an Item that holds the numbered lines, and moves no Highlight to another place", async (t) => {
     const site = { raw: () => answers(404) };
     const { instance } = await libraryBefore(t, () => site.raw());
-    const { id, postText, highlights } = await saved(instance, PAGE);
+    const { id, postText } = await saved(instance, PAGE);
 
     assert.equal(postText?.trim(), PAGE_TEXT);
 
-    for (const passage of ["copied line 99", "copied line 50\n52\ncopied line 51"]) {
-      const { status } = await instance.send("POST", `/api/items/${String(id)}/highlights`, {
-        target: { kind: "post" },
-        revision: highlights.revisions.post,
-        selector: selectorIn(projectText(postText), passage),
-      });
+    await keep(instance, id, "copied line 99");
+    await keep(instance, id, "copied line 50");
+    await keep(instance, id, "119\n120\ncopied line 0");
 
-      assert.equal(status, 201);
-    }
-
-    site.raw = () => plain(LINES.join("\n"));
+    site.raw = () =>
+      plain([...LINES.map((line) => `    ${line}`), "copied line 50", "done()"].join("\n"));
 
     const healed = await saved(instance, PAGE);
 
-    assert.deepEqual([healed.id, healed.postText], [id, `\`\`\`py\n${LINES.join("\n")}\n\`\`\``]);
-    assert.deepEqual(
-      healed.highlights.items.map(({ selector, status }) => [selector.exact, status]),
-      [
-        ["copied line 99", "attached"],
-        ["copied line 50\n52\ncopied line 51", "unattached"],
-      ],
-    );
+    assert.equal(healed.id, id);
+    assert.match(healed.postText ?? "", /^`{3}py\n {4}copied line 0\n/u);
+    assert.deepEqual(placesOf(healed), [
+      ["copied line 99", "attached"],
+      ["copied line 50", "unattached"],
+      ["119\n120\ncopied line 0", "unattached"],
+    ]);
   });
+
+  it("replaces a longer text of the page, because the file is whole", async (t) => {
+    const site = { raw: () => answers(404) };
+    const { instance } = await libraryBefore(t, () => site.raw());
+
+    await saved(instance, PAGE);
+    site.raw = () => plain("x = 1");
+
+    const { postText, fetch } = await saved(instance, PAGE);
+
+    assert.deepEqual([postText, fetch], ["```py\nx = 1\n```", "ok"]);
+  });
+
+  it.for([
+    ["does not come", () => answers(429), "no-text"],
+    ["is gone", () => answers(404), "no-text"],
+    ["is too large", () => plain("x".repeat(FILE_BYTES + 1)), "too-large"],
+    ["has too many lines", () => plain("x\n".repeat(20_001)), "too-large"],
+  ] as const)(
+    "keeps the code and its Highlights when the file %s later",
+    async ([, raw, doubt], t) => {
+      const site = { raw: () => plain(LINES.join("\n")) };
+      const { instance } = await libraryBefore(t, () => site.raw());
+      const { id, postText } = await saved(instance, PAGE);
+
+      await keep(instance, id, "copied line 50\ncopied line 51");
+      site.raw = raw;
+
+      const after = await saved(instance, PAGE);
+
+      assert.deepEqual([after.id, after.postText, after.fetch], [id, postText, doubt]);
+      assert.deepEqual(placesOf(after), [["copied line 50\ncopied line 51", "attached"]]);
+    },
+  );
 
   it.for([
     ["is missing", () => answers(404)],
     ["holds a NUL", () => plain("a\0b")],
     ["is not UTF-8", () => plain(new Uint8Array([0x61, 0xe9, 0x62]))],
     ["is empty", () => plain("\n")],
-    ["is too large", () => plain("x".repeat(512 * 1024 + 1))],
-    ["has too many lines", () => plain("x\n".repeat(30_001))],
+    ["is too large", () => plain("x".repeat(FILE_BYTES + 1))],
+    ["has too many lines", () => plain("x\n".repeat(20_001))],
     ["leads to another host", () => leadsTo("https://github.com/login")],
   ] as const)("keeps the text of the page when the file %s", async ([, raw], t) => {
     const { instance } = await libraryBefore(t, raw);
