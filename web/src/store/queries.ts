@@ -48,11 +48,11 @@ const owing = new WeakSet<Query>();
 
 function readOwed(client: Readonly<QueryClient>): void {
   client.getQueryCache().subscribe(({ query }: Readonly<{ query: Query }>) => {
-    if (query.state.fetchStatus !== "idle" || !owing.delete(query)) return;
+    if (query.state.fetchStatus !== "idle" || !owing.has(query)) return;
 
     notifyManager.schedule(() => {
       setTimeout(() => {
-        readOnceMore(client, query.queryKey);
+        if (owing.delete(query)) readOnceMore(client, query.queryKey);
       });
     });
   });
@@ -88,6 +88,7 @@ export function readAgain(client: Readonly<QueryClient>, queryKey: QueryKey): vo
 export function readOnceMore(client: Readonly<QueryClient>, queryKey: QueryKey): void {
   for (const query of client.getQueryCache().findAll({ queryKey })) {
     if (query.state.fetchStatus === "idle") {
+      owing.delete(query);
       void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
     } else {
       owing.add(query);

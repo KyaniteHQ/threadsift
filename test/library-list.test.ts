@@ -177,7 +177,7 @@ describe("the list of the Library", () => {
     };
   }
 
-  it("keeps every loaded page in a new read, and drops an answer from before a change", async () => {
+  it("keeps every loaded page in a new read, and reads again after an answer from before a change", async () => {
     const { instance, library, items, rows, holding } = await opened();
 
     library().more();
