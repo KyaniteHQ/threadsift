@@ -36,6 +36,7 @@ export interface FetchedContent {
   readonly files: JobFiles;
   readonly supplied: SuppliedDigest | null;
   readonly replaced?: ReplacedContent | undefined;
+  readonly formerPost?: string | undefined;
 }
 
 function threadContentOf(concluded: Readonly<Concluded>) {
@@ -74,7 +75,7 @@ export function publishFetched(
   content: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
   const { db } = ports;
-  const { concluded, columns, images, files, supplied, replaced } = content;
+  const { concluded, columns, images, files, supplied, replaced, formerPost } = content;
   const { postText, ...settled } = settle(concluded, Date.now());
   const found = threadContentOf(concluded);
   const keepsText = concluded.status === "ok" && concluded.found.content?.kind === "unread";
@@ -123,6 +124,7 @@ export function publishFetched(
             ? await compared(ports, job.itemId, fresh)
             : await comparedOf(ports.files, job.itemId, read.text, fresh),
         digestsAgain: false,
+        formerPost,
       },
       () => stored(),
       read?.anchors,
