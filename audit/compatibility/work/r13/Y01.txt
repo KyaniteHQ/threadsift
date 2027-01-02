@@ -1,0 +1,91 @@
+# Y01
+
+### Y01-1 Lookup of Items stored under an older YouTube spelling
+- Kind: removal
+- What / which older thing it serves: Every Paste, batch, page save, budget count and `?url=` filter also looks for Items whose `normalized_url` is an older spelling of the address (`m.youtube.com/watch…`, extra query parts). It exists for Items saved before commit 72853412 (2026-12-01) made one key per video: "When only older spellings exist, reuse the lowest matching Item id".
+- Places: in the share `src/features/paste/core/links-held.ts:21,27,30,35-41` (`stored`, `best`, the remapping of `normalizedUrl`). Chain: `src/core/kernel/link-naming.ts:22-114` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, the list `addresses` of `Naming`) and `:130-135` (`firstStored`); `src/core/contract/share-addresses.ts:63-79` (`storedAddressPaths`); callers `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`. Tests `test/kernel-reads.test.ts:238-278`, `test/item-list-order.test.ts:122-148`. Doc sentence `docs/architecture/speed.md:35`.
+- Proof: Today's saves write `items.normalized_url` only from `parseLink(...).normalizedUrl` (or from this lookup itself). `parseLink` gives its own result back unchanged: `test/link-identity.test.ts` asserts it, and 12 more YouTube forms that I ran through it agree. So with empty storage every stored key is the current one, and `found` can only return the key that was asked for. For hosts other than YouTube `storedAddressPaths` already returns `[]`, so they use the exact match alone. The tests reach the other branch only by inserting old keys with `storedItem`.
+- What stays: an exact read of `items.normalized_url` for the whole links (the known/new answer of a Paste needs it), the alias read for short links (`aliasedItemsRead`), and `youtubeAddress`, which makes the key.
+- Needs a step first: convert the stored keys once. For each Item (and alias and Waiting link) set `normalized_url` to `parseLink(normalized_url).normalizedUrl`. Where two Items then share one key, he must decide how to merge them, because the column is unique and both can hold Notes and Highlights. Then make a new Export: an old one can hold old keys, and a Restore accepts them (`src/features/backup/core/restore-cell-schemas.ts` checks the form of an address, not that it is the current key).
+
+### Y01-2 Second comparison in `capturesItem` for an old key
+- Kind: removal
+- What / which older thing it serves: `identity === parseLink(key).normalizedUrl` accepts a captured page whose Item has an older spelling as its key. Same origin as Y01-1.
+- Places: `src/features/item/core/captured-page.ts:43` (found through `address-conditions.ts` of the share); only caller `src/features/backup/core/restore-rules.ts:36`.
+- Proof: For a current key `parseLink(key).normalizedUrl` equals `key`, so the second comparison repeats the first. It differs only for a key that today's build does not write. Afterwards `identity === key` still refuses a page that belongs to another address.
+- Needs a step first: the key conversion and the new Export of Y01-1.
+
+### Y01-3 Message "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: A tab of one build that talks to a server of another build gets this message with a Reload button. It serves no particular old version, but every future update.
+- Places: `web/src/base/version-message.ts:1-9` (whole file, `showOtherVersion`); `web/src/base/text.ts:327-330` (`OTHER_VERSION`); `web/src/base/calls.ts:171`; `web/src/store/library-deletions.ts:32-34`.
+- Proof: It has two triggers. (a) `parsedBody` shows it when a JSON answer does not fit the schema, but server and web app of one build share those schemas from `src/core/contract`. (b) The refusal `no-route`, see Y01-4. AGENTS.md:46 says that nothing serves an older tab.
+- What stays: the `safeParse` and `throw body.error` in `parsedBody`, so a wrong answer is still refused and the caller shows its own failure text. `reloadPage` and `ModuleUnavailable` in `module-unavailable.ts` also serve a code chunk that fails to load because of the network.
+- What he loses: after an update, an open tab shows an ordinary failure text and no hint to reload. He reloads open tabs after each update.
+- Needs a step first: none
+
+### Y01-4 Refusal `no-route` of a deletion
+- Kind: removal
+- What / which older thing it serves: The web app treats a 404 from `POST /api/items/{id}/delete` as "this server does not have the route", which means a server of another build. Its only effects are the message of Y01-3 and silencing the deletion message.
+- Places: `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:64-68,146`; `web/src/store/library-deletions.ts:32-34`.
+- Proof: `src/features/item/http/guarded-delete-route.ts:50-66` declares 200, 409, 412 and the access refusals, and a missing Item answers 200 with `gone`. So the route of today's build gives no 404. The check in `deletions.ts:64` also uses the word when `signIn` or the Instance time is null. In a signed-in library neither is null: `GET /api/session` gives `signIn` (`src/features/access/http/access-routes.ts:63`), and its answer carries `NOW_HEADER` (`src/http/response-headers.ts:31`), which `calls.ts:137` reads.
+- What handles it afterwards: a 404 falls into the `default` of `delete-api.ts` and becomes `refused`. The null check can stay as a plain `return false` for the types.
+- Needs a step first: none
+
+### Y01-5 devenv task `image:build`
+- Kind: removal
+- What / which older thing it serves: The task built the image that the `image` job of CI published, while CI still ran through devenv.
+- Places: `devenv.nix:175-180`
+- Proof: Commit 44c6f1dd (2026-12-24) replaced `devenv tasks run image:build` in `.github/workflows/gate.yml` with `tools/image-build.sh localhost/threadsift:publish` (now line 293). The name `image:build` now stands nowhere in the tree except its definition, no task lists it in `after`, and nothing reads the tag `localhost/threadsift:publish-$slot`. Local builds use `container:build`. He loses only the possibility to type this task by hand; `tools/image-build.sh <tag>` does the same.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256`: the bootstrap line of both current skills checks the first, `threadsift.sh update` the second.
+- `src/core/export-runs/export-removal.ts:30-50,73` (files under an `expired` Export): a slice that outlives its claim can still write files after the removal (0bc9a4d8), a race of today's build.
+- `src/core/export-runs/export-removal.ts:84-96` ("retired" Exports): these are Exports ended because an X post was removed, a current feature.
+- `src/features/item/core/highlight-places.ts:36-48` (`WITHDRAWN_HINT`, `placeWithdrawn`): today's removal of an X passage writes this mark, and a later refresh or Restore must not attach the Highlight again.
+- `src/features/x/core/x-passage-highlights.ts:125-154` (`heldBySource`): a second path, but a footnote or link reference triggers it today.
+- `test/item-reads-neighbour.test.ts:27-29` (a thread with an older generation): `supersededDeletes` in `thread-store.ts` keeps the thread of the published Digest beside a newer one, so two generations exist today.
+- `src/features/backup/core/restore-finish.ts:34-39` (sequences, superseded tasks, queued Digests): every Restore of a current Export needs them.
+- `web/src/settings/XLimitForm.tsx:31,88-94` (`previous`): it guards against a second tab of the same build.
+- `web/src/settings/ai-text.ts:88` (`invalid-effort`) beside `invalidEffort`: the first is shown for a model that accepts no effort levels, when `levels` is empty.
+- `web/src/settings/ai-text.ts:51` (`recommendationFallback`): it is about an older installed CLI, which is outside software.
+- `src/features/x/core/x-api-spend.ts:133-134` (`posts`, `users`): `x-api-usage.ts` reports them beside X's own count.
+- `web/src/access/ResetScreen.tsx:70` (`deadline === null`): `resetKeyAnswer` (`src/features/access/core/owner-keys.ts:110-121`) gives no time limit for a code from the configuration, and the owner can type one into the log form when he sets it while that page is open.
+- `test/served-routes.test.ts:87` (`KEYWORDS_OF_3_0`): it checks that the served OpenAPI document keeps to 3.1, not an older client.
+- `test/bot-script-commands.ts:71,92` (`bot-v15`): a sample tag; the tests do not depend on that release.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/token-budget-paths.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/SettledAnnouncement.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/ResetScreen.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts
+- read: ~/.cache/threadsift-compat/src/design/system/smart-faces.css
+- read: ~/.cache/threadsift-compat/src/docs/architecture/one-codebase-two-install-targets.md
+- read: ~/.cache/threadsift-compat/src/test/bot-script-world.ts
+- read: ~/.cache/threadsift-compat/src/bot/SHA256SUMS
+- read: ~/.cache/threadsift-compat/src/src/core/export-runs/export-removal.ts
+- read: ~/.cache/threadsift-compat/src/src/core/library-hold/change.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/address-conditions.ts
+- read: ~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/lead-picture.ts
+- read: ~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-script-commands.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/links-held.ts
+- read: ~/.cache/threadsift-compat/src/test/item-reads-neighbour.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/version-message.ts
+- read: ~/.cache/threadsift-compat/src/devenv.nix
+- read: ~/.cache/threadsift-compat/src/test/served-routes.test.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-generation-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/check.ts
+- read: ~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/XLimitForm.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/highlight-places.ts
+- read: ~/.cache/threadsift-compat/src/test/tidying-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts
+- read: ~/.cache/threadsift-compat/src/design/system/styles/stroke-4.svg
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts

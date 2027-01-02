@@ -1,0 +1,106 @@
+# Y20
+
+### Y20-1 A Restore that failed after it wrote records, because the build changed midway
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore that one build started and a build with another migration or record layout goes on with. It ends as `failed` with `wrote = 1` and keeps holding the library until the owner cancels it.
+- Places: `test/restore-holding.test.ts:10-45` (the whole file); `src/core/library-hold/restore-hold.ts:20` (only the part `or (state = 'failed' and wrote = 1)`); `src/features/backup/core/restore-check-unit.ts:106-120` (`verifiedRelease`) and its use in `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`); `src/features/backup/http/restore-route-text.ts:49,71`; `web/src/settings/RestoreBlock.tsx:184`; `web/src/settings/restore-text.ts:132-160,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `failed` as a start of the move `undo` in `src/features/backup/core/restore-lifecycle.ts:16,28`; the cases that insert `9999_newer.sql` in `test/restore-steps.test.ts:90,98-108` and `test/restore-object-recovery.test.ts:69-81`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:38`.
+- Proof: Only `refusedUnit` moves a running Restore to `failed` (`restore-check-unit.ts:93`). It has two callers. `checkUnit` runs in the phase `check`, before `libraryWritten` (`restore-records.ts:117`) sets `wrote`. `verifiedRelease` runs in the later phases and turns only `other-release` and `other-build` into a refusal. The phase `check` already passed both for the same zip, so they can fail later only when the migration or the build changed in between. Every other error is thrown and ends as `paused`, which holds the library by itself. Commit 5de583c0 names the case: "A Restore that a newer migration ended with `other-release` past the check".
+- What stays: the refusal of a zip of another release or layout in `checkUnit`, with `other-release`, `other-build` and their plain texts; reading the release for each unit, because the units use its directory and manifest; `wrote`, which `undoStarted`, `unwrittenCancelled` and `undoUnit` read; `cancelUnwritten` from `failed`.
+- What he loses: an update in the middle of a Restore is no longer caught at the next unit.
+- Needs a step first: finish or cancel any open Restore, and cancel a `failed` one that still holds the library, on every Instance. Afterwards never update while a Restore is open. The guard at the start of a migration (`migrations/0002_one_digest.sql:1`, `0006_tidy.sql:1`) is a separate matter.
+
+### Y20-2 `source = 'x'` on Highlights of comments and on stored comments
+- Kind: removal
+- What / which older thing it serves: Threads and comment Highlights of Reddit Items, which builds before #1438 and #1441 stored.
+- Places: `src/features/item/core/withdrawal-read.ts:221-222` (`markedXReplies`: the join with `items` and `eq(items.source, "x")`); `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`, used at `withdrawal-read.ts:119,202`); outside the share the same test in `src/features/x/core/x-check-ids.ts:12` and `x-check-locate.ts:86`, and `'reddit'` in the CHECK at `src/core/schema/thread-tables.ts:63`. The parallel `eq(items.source, "x")` at `x-check-locate.ts:116,131` looks the same, but I did not trace it to the end.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and a comment's source must equal its Item's by foreign key. So today's build writes comments for X Items only. A Highlight gets a `comment_id` only when a stored comment has that id (`src/features/item/core/highlights.ts`, `createHighlight` answers `no-comment` otherwise). `migrations/0002_one_digest.sql:153` deletes the Reddit comments, but `:149` keeps their Highlights as `gone`, with `comment_id`. Those rows are all that the test in `markedXReplies` still keeps out. `kind = 'comment'` stays, because `more` rows exist.
+- Needs a step first: for `markedXReplies`, yes. On every Instance, delete the Highlights with a `comment_id` on Items whose `source` is not `x`, or set their `comment_id` to null, and take a fresh Export. Otherwise the Daily check would send Reddit comment ids to X. For `thread_comments`, the database must have run migration 0002.
+
+### Y20-3 Dropping the Digest of a captured page when a thread is supplied
+- Kind: removal
+- What / which older thing it serves: No known older version. It is a dead write: it drops a supplied Digest when the Item holds a captured page, but here the Item is always an X post, which cannot hold one.
+- Places: `src/features/item/core/supplied-publish.ts:76` (`staleDigestCleared(db, at.where, null)`) and its import at `:21`; then `replacement: string | null` in `src/features/item/core/settle.ts:115-119` becomes `string`.
+- Proof: `threadSupplied` has one caller, `saveThread` (`src/features/paste/core/thread-paste.ts:42-56`), which refuses every link without an X status id. `staleDigestCleared` acts only where `pending_pages` has a row for the Item. The only two writers of that table refuse X. `savePage` refuses by `pageRefusal` (`src/features/paste/core/page-save.ts:56`) before `pageCaptured`. Restore refuses by `capturesItem` and `takesPage` (`src/features/item/core/captured-page.ts:22-43`, `src/features/backup/core/restore-rules.ts:36`), and the address must name the same Item. The other call, `pasted-item.ts:133`, replaces a page by a newer one and stays.
+- Needs a step first: none known. An X Item with a row in `pending_pages` would be the only thing affected (`select count(*) from pending_pages join items on items.id = item_id where source = 'x'` should be 0).
+
+### Y20-4 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: The text area of an import box that commit 623d12bd removed (`className="field-area imp-box"`).
+- Places: `web/src/frame/page-parts.css:57` (`.field-area` in the `:is()` list) and `:70` (`.field-area:focus-visible`).
+- Proof: `git grep field-area` over the whole tree finds only these two lines, and no code builds a class name that starts with `field-`. The `.field` halves of both selectors stay.
+- Needs a step first: none
+
+### Y20-5 The task that wakes a Bot of an older release
+- Kind: removal, my choice
+- What / which older thing it serves: A Threadsift bot whose reported release is lower than the one this build expects. The Instance sends it a sample Digest task, whose answer is thrown away, so that it updates itself.
+- Places: `src/core/schema/ai-task-tables.ts:7` (`"release-wake"`), `:30` (`release`), `:38` (second half of the CHECK); `src/features/ai/core/bot-release-wake.ts` (whole); `src/core/compose/tick.ts:3`; `src/features/ai/core/ai-task-writes.ts:14`; `src/features/ai/core/bot-task-start.ts:46` (`wakeOwner`); `src/core/ai-tasks/ai-task-lifecycle.ts:148` (`ne(purpose, "release-wake")`); `test/bot-release-wake.test.ts`; `test/ai-task-lifecycle.test.ts:287`.
+- Proof: It acts only when `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:59`), which is never true when every part is of today's build. Commit 33db13e8: "wake the Bot when the Instance expects a newer release". Roadmap item 3 plans to replace the sample task by a ping.
+- What he loses: a new Instance release no longer makes the Bot update soon. He has to start that update himself. If he counts this as the normal way to update the Bot, only the sample-task form goes, with the ping of roadmap item 3.
+- Needs a step first: update the Bot to the release this build expects, and let open tasks end.
+
+### Y20-6 Clearing a whole X Item when the stored place of a quoted post is impossible
+- Kind: unsure
+- What / which older thing it serves: Before d912940c, rows of `x_posts` could have no `start` and `length`, and this path handled them. That commit made both columns required and changed the tests from `start = null` to `start = 1000000`.
+- Places: `test/x-short-link-refetch.test.ts:59-87`; `test/x-withdraw-rows.test.ts:129-134,205-210` (`misplaced`); `src/features/x/core/x-passage.ts:32-40,54-59,69-71,121,127` (the `null` results); `src/features/x/core/x-passage-writes.ts:59`; `src/features/x/core/x-passage-withdraw.ts:37-45`.
+- Proof so far: `postRows` (`src/features/item/core/x-post-rows.ts:14-28`) computes each place from the text that the same publish stores, and `xPostsCut` moves the places together with the text. The tests reach the path only by editing the database. Not proven dead, for two reasons. Restore checks that a place is a whole number, not that it lies inside the text (`restore-rules.ts:82-90`), so a damaged zip can bring such a row. And `passageWrites` also answers `null` when the post text lies in a file (`x-passage-writes.ts:96`), which I could not rule out after image addresses were rewritten. Here the path makes sure that a post X reports gone is really removed.
+- Needs a step first: if it goes, let Restore refuse a place outside the text first.
+
+### Y20-7 Body of the older Extension in a refusal test
+- Kind: removal
+- What / which older thing it serves: The older Extension sent a Reddit thread as `content: [...]` with `fill: true`. Commit 1a54df54 kept lists valid "because an installed older Extension still sends them", and 71e9f1fc ended that.
+- Places: `test/extension-refusals.test.ts:57-63` and its `"failed"` in the expected list (found through `test/reddit-fixtures.ts`; the file is outside the share).
+- Proof: Today's Extension saves a Reddit tab as `{ url }` alone (`extension/lib/save.ts:56`), and `content` is one text. The case shows only that a body of the wrong shape is refused, which the schema does for any caller. The case above it, a `page` for a Reddit link, stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/withdrawal-read.ts:171` (`older`) and `:99` (`latest`): a Digest of an older text of the same Item stays current until a new one is written.
+- `src/features/item/core/withdrawal-read.ts:203-212` (Highlights of replies that are no longer stored): a refresh can drop a reply whose Highlight stays.
+- `src/core/schema/ai-task-tables.ts:21` (`status`): read by `bot-verify-wait.ts:96` for the text of a failed Verify.
+- `src/core/schema/ai-task-tables.ts:33-35` (three indexes): used by the foreign key, by the job lookups and by the change of the Bot.
+- `src/targets/shared/origin-fetch.ts` (530, `error code: 1016`): Cloudflare's present answer for an origin it cannot reach, which a container can meet too.
+- `src/features/access/core/sessions.ts:16` (`sign-in:`): keeps the public sign-in mark apart from the stored session digest; compared on every guarded delete.
+- `src/features/paste/http/save-route-text.ts:12` (`unsupported-reddit`): introduced for an older Extension, but agents can send a `page` for a Reddit link today and get this documented code.
+- `.github/workflows/update-from-upstream.yml`: the normal update of a copy on Cloudflare, for any release.
+- `docs/guides/self-hosting.md:242` ("If your GitHub copy has no update workflow"): outside the share; I could not establish whether the deploy button leaves workflow files out of a new copy.
+- `web/src/store/delete-text.ts` (`asleep`, `checking`, `unknown`): states of a sleeping tab and of a lost answer.
+- `web/src/access/CodeStep.tsx:40-43` (`setup-missing`, `setup-short`): the setting can change while the page is open.
+- `test/digest-state.test.ts:138` ("a Digest of an older text"): see `older` above.
+- `smoke/live.spec.ts:24` (`uninitialized`): the X test also runs when the first test failed before it made the owner.
+- `.claude/skills/codebase-design/DESIGN-IT-TWICE.md`: general guidance that `SKILL.md:106` links.
+
+## Files
+- `src/features/item/core/withdrawal-read.ts` read
+- `web/src/frame/Ghosts.tsx` read
+- `web/src/kit/PanelHead.tsx` read
+- `web/src/store/delete-text.ts` read
+- `src/core/compose/sweep-cleanups.ts` read
+- `test/digest-state.test.ts` read
+- `src/core/kernel/batches.ts` read
+- `smoke/live.spec.ts` read
+- `test/token-revoke-orders.test.ts` read
+- `test/restore-holding.test.ts` read
+- `test/route-history.ts` read
+- `test/x-short-link-refetch.test.ts` read
+- `.github/workflows/live-check.yml` read
+- `test/reddit-fixtures.ts` read
+- `tools/extension-save-target.ts` read
+- `src/core/schema/ai-task-tables.ts` read
+- `src/features/access/core/sessions.ts` read
+- `extension/entrypoints/popup/main.ts` read
+- `.github/workflows/check.yml` read
+- `web/src/library/ServiceLines.tsx` read
+- `web/src/kit/use-focus-new-rows.ts` read
+- `web/src/frame/page-parts.css` read
+- `test/state-owner-lint.test.ts` read
+- `.github/workflows/update-from-upstream.yml` read
+- `web/src/settings/use-backup.ts` read
+- `test/linear-text.test.ts` read
+- `web/src/access/CodeStep.tsx` read
+- `src/targets/shared/origin-fetch.ts` read
+- `web/src/settings/SettingsList.tsx` read
+- `src/features/paste/http/save-route-text.ts` read
+- `src/features/item/core/supplied-publish.ts` read
+- `src/features/item/core/pasted-item.ts` read
+- `web/src/settings/use-github-form.ts` read
+- `.claude/skills/codebase-design/DESIGN-IT-TWICE.md` read
+- `test/bot-task-credential.test.ts` read

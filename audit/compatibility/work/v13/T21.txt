@@ -1,0 +1,15 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-5 -> T21-5 (stays). The one outside place, `web/src/look/look-storage.ts:87-93` (`choiceNamed`), was opened again: T21-5 already keeps its check of the value (`:92`). The rest has a use today: `web/src/look/look-queue.ts:122,138` passes it the name from any change of the browser's storage, so it must tell waiting picks from other keys and accept the name `null` of a cleared storage. A strict check of the whole cache would replace one check with another, and one bad value would also reset Sort order and Text size, which only the browser keeps.
+- H10-18 -> T21-1 (`test/look-routes.test.ts:29-31`: the refusal test stays, its retired names may become invented ones)
+- Q10-18 -> T21-1 (delete now). The entry's step also lists leftover rows with other keys, such as `font` or `accent`. It warns against a strict parse of the rows.
+- U3-8 -> T21-5 (stays). `web/src/look/look-storage.ts:100` belongs to the same check: it skips a waiting pick whose value is missing or not an option, including one that another tab removed between the list of names and the read.
+- Y38-2 -> T21-1 (delete now; the same change, with `knownLook` in place of `storedLook`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

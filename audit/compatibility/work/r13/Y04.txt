@@ -1,0 +1,127 @@
+# Finder 13, share Y04
+
+### Y04-1 Recheck of the saved Grok Bot address
+- Kind: removal
+- What / which older thing it serves: `connectionOf` tests the stored `webhookUrl` against the address rule again, and the unready reason `refused` exists only for that. It serves an address that an earlier build saved under a looser rule.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` (the check), `:38-41` and `:43-47` (`unreadyAsProvider`, `unreadyAsSave`; the second then returns its argument unchanged); `src/core/contract/grok-bot-contract.ts:158` (`refused` in `GROK_BOT_UNREADY`), so `X_BOT_STATES` in `src/core/contract/x-settings-contract.ts:12`; `src/features/x/core/x-reader.ts:43`, the only writer of the Item note `bot-address-refused`, so that note too (`src/core/contract/x-read-note.ts:19,52`, `web/src/base/x-text.ts:53`); `web/src/base/x-text.ts:30`; the words "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts:101,114` (the second then names only the DNS case)
+- Proof: The only writer of `grok_bot_settings.webhook_url` is `saveGrokBot` (`src/features/ai/core/grok-bot-settings.ts:97-130`). Its input passed `allowedGrokBotUrl` in `GrokBotInputSchema` (`grok-bot-contract.ts:42-46`), and `grokBotAddressOf` only normalizes it. The table is not in an Export (`test/backup-tables.test.ts:45`, "secret"). Commit 11fba7c4 added the check with a test named "answers `refused` for each saved address the rule now refuses"; that test is gone. What still refuses a bad host afterwards: `assertPublicHost` in `post` (`src/targets/shared/network-transport.ts:36-37`) and the DNS check of the container.
+- Keep: `refused` in `GROK_BOT_RESULTS` (`:81`) and `GrokBotTaskResultSchema` (`:98`) with their texts. `NetworkFailure` still gives it when a name resolves only to non-global addresses (`grok-bot-post.ts:38`).
+- Needs a step first: on each Instance, run the connection test of Grok Bot in Settings. If it says the address is not allowed, save the address and key again. Then set `items.x_note` to null where it is `bot-address-refused`, because the API schema (`src/core/contract/item-wire.ts:56`) no longer takes the value, and take a fresh Export.
+
+### Y04-2 Daily copy: layout check of a running copy
+- Kind: removal
+- What / which older thing it serves: A copy that another build started is ended as `replaced` instead of finished, because its slices have that build's layout. That is a state for an old run.
+- Places: `src/features/backup/core/daily-copy-rules.ts:35` (only `and copy_layout = currentLayout`), used at `src/features/backup/core/export-job.ts:97`; test `test/daily-copy-races.test.ts:187-203` ("is not finished by another build than the one that started it")
+- Proof: `copy_layout` is set when the run opens (`src/core/export-runs/export-state.ts:75`) from constants of the build, so inside one build it always equals `currentLayout`. The only other write is `""` at the start of a Restore (`export-state.ts:112-117`), and the same batch ends every live copy with `endedExport(..., "cancelled")` (`restore-start-clearing.ts:16-24`).
+- Keep: the `inBucket` half of the condition. A change of bucket while a copy runs is current behaviour (`test/daily-copy.test.ts`, "failed open replaced").
+- Needs a step first: when updating, let a running Daily copy end before the old build stops.
+
+### Y04-3 Daily copy: check that the database is of this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops a build that is older than the database from starting a copy or calling one good. It matters only while an old and a new build overlap, or after a rollback.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48` (only the last `and`); test `test/daily-copy-races.test.ts:205-218` ("by a build that is older than the database")
+- Proof: Both targets apply their own migrations before the first request, job or tick (`docs/architecture/decisions-and-evidence.md:104`, `src/targets/node/database.ts`, `src/targets/worker/migrate.ts`). So with one build the newest applied name always equals the newest in the journal. Without the check, an old isolate could, in the minutes of a deploy, start a copy or mark one good that the new build cannot restore.
+- Keep: the rest of the precondition in `copy-upload.ts:48` and its `rebuild` with `replaced`; an X removal or a Restore during the upload reaches it. `NEWEST_APPLIED` stays for the manifest and the refusal of Restore.
+- Needs a step first: none for stored data. On a deploy, stop the Instance first, or wait for the next Daily copy before relying on one.
+
+### Y04-4 Daily copy: new copy at once after an update
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` is a hash of the newest migration, `EXPORT_FORMAT` and the table columns, so the first start after any update that changes one of them makes a copy at once. It serves no particular old build.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12,16-18` (`currentLayout`); `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy.ts:75,80`; `src/core/export-runs/export-state.ts:70-76`; column `src/core/schema/export-tables.ts:44`; `test/daily-copy.test.ts:86,97-99`; `docs/architecture/export-backup-and-restore.md:26`; fixtures `test/daily-copy-races.test.ts:114,193,228`
+- Proof: Inside one build the hash has one value. The only current use of the column is the other value, `""`, which marks copies of the library from before a Restore (`daily-copy-status.ts:44`, `daily-copy.ts:75`). A yes/no column would serve that.
+- What he loses: after an update with a migration, the older copies cannot be restored by the new build, and the next usable copy comes up to a day later instead of within a minute.
+- Needs a step first: none (the column changes in the next baseline)
+
+### Y04-5 Test of the step from migration 0000 to 0001
+- Kind: removal
+- What / which older thing it serves: The first half proves that `0001_daily_copy.sql` converts a database that already holds an Export and its job. It belongs to the chain of migrations.
+- Places: `test/daily-copy-races.test.ts:221-259`, with the imports that only it uses (`readFileSync`, `join`, `DatabaseSync`, `:2-4`)
+- Proof: With one baseline there is no database without the copy columns.
+- Keep: the second half as a test on the baseline. It proves that one Export of each kind can be live (`exports_one_live`) and that `exports_copy_check` refuses a copy without a state.
+- Needs a step first: the single baseline (roadmap item 1)
+
+### Y04-6 `created_at` as a second identity of a Restore
+- Kind: removal
+- What / which older thing it serves: Three writes compare `created_at` besides the id, as if another Restore could come back under the same id. I found no older build it serves; it is a second check that can never fail.
+- Places: `src/features/backup/core/restore-lifecycle.ts:77` (in `sameUpload`), `:105` and `:118` (`partSelected`), `:143` (`uploadCancelled`, which then needs only `sameRun`); `test/restore-lifecycle.test.ts`, test "starts, refuses and cancels no upload that changed since it was read" (the `createdAt: 2` cases)
+- Proof: `restores.id` is `AUTOINCREMENT` (`src/core/schema/restore-tables.ts:37`), and was so before 47cd2d3c added the comparison. Nothing in `src` deletes a row of `restores` or lowers its counter; only tests do. `created_at` is written once, at the insert (`restore-lifecycle.ts:97`). So an equal id always means an equal `created_at`.
+- Keep: the comparison of `part_manifest` in `sameUpload` (a part that arrives while Start checks the zip) and the state check in all three.
+- Needs a step first: none
+
+### Y04-7 `parts_released` on a refused start
+- Kind: removal
+- What / which older thing it serves: Start of a zip with too many entries sets `parts_released` on the row it fails. No reader looks at the column for a failed Restore.
+- Places: `src/features/backup/core/restore-lifecycle.ts:137` (`partsReleased: true`) and `:59` (`"partsReleased"` in `MoveSetting`, used only there); the last condition of the trigger `restores_update_guard` in `migrations/0000_library.sql:1217`, which demands the write; `test/restore-lifecycle.test.ts:107`
+- Proof: Every reader also asks for `paused`: `KEPT_FOR_RESUME` (`restore-lifecycle.ts:82`), `unresumablePartsReleased` (`:162-163`) and `holdingParts` (`restore-parts.ts:43`). A failed Restore can only become `cancelling` or `cancelled` (`MOVES`, `:18-31`), never `paused` or `running`. The write and the trigger condition keep each other alive.
+- Keep: the column and its use for a paused Restore. Remove the trigger condition and the write together, or the refused start fails.
+- Needs a step first: none (the trigger changes in the next baseline)
+
+### Y04-8 `json_valid` around the context of an AI task
+- Kind: removal
+- What / which older thing it serves: `readsItem` tests whether `ai_tasks.context` is JSON before it reads it. I found no older form behind it; it is a branch that no stored value reaches.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31` (`case when json_valid(...) then ... else 0 end`; the inner `exists` stays)
+- Proof: `context` has two forms: `JSON.stringify(context)` (`src/features/ai/core/bot-task-kind.ts:34`) and null (`ai-tasks.ts:62`, `bot-verify-task.ts:20`, and every ended task, `ai-task-lifecycle.ts:75`). `ai_tasks` is not restored from a zip. For null, `json_tree` gives no row, so the inner `exists` is 0 as well (tried on Node 26.15.1).
+- Note: `test/ai-task-lifecycle.test.ts:72` stores the text `context`, which is not JSON. Without the guard, a statement that reaches such a row through `readsItem` raises an error, so give that fixture a JSON value.
+- Needs a step first: none
+
+### Y04-9 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: Settings has a state of its own for a bot whose release is newer than the one the Instance expects. That happens only when an older Instance build runs beside a newer bot, for example after a rollback.
+- Places: `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `web/src/settings/bot-update-text.ts:44-45` and its text `stateAhead`; `test/bot-install.test.ts:57`
+- Proof: A bot installs only the release that its Instance names (`bot/update.md`, step 2), and the setup skill pins the same tag (`bot-v24`, `src/features/ai/core/expected-bot-release.ts`). With today's build of every part, the reported release is never above the expected one.
+- What he loses: after a rollback of the Instance, Settings would show `waits` and promise an update that the bot refuses, because it never moves back.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/ai/core/bot-release-wake.ts` (whole file) and the purpose `release-wake`: the normal way a bot learns of a new release. That it sends a Digest task for a sample text, not a ping, is needed until the bot looks for updates on a ping (roadmap item 3).
+- `src/core/contract/bot-install-contract.ts:52-59`, `unreported`, `waits`, `skill-waits`, `refused`: a new bot, an update that waits, the skill saved later and failed hashes all reach them today.
+- `src/core/contract/bot-install-contract.ts:14`, the `0` that the tag rule allows: no release has it and the script has the same rule, but it only makes a check of input looser.
+- `src/core/contract/grok-bot-contract.ts:36-40`, `?? trimmed`: the web form calls it on a half-typed address (`web/src/grok-bot/use-grok-bot-form.ts:45,115`).
+- `src/http/openapi.ts:86-91`, "or named none": describes a refusal (412), not support of an old tab.
+- `src/features/item/http/highlight-routes.ts:66-69`, 200 for a Highlight that exists: a repeated save or a second tab.
+- `src/features/item/http/highlight-routes.ts:72`, code `selector-mismatch`: the web app reads it (`web/src/data/keeping-api.ts:46`).
+- `src/features/backup/core/restore-lifecycle.ts:16`, `failed` in `STOPPABLE`: a Restore that failed after it wrote rows is cancelled through it.
+- `src/features/backup/core/restore-lifecycle.ts:228`, `RENAMED_TALLY`: read by `restore-records.ts:101`.
+- `test/daily-copy-races.test.ts:114`, `copy_layout = ''`: stands for a copy from before a Restore, which is current.
+- `test/x-left-out-posts.test.ts:106-109`, a suffix with the words of the quote: a Highlight keeps its first context when its text changes, so today's build stores this (`highlight-places.ts:76-82`).
+- `web/src/reader/dom-projection.ts:57-63`, `button` and `data-projection-ignore`: `XPostByline` sets the attribute today, and the Reader looks for buttons inside a text (`highlight-draft.ts:22-24`).
+- `web/src/reader/note-state.ts`, `replaced` and `gone`: a Restore or a delete in another tab.
+- `web/src/settings/export-text.ts:80-85`, `NO_RESTORE`: a zip with more files than either target takes.
+- `design/system/styles/fallback-faces.css`: each fallback family is named by a current Style or by `design/system/tokens.css:107-109`.
+- `src/targets/node/codex-process.ts:16-37`, the list of switched-off features: Codex is installed by the owner and its tools vary.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/test/page-paste.test.ts: read
+- ~/.cache/threadsift-compat/src/test/agent-token.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts: read
+- ~/.cache/threadsift-compat/src/src/http/bearer.ts: read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-state.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ping.ts: read
+- ~/.cache/threadsift-compat/src/test/shown-messages.ts: read
+- ~/.cache/threadsift-compat/src/test/origin-fetch.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-left-out-posts.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/note-state.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/batch-api.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts: read
+- ~/.cache/threadsift-compat/src/test/node-file-cut.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/access/ConfiguredResetForm.tsx: read
+- ~/.cache/threadsift-compat/src/docs/demo-library.md: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/http/unrouted.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts: read
+- ~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/dom-projection.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/HighlightNote.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/export-text.ts: read
+- ~/.cache/threadsift-compat/src/src/http/openapi.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-lifecycle.ts: read
+- ~/.cache/threadsift-compat/src/src/http/sender.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/fallback-faces.css: read

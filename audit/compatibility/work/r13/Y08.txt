@@ -1,0 +1,106 @@
+# Finder 13, share Y08
+
+### Y08-1 The bot gets `tidy` under the name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` to `proposals`, because the Grok Bot's installed skill only knows the name of the removed Proposals feature. It serves an older bot release.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`); callers `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; test `test/bot-kinds-apply.test.ts:27` and `:38`; doc `docs/architecture/ai-tasks-and-providers.md:36`; the skill's kind list `bot/skills/threadsift/SKILL.md:61`; roadmap item 3.
+- Proof: No current job or AI task has the kind `proposals` (`JOB_KINDS`, `src/core/contract/job-contract.ts:7`). The function came with the Tidying in d33f7b97 (2026-12-30), and the architecture doc gives the installed skill as its only reason. Once the skill lists `tidy`, `task.kind` can go out unchanged.
+- Needs a step first: yes. Put `tidy` into the skill, release the bot files and let the owner's Bot install that release. Otherwise the Bot refuses each Tidying.
+
+### Y08-2 Delete: the answer `no-route` and its "different version" message
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 to its delete request as "this server does not have the route" and shows "This page is from a different version of Threadsift." It serves a tab and a server of different builds.
+- Places: `web/src/store/deletion.ts:16` (`Refusal`) and `:115`; `web/src/store/delete-api.ts:51-52`; `web/src/store/deletions.ts:65` and `:146`; `web/src/store/library-deletions.ts:5` and `:32-34`.
+- Proof: Today's `POST /api/items/{id}/delete` never answers 404 from its handler: an Item that is not there gives 200 with `gone` (`src/features/item/http/guarded-delete-route.ts:57-60`, handler from `:69`). A 404 comes only from the catch-all for unknown API paths (`src/http/app.ts:48`), so from a build without the route. Afterwards a 404 falls into `default` and becomes `refused`: the Item stays and the "failed" message shows. No test names `no-route`.
+- Keep: the null check of `signIn` in `deletions.ts:64`, with another outcome than `no-route`. `signIn` is null when nobody is signed in (`web/src/data/database-context.ts:58`), and the Delete button of an older message calls `press` again (`web/src/store/deletion-messages.ts:29`). I did not prove that such a message outlives a sign-out.
+- Related, outside this share: `showOtherVersion` itself (`web/src/base/version-message.ts`, `web/src/base/text.ts:327`) has one more caller, `parsedBody` in `web/src/base/calls.ts:171`. The schema refusal there stays; only its message names another build.
+- Needs a step first: none. Reload open tabs after the update.
+
+### Y08-3 Delete: a clock for a server that sends no time
+- Kind: removal
+- What / which older thing it serves: Two paths for an Instance whose answers lack the header `threadsift-now`: the fallback to the browser's clock, and the refusal of a press while the Instance's time is unknown. Origin not linked to a particular build; both came with 5218ebc4.
+- Places: `web/src/store/deletion.ts:73` (`?? this.calls.now()`) and the `null` in its type at `:32`; `web/src/store/deletions.ts:64` (`this.calls.instanceNow() === null`).
+- Proof: `press` refuses while `instanceNow()` is null, before it makes a `Deletion`, and `ahead` never goes back to null (`web/src/base/instance-clock.ts:4-9`). So the fallback in `deletion.ts:73` cannot run. The check in `deletions.ts:64` cannot be true beside a `signIn` either: `signIn` comes from `GET /api/session`, whose access gate sets the header (`src/http/access.ts:173`, `src/features/access/http/access-contract.ts:50-51`), and `asked` reads it from every answer (`web/src/base/calls.ts:137`).
+- Keep: one of the two for the type, best as a thrown error. `instanceNow()` is null before the first answer.
+- Needs a step first: none
+
+### Y08-4 Ignore rules for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: `.gitignore` names `design/prototype/data.json` and `design/prototype/img/`, the data of a prototype whose tracked files were deleted.
+- Places: `.gitignore:1-2`; same chain: `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88` (first sentence), "the prototype's data" in `docs/architecture/development-environment.md:65`.
+- Proof: d320395e (2026-12-24, "delete the tracked files of the old design prototype") removed the folder from the tree. No code, tool or script in the repository writes or reads these two paths; only the rules above name them.
+- Needs a step first: yes. AGENTS.md calls these files the owner's real saves and other people's posts. He must delete or move `design/prototype/` in every checkout first, or the next `git add` can publish them and the dev server can serve them.
+
+### Y08-5 Evidence about Tag merges and marked Items
+- Kind: removal
+- What / which older thing it serves: Two results in "Proven on a real Worker" describe tests of removed features: "during four Tag merges" and "Items marked".
+- Places: `docs/architecture/decisions-and-evidence.md:91` ("Items marked") and `:92` (whole line).
+- Proof: Both lines date from 74e0b6d4 (2026-12-27). f83b25e0 (2026-12-30) then removed the merging of Tags and Topics, and 0bc2eac0 (2026-12-30) removed Mark as read and unread. Today a Tidying files Items under other names, which that run did not test. The rest of line 91 (Notes, Paste and delete during an Export) still describes current behaviour.
+- Needs a step first: none
+
+### Y08-6 Evidence that a rollback between two builds works
+- Kind: removal, my choice
+- What / which older thing it serves: The line says that an older Worker version with the same migrations could read, write and open the secrets, and that going forward again kept everything. It serves running an older build on today's data.
+- Places: `docs/architecture/decisions-and-evidence.md:95`; also the clause "because its rollback must know the time of the last migration" in `:104`, which goes only if the automatic rollback of the live deploy goes (`tools/live-deploy.sh`, `docs/architecture/ci-releases-and-rollback.md:179`).
+- Proof: No code or check uses the line. It supports only the Rollback guide.
+- What he loses: the recorded proof that a Worker rollback without a new migration keeps data and secrets. If he keeps the Rollback guide, keep this line too.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/x/core/x-verify-store.ts:59` `WithdrawnNote` with null: used when a stored verification cannot be read. That is the refusal of corrupt data, and it names no old form.
+- `src/features/ai/core/bot-task-kinds.ts:32` and `:38` null for an unknown kind: `ai_tasks.kind` is free text, and an X intake task sent to the result route gets "unsupported" this way today.
+- `src/features/github/core/github-cooldown.ts:30-47` lowering a stored wait: every write is capped at one hour, but a clock that was set back makes the stored time too far ahead.
+- `src/features/backup/core/export-zip.ts:65` null without generations: no ready Export lacks them, but the check has been there since the first Export (706087d0) and is what `at(-1)` needs for its type.
+- `src/features/backup/core/restore-records.ts:101` tally `library-renamed` beside the column `wrote`: not the same fact. `wrote` is also set when every record of a window was dropped.
+- `src/features/backup/core/restore-records.ts:50` cursor against zip: a check that refuses a mismatch.
+- `src/core/schema/library-change-tables.ts:10` index `library_changes_table_seq`: `export-change-files.ts:42`, `:106` and `:197` filter by `table_name` and a range of `seq`.
+- `src/features/paste/core/item-queue.ts:18` `"keep"`: batch Paste and the retry of Waiting links use it.
+- `src/features/x/core/x-api-usage.ts:20` `.nullish()`: the answer comes from X.
+- `GLOSSARY.md` `_Avoid_` lists with names of removed things (Proposals, Read state, Reader pane): they guide today's wording.
+- `docs/architecture/decisions-and-evidence.md:28` the Grok CLI is no X reader: a standing decision of the owner, not support for the old reader.
+- `docs/architecture/decisions-and-evidence.md:84` a reused isolate keeps the old `env`: happens when a binding or secret changes under the same build.
+- `.gitignore:21` `.wrangler/`: the installed `cf` still contains that path. I did not run it to see whether it writes there.
+- `.gitignore:10-19` `.impeccable/`: the Impeccable plugin is enabled in `.claude/settings.json`.
+- `.gitignore:29-30` `.amp/`: `.agents/setup` and `.agents/resume` still set up Amp orbs.
+- `design/system/components.css`, `web/src/app/messages.css`, `web/src/highlights/highlights-page.css`: I searched for the classes and variables and found no unused one.
+
+## Files
+- ~/.cache/threadsift-compat/src/GLOSSARY.md: read
+- ~/.cache/threadsift-compat/src/test/fetchers/flaky.mts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/pasted-text.ts: read
+- ~/.cache/threadsift-compat/src/test/instance-database.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/file-store.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-lifecycle.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemRow.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/item-title.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingIcon.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-pressed.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kinds.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json: read
+- ~/.cache/threadsift-compat/src/web/src/app/messages.css: read
+- ~/.cache/threadsift-compat/src/src/core/schema/library-change-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/highlights-page.css: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-1-sepia.svg: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BudgetEdit.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-records.ts: read
+- ~/.cache/threadsift-compat/src/test/until.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/item-queue.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-rows.ts: read
+- ~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md: read
+- ~/.cache/threadsift-compat/src/web/src/store/deletion.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/filters.ts: read
+- ~/.cache/threadsift-compat/src/tools/test-passed-per-file.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/item-save.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/filter-counts-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-usage.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/SetupScreen.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-quote-link.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/file-references.ts: read
+- ~/.cache/threadsift-compat/src/design/system/components.css: read
+- ~/.cache/threadsift-compat/src/.gitignore: read

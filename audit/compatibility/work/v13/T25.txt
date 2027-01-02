@@ -1,0 +1,15 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q12-9 -> T25-7 (stays, settled and run there: Restore accepts a place that does not fit the text, and a long post has its text in a file; `x-passage.ts:114` is the null check of the same path)
+- Y20-6 -> T25-7 (the same; `x-passage.ts:32-40,54-59` are parts of that path, and the two tests are listed in the v2 change of T25-7. Its two open points, a damaged zip and text in a file, are the two cases T25-7 names)
+- U1-4 -> R1-T25-2 (same removal, with the field kept inside the server; `bot-verify-wait.ts:96` needs no change, because `verifyRoute` then parses the answer with `VerifyResultSchema`, which drops the number)
+
+## Changes to known entries
+None.
+
+## New entries
+### R12-T25-1 The `modulepreload` polyfill that Vite adds to the web build (`vite.web.config.ts:57-77`, `build`)
+- Verdict: stays (tidying only). Merged from: Q14-15. The facts hold: every browser of the target "Baseline Widely available" (`AGENTS.md:56`) knows `modulepreload` (Chrome 66, Firefox 115, Safari 17 of 18 September 2023, in MDN's data 8.1.10), so the script returns at once. But it is a default of Vite for old browsers in general, not support for an older Threadsift, and no line of the repository would go.
+- Dropping it needs a new setting, `modulePreload: { polyfill: false }`. Two builds in a copy showed the effect: 546 bytes less JavaScript of 1.1 MB, and Vite puts another fallback for the same browsers in its place (`detectScriptRel`, which picks `preload` where `modulepreload` is unknown).
+

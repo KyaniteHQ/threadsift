@@ -1,0 +1,194 @@
+# U5: test code (`test/`, `test-worker/`, `smoke/`, `tools/`)
+
+### U5-1 Tests that convert an older database
+- Kind: removal
+- What / which older thing it serves: Five tests build a library on an earlier migration, insert old rows and check the conversion: 0001 (daily copy), 0002 (Summaries, Reddit text, Proposals), 0006 (tidy), 0007 (scope `digest` to `change`), 0008 (note on a Highlight). They serve databases of earlier builds.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` (whole files); their only shared helper `test/migration-fixtures.ts` (`olderLibrary`, `reading`, `everything`, `converted`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`); `test/daily-copy-races.test.ts:221` (last case, applies `0000_library.sql` and `0001_daily_copy.sql` by name)
+- Proof: An empty database goes straight to the newest schema and never holds these rows. The files named in the tests disappear with the one baseline (roadmap item 1). Keep one part: the second half of `daily-copy-races.test.ts:221` checks the current constraints `exports_one_live` and `exports_copy_check`. Move those assertions to a migrated database (`instanceDatabase()`), and drop the 0000/0001 half.
+- Needs a step first: every database of the owner must have run all migrations of the last build that holds them, before the chain becomes one baseline. Open or failed Restores must be finished or cancelled before that (0002 refuses them).
+
+### U5-2 A Digest "by the old rules"
+- Kind: removal
+- What / which older thing it serves: The test sends a `summary`, 12 Key points and a point of 201 characters, as a caller of the build before #1441 did. It keeps the wide limits in the product alive.
+- Places: `test/library.test.ts:134-152`; product side `src/core/contract/digest-schema.ts:9` (`ACCEPTED_POINTS_MAX = 12`), `:11` (`ACCEPTED_POINT_MAX = 1200`), `:13` (`KeyPointsSchema`), and the non-strict `SuppliedDigestSchema`
+- Proof: 12 and 1200 are the old `DIGEST_KEY_POINTS_MAX` and `LONG_TEXT_MAX`, carried over under new names by 71e9f1fc, which says "A caller that still sends a `summary` or longer lists is not refused." The current form is 5 points of 200 characters (`DIGEST_KEY_POINTS_MAX`, `DIGEST_LINE_CHARACTERS_MAX`). After the removal the request schema answers 400 to a Digest over the current limits. What stays: `fittedDigest` must still trim a model's answer (`ModelDigestSchema` has no limits), and the Reader shortens the points of a short post. Two parts of the test are current: that fitting happens for a sent Digest (test it with at most 5 points), and that the Tags stay when the Digest goes.
+- Needs a step first: the installed bot skill still shows a `summary` in its example Digest (`bot/skills/threadsift/SKILL.md:121`). Release and install a skill without it before an unknown field is refused. `KeyPointsSchema` also reads stored rows, in `digests` and in `supplied_digests`, and the same cells of an Export (`src/features/backup/core/restore-digest-cells.ts:27,36`): check that no stored row holds more than the new limits.
+
+### U5-3 `proposals` as the bot's name for a Tidying
+- Kind: removal
+- What / which older thing it serves: The test expects that the bot gets a Tidying under the kind `proposals`, because the installed skill does not know `tidy`.
+- Places: `test/bot-kinds-apply.test.ts:27-54`; `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), used in `ai-task-read.ts:38` and `bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: `proposals` is the name of a removed feature (f83b25e0) and only the older skill needs it. Keep the test: that a Tidying answered by the bot is applied is current. Change only the title and the expected kind to `tidy`.
+- Needs a step first: release and install a bot skill that knows `tidy` (roadmap item 3), and let open Tidying tasks end.
+
+### U5-4 A task of a removed kind
+- Kind: removal
+- What / which older thing it serves: The test sets `kind = 'topic_proposals'` on a closed task and expects 409 "so the bot cleans up". Such a row can only come from a build before f83b25e0.
+- Places: `test/bot-task-route.test.ts:128-140`
+- Proof: Today's build creates only the kinds of `BotTaskKinds` and the X intake. Migration 0002 also deletes tasks of the old kinds (`migrations/0002_one_digest.sql:97`). 409 for a closed task of a current kind stays covered by the case just before it (`:101-126`). The order "state first, then kind" may stay, it costs nothing.
+- Needs a step first: none once migration 0002 has run on every database
+
+### U5-5 Tests that call the three old bot addresses
+- Kind: removal
+- What / which older thing it serves: Tests use `/api/items` (list and Paste) instead of `/api/v1/items`, and so prove `BOT_ADDRESSES`, which exists for the installed bot script.
+- Places: `smoke/saved-item.ts:24`; `test-worker/built-worker.test.ts:121`; `test/bot-bookmark-sync-harness.ts:31`; `test/bot-script-links.test.ts:49`; they keep `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`) and its use in `src/targets/node/index.ts:7,22` alive
+- Proof: fc8e5564: "The tests use the addresses under /api/v1, except those of the bot script and one per target that proves an old address." Only the address in each of the four places changes, the tests stay. The other `/api/items/{id}/…` addresses in tests (`/status`, `/note`, `/highlights`, `/delete`, `/opened`, `/text`, `/related-pick`) are current routes, not aliases.
+- Needs a step first: move `bot/scripts/threadsift.sh` to `/api/v1`, release it and install it on the bot (roadmap item 3)
+
+### U5-6 Dead helper `signedInInstance`
+- Kind: removal
+- What / which older thing it serves: A helper that no test calls.
+- Places: `test/instance.ts:324-328`
+- Proof: A reference search by the TypeScript language service and `git grep` both find only the definition.
+- Needs a step first: none
+
+### U5-7 Dead helper `jumpToComments` of the smoke tests
+- Kind: removal
+- What / which older thing it serves: A helper of browser tests that are gone (last change of its users: 344f84bf, "check the browser with two tests instead of six").
+- Places: `smoke/screen-checks.ts:35-38`, and the import of `COMMENTS_TITLE` there when nothing else in the file uses it
+- Proof: No reference in the repository. The option of the same name in `tools/readme-images/views.ts:15` and `web/src/reader/jump-to-comments.ts` are separate and in use.
+- Needs a step first: none
+
+### U5-8 Optional parameters of test helpers that no caller passes
+- Kind: removal
+- What / which older thing it serves: Parameters with a default that lost their last caller. No older build is involved.
+- Places: `smoke/library-header.ts:9` `session`; `test/batch.test.ts:22` `headers`; `test/bot-script-tasks.test.ts:23` `env`; `test/bot-script-world.ts:104` `opened` `env`; `test/bot-task-fixtures.ts:57` `secondCandidate`, `:204` `openJob` `attempts`, `:241` `reason`; `test/cli-sign-in.test.ts:21` `stdout`; `test/digest-state.test.ts:46` `columns`; `test/export-restore-fixtures.ts:138` `deadlineMs`; `test/fetcher-plugins.test.ts:34` `supplied`; `test/guarded-delete-fixtures.ts:51` `press`; `test/instance.ts:285` `settledItem` `deadlineMs`; `test/job-claims.test.ts:57` `attempts`; `test/passkeys.test.ts:73` `device`; `test/restore-cancel.test.ts:32` `action`; `test/token-budget-fixtures.ts:26` `extra`; `test/x-api-fixtures.ts:27` `createdAt`, `:87` `nextToken`, `:127` `quotes`; `test/x-lease-apply.ts:41` `deadline`; `test/x-oembed-fixtures.ts:99` `resolved`; `test/x-removed-copies.test.ts:197` `answer`; `test/x-verify.test.ts:14` `text`, `:24` `reported`; `tools/checks/host-reach.ts:13` `own`
+- Proof: For each one the language service lists every call, and none gives the argument or the property. Replace the parameter by its default value.
+- Needs a step first: none
+
+### U5-9 Parameters that always get the same value
+- Kind: removal
+- What / which older thing it serves: Same as U5-8: a choice that no test makes any more.
+- Places: `test/claim-fixtures.ts:5` `releaseClaim` and `:24` `claims` (always `"sweep"`); `test/copy-bucket-fixtures.ts:66` `heldOnce` (always `"PUT"`); `test/job-fixtures.ts:86` `loggedAttempts` (always `"export"`); `test/list-fixtures.ts:67` `ready` `next` (always null); `test/pasting-tab.ts:76` `tabAt` (always `"/bot-setup"`); `test/restore-cancel.test.ts:32` `send` `method` (always `"DELETE"`); `test/item-writers-neighbour.test.ts:56,58`; `test/short-link-alias.test.ts:77` `by`; `test/ai-task-lifecycle.test.ts:260` `unmoved` `name`
+- Proof: The same call list shows one literal value at every call. This is tidiness only: a parameter that makes a call easier to read may stay.
+- Needs a step first: none
+
+### U5-10 Rehearsal of a conversion: `migration-dry-run`
+- Kind: removal, my choice
+- What / which older thing it serves: A tool that applies pending migrations to a copy of an older database, compares every table and can test a rollback script. It serves only databases of a build before the one being released.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:73` and the link to it at `:192`
+- Proof: No script, workflow or test calls it. With empty storage there is no row to convert. The migration runner (`src/targets/node/database.ts`, `src/targets/worker/migrate.ts`) does not use it. He loses the check on a copy before the next schema change touches his own library, and would compare by hand.
+- Needs a step first: use it for the last time when the chain becomes one baseline
+
+### U5-11 Live deploy puts the earlier Worker back
+- Kind: removal, my choice
+- What / which older thing it serves: When the new Worker does not answer, the deploy sends all traffic to the earlier build, unless a migration ran meanwhile.
+- Places: `tools/live-deploy.sh:30-32` (`serving_version`), `:49` (`previous`, `version`), `:68-94`; `test/live-deploy.test.ts:135-175` (four of the five cases about the earlier version) with `HEALTHY_AFTER_ROLLBACK`, `EARLIER`, `otherDeploy` and `migratedAt`; `docs/architecture/ci-releases-and-rollback.md` (Rollback)
+- Proof: It only chooses between two builds. Without it the deploy still fails with `The deployed Worker did not pass the /api/session check.` He loses the automatic return: the Instance stays down until he deploys a fixed commit or picks the earlier version in the dashboard. Keep the build, the migrations, the deploy, the session check and the cases at `:93-117`, `:124-134`, `:143`.
+- Needs a step first: none
+
+### U5-12 "A patch release never carries a migration"
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool refuses a patch version when a migration file changed since the last minor version, so that builds of one minor version can share a database.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:116-122`, `:164-176`; `tools/release-git.ts:8` (`MIGRATION_FILES`), `:83-113` (`hasCommit`, `fetchTag`, `migrationChanges`); `docs/architecture/ci-releases-and-rollback.md:146`
+- Proof: It protects going back to an earlier patch build and following a moving image tag. No part of today's build needs it, and no stable release exists yet. He loses the promise that an update inside one minor version can be undone without a database copy. Note: `patchBaseline` also refuses a patch of a minor version that is not the newest; keep that part if he wants it.
+- Needs a step first: none
+
+### U5-13 `none` for bot tags without a release manifest
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` prints `none` for a tag that has no `bot/RELEASE.sha256`. Only the tags bot-v1 to bot-v13 lack it.
+- Places: `tools/bot-release.sh:55-58` (the first line of the function)
+- Proof: The function is called only with the commit of the tag that `SKILL.md` pins (`:202`, `:242`, `:252`), which is bot-v24 now and only grows. `git cat-file` shows the file in every tag from bot-v14 on. Without the branch `git show` fails and the check stops, because of `pipefail`, or the hashes differ and the check refuses.
+- Needs a step first: none
+
+### U5-14 Missing expected-release file in `bot-release.sh`
+- Kind: removal
+- What / which older thing it serves: The tool copes with a tree that has no `expected-bot-release.ts` yet, as before d64a5542.
+- Places: `tools/bot-release.sh:109` (`[[ ! -f "$expected" ]] ||`), `:125` (`mkdir -p` for its folder in `installed`)
+- Proof: The file is tracked and `src/features/ai/core/` imports it, so it is always there. The copy made in `building` is overwritten by `expected_written` in both modes that call it (`:212`, `:227`), so the whole line can go. Keep `[[ -f "$expected" && …` at `:247`: that is a check.
+- Needs a step first: none
+
+### U5-15 Tests for a bot on another release than the Instance expects
+- Kind: removal, my choice
+- What / which older thing it serves: Tests of the states `waits`, `skill-waits`, `refused` and `ahead`, of the wake that makes an older bot update itself, and of the script's `update` command. They serve an installed bot of an older (or newer) release.
+- Places: `test/bot-release-wake.test.ts` (whole); `test/bot-install.test.ts:48-78` (five of the six reports), `:80` (bot-v9 against two digits); `test/bot-script-events.test.ts:40-161` (served release, refuse a changed file, never back to an older release); `test/bot-script-links.test.ts:155-161` (`update` needs the bot's token); `test/bot-script-commands.ts:71,91-94`; product side `src/features/ai/core/bot-release-wake.ts`
+- Proof: With today's build of every part the bot reports `current` and none of this runs. It is the normal update path of a separately installed part, so he loses the automatic update of the bot and the notice in Settings, and would install each bot release by hand. If he keeps the update path, all these tests stay, because they test that path and no particular release. The checksum test protects what the bot installs and must stay as long as `update` exists.
+- Needs a step first: if removed, install the current bot release by hand first
+
+### U5-16 Daily copy next to another build
+- Kind: removal, my choice
+- What / which older thing it serves: A copy is given up when another build works on it, when the database has a newer migration than the build, and a new copy starts at once after an update. This is deploy overlap and an update.
+- Places: `test/daily-copy-races.test.ts:187-203` (`copy_layout = 'of the next build'`), `:205-218` (`9999_next.sql`); `test/daily-copy.test.ts:85` and `:97-99` (`copy_layout = 'of the build before'`, one step of a longer test); product side `src/features/backup/core/daily-copy-rules.ts:12-18,35` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`), `daily-copy.ts:73,75`, `copy-upload.ts:48`
+- Proof: One build alone always writes its own layout and always finds its own newest migration. He loses two things: after an update the first usable copy comes up to a day later, and two builds at once could store a copy that no build restores. He would stop the Instance before a deploy and start an Export after it. The column `copy_layout` itself stays: the empty value marks a copy that a removal of an X post made stale (`src/core/export-runs/export-state.ts:115`, test `daily-copy-races.test.ts:114`).
+- Needs a step first: none
+
+### U5-17 A Restore that an update interrupts
+- Kind: removal, my choice
+- What / which older thing it serves: Tests in which a new migration appears between two steps of a Restore, and the state "failed, but still holds the library" that follows from it.
+- Places: `test/restore-steps.test.ts:85-97` (only the `9999_newer.sql` line of it) and `:99-108`; `test/restore-object-recovery.test.ts:70-81`; `test/restore-holding.test.ts` (whole); `test/library-hold.test.ts:26-45` (the part with a failed Restore that wrote); `test/restore-fixtures.ts:208-216` (`failure`, `wrote` of `holdLibrary`); product side `src/features/backup/core/restore-check-unit.ts:106-120` (`verifiedRelease`), `holdsLibrary`
+- Proof: After the check phase only `other-release` and `other-build` can refuse a run (`restore-check-unit.ts:116`), and with one build neither changes during a Restore. The comparison itself must stay for the upload (`restore-check.ts:53`). He loses the safe end of a Restore that an update cuts: the new build would go on with rows checked by the old one. He would finish or cancel a Restore before every update.
+- Needs a step first: no open Restore, and no failed one that holds the library
+
+### U5-18 Name of an old migration in the refusal example
+- Kind: removal
+- What / which older thing it serves: The example "a manifest of the release before this one" writes `format: 3` and `0001_daily_copy.sql`, the real values of an earlier Export.
+- Places: `test/restore-check-variants.ts:119-130`
+- Proof: The refusal `other-release` stays. Any other migration name proves it, and 0001 disappears with the baseline. Rename the example to "a manifest of another release", use an invented name such as `9999_other.sql`, and drop `format: 3`: the migration is compared first (`src/features/backup/core/restore-check.ts:48-57`), so the format is never read.
+- Needs a step first: none
+
+### U5-19 Exceptions for the columns and the CHECK that the conversion could not drop
+- Kind: removal
+- What / which older thing it serves: Test and check lists excuse `items.reading_progress`, its two CHECKs and the Reddit value in the CHECK of `thread_comments`. All are leftovers that 0002 could not remove from a filled database.
+- Places: `test/restore-row-rules.test.ts:28-31` (`NOT_COMPARED`, both entries, then also the filter at the `declared` line); `:40` (`threads` tries `reddit`) against `:41` (`thread_comments` leaves `reddit` out); `tools/checks/writes/derived-rows.ts:320` (`"readingProgress"`); schema side `src/core/schema/item-tables.ts:19-20,30-32,54,65-66` and `src/core/schema/thread-tables.ts:63`
+- Proof: `docs/architecture/database-and-search.md:38` calls the column "always null" and names the Reddit CHECK as a leftover. No code writes the column and the Export leaves it out (`backup-item-table.ts:31`). `:41` silently omits `reddit`, because the CHECK accepts it while Restore refuses it (`THREAD_SOURCES` is only `x`); after the baseline names only `x`, `reddit` can be tried there as in `:40`.
+- Needs a step first: the baseline must be written without the column and with the smaller CHECK. The owner's databases still hold both, so he must rebuild the two tables or move the library by an Export and Restore in one build.
+
+### U5-20 Names of removed Pin commands in an example script
+- Kind: removal
+- What / which older thing it serves: The test of the command finder feeds it an example with `pins`, `pin-send`, `pin-drop`, `pin` and `unpin`, commands of the Pins removed by f83b25e0.
+- Places: `test/bot-script-contract.test.ts:141-161`
+- Proof: The bot script has no such command. The example only needs three shapes of shell text (a `case` label, a label with `|`, a `[[ … != … ]]` guard), so the check is current and only the names are old. Give them neutral names.
+- Needs a step first: none
+
+### U5-21 Stored token scopes that the Instance does not know
+- Kind: removal, my choice
+- What / which older thing it serves: The test writes `{"read":true}`, `["read","admin"]` and `[` into `agent_tokens.scopes` and expects the answer `{"kind":"unreadable"}`. Only another build or a damaged row can hold such a value.
+- Places: `test/token-scopes.test.ts:241-286`; product side `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:43-58`, `src/features/access/http/access-contract.ts:204`
+- Proof: `createToken` is the only writer and takes scopes from the `SCOPES` enum. Tokens are not in an Export, so no Restore brings others. 84605e5b added the handling for values that it does not trace to any writer. He loses a kind answer for a row that somebody edited by hand: the list and the calls of that token would answer 500.
+- Needs a step first: migration 0007 must have run (it turns the old scope `digest` into `change`), or the owner's older tokens become unreadable
+
+### U5-22 Stored X check that cannot be read
+- Kind: removal, my choice
+- What / which older thing it serves: Tests write a thread without `images`, broken JSON and an unknown verdict into `x_verifications`, and `{}` as its Digest. Such rows come only from a build with another thread or Digest form, or from damage.
+- Places: `test/x-verifications.test.ts:96-112` ("is unreadable when…"), `:114-126` ("goes on without a Digest…"); product side `src/core/x-verifications/x-verification-read.ts:25-48` (`unreadable`), `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`), `src/features/x/core/x-verify-publish.ts:35`
+- Proof: `verificationStarted` and `verificationAdvanced` store `JSON.stringify` of a parsed thread and typed verdicts, and the table is not in an Export (`test/backup-tables.test.ts`, `x_verifications: "work-in-flight"`). So one build always reads back what it wrote. He loses a quiet end for a row from before an update: the job would fail until its attempts are used up. `unreadableWrites` stays, other endings use it.
+- Needs a step first: let every X check in progress end before an update that changes the thread form
+
+### U5-23 Repository facts or X rows on an Item of another Source
+- Kind: unsure
+- What / which older thing it serves: Two tests give an X Item a row in `github_repos`, and an article rows in `x_posts` and `digest_x_posts`. The title blames a Restore.
+- Places: `test/x-posts.test.ts:201-212` and `:343-367`
+- Proof: Today's fetch writes repository facts only for a GitHub Item and X rows only for an X Item, so an Export of today's build should not hold such rows. Restore checks each row against its own table, so an edited zip could still bring them. 6a78d6a0 and 190f4993 name no build that made them. What is missing: whether the owner wants the deletion of X content to be safe against an edited zip. If not, both tests go.
+- Needs a step first: none
+
+### U5-24 Recorded cookie of an outside request
+- Kind: removal
+- What / which older thing it serves: The fake outside server records the `cookie` header of each request. It came with the tests of Reddit answers (3496d3b6), and no test reads it now.
+- Places: `test/outside-server.ts:10` and `:34`
+- Proof: A search for `cookie` in `test/` finds no reader of this field, and the only comparisons of a whole `asked` list are with an empty list.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/served-reads.test.ts:70,118` and `test/digest-state.test.ts:138` (Digest ahead of its Item): one build makes it, when an Export reads the Item before a fetch and the Digest after it (654bde46).
+- `test/restore-finish.test.ts:87` ("old Digests start no Tidying"): "old" means restored ones.
+- `test/daily-copy-races.test.ts:114` (`copy_layout = ''`): the current mark of a stale copy.
+- `test/hostile-text.ts:27-33`, `test/item-note-format.test.ts:210`, `NOTE_BODY` in `test/export-restore-fixtures.ts:17` (`[[…]]`, `%%…%%`, `obsidian://`): the Export still escapes these for any note app that opens its Item notes, also after the Vault is gone. Only the word `Index` recalls the removed page.
+- `notesOf(…, folder)` in `test/file-store-fixtures.ts:89`: used for the `changes/<n>/` folders of an Export.
+- `test/github-answers.test.ts:335` (`v2.not-sealed-here`): a token that cannot be opened, as after a changed secret key. `v2.` is the current seal and no older one is read.
+- `test/cli-sign-in.test.ts:66` and `tools/sample-instance/fake-claude.ts:20` (Claude Code 2.1.354): refuses an outside program that is too old.
+- `test/look-routes.test.ts:27`: refuses an unknown Style or setting; refusing stays.
+- `test/record-lines.test.ts:36`: the optional columns are the open-work fields of today's Export.
+- `test/backup-tables.test.ts` (`EXCLUDED_TABLES`): the test itself proves that each named table exists.
+- `test/x-thread-storage.test.ts:20` ("stored like a Reddit thread"): only the title is old, Reddit threads are no longer stored; the test is current.
+- `tools/extension-stores.ts`, `tools/extension-chrome-upload.ts` (older review, version below the store's): rules of the stores.
+- `tools/extension-alone.ts` and its test: the way the Extension is released before v1.0.0, not support for an older one.
+- `test/note-conflict.test.ts`, `test/library-list.test.ts`, `test/highlight-note.test.ts`, `test/guarded-delete.test.ts` ("older revision", "older answer"): two tabs or a slow answer of one build.
+
+## Covered
+- Reference search with the TypeScript language service over all declarations of the 537 files of the projects (30,856 declarations, no error), then every result in the four folders by hand: helpers, types, fixtures, constants. A second pass over every optional parameter and option with all its calls (59 results; U5-8 and U5-9 hold those worth a change).
+- Read in full: every fixture and helper of `test/`, all of `smoke/` and `test-worker/`, and of `tools/` the migration, release, live deploy, image and README-picture tools and most of `tools/sample-instance`.
+- Every inline SQL write in the tests (377 places) against what today's code can write, every test title, and a word search for older, legacy, previous, proposal, pin, weekly, overview, Reddit and migration names. I opened the tests these pointed to.
+- All 20 test files that are not TypeScript have a user. The cases in `test/network-guard-cases/` and the pictures of `tools/sample-instance` are found by folder or by name.
+- Partial: I did not read every test body line by line. Sent request bodies were read in the fixtures and in the tests opened above, not in each of the other test files. The lint rules, `tools/checks/writes`, `tools/ui-notes`, `tools/screenshots` and the Extension store tools were covered by the reference and word searches and not read in full.
+- Partial: fields of test objects that are set and never read were only searched by a noisy list; I followed only one of them to the end (U5-24).
+- No test was run and nothing in the source tree was changed. No search failed.

@@ -1,0 +1,120 @@
+# Y21
+
+### Y21-1 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: both were added so that the old Worker build could alias them to their Node builds (`2effa494`, later `tools/build-worker.ts`). That alias is gone.
+- Places: `package.json:36`, `package.json:51`; the same two importers in `pnpm-lock.yaml`; `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML")
+- Proof: no source, test, tool or config file imports either name; outside the lockfile and changelog the only other mention is the doc sentence. `3e2dc7b1` (Cloudflare Vite plugin, 2026-12-25) deleted the `alias` block with both names, and neither `vite.config.ts` nor `vite.web.config.ts` has an alias now. Defuddle brings its own `turndown` 7.2.5 (`optionalDependencies`), which brings `domino`, so article extraction keeps both. The doc sentence describes a build step that no longer exists.
+- Needs a step first: none. Update the lockfile and run `pnpm run test:worker` after it (not run here).
+
+### Y21-2 Parameters of the removed shelf in the served-reads fixture
+- Kind: removal
+- What / which older thing it serves: `reading` and `without` were the query parameters of `GET /api/shelf`, which `0bc2eac0` (2026-12-30) removed.
+- Places: `test/served-reads.ts:38-39` (`SEEDED.reading`, `SEEDED.without`)
+- Proof: `SEEDED` is read only by parameter name from the served document (`:94`, `:104`). At `a9df2f67`, which added the fixture, only `shelf-routes.ts:37-38` declared these two names. Today's query schemas (`src/http/route-input.ts:54-91`, `topic-list-route.ts:13`) declare `q`, `topic`, `tag`, `source`, `view`, `url`, `sort` and `cursor`, and no path holds either name.
+- Needs a step first: none
+
+### Y21-3 Build fingerprint of a Daily copy (`copy_layout`)
+- Kind: removal, my choice
+- What / which older thing it serves: a copy run stores a hash of the newest migration, the Export format and the table columns. It makes a run that another build started end as `replaced`, and makes a copy of another build not count as today's copy.
+- Places: `src/features/backup/core/export-job.ts:93-98` (`copyIsCurrent`); `daily-copy-rules.ts:12-18` and `:30-41` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`, the layout half of `runWithCopyCheck`); `daily-copy.ts:73-80`; `copy-upload.ts:48`; `export-format.ts:137` (`buildLayout`); `src/core/export-runs/export-state.ts:70-76`; tests `daily-copy.test.ts:97`, `daily-copy-races.test.ts:190-215`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: within one build the hash is constant, so the equality with `currentLayout` fails only for a row of another build or for the value `""`. The tests name that purpose: "is not finished by another build than the one that started it", "by a build that is older than the database".
+- What must stay: `inBucket` (the owner changes the bucket), and the mark `""` that `copiesNoLongerCurrent` sets at the start of a Restore (`restore-start-clearing.ts:20`). `daily-copy-status.ts:44` and `daily-copy.ts:75` need to know that a copy holds the library from before the Restore. A plain flag is enough for that.
+- What he loses: after an update that changes the database, a new copy comes up to a day later instead of at once, and the last copy can be restored only by the older build. An update in the middle of a copy can finish a zip of mixed form.
+- Needs a step first: let no Daily copy run during an update (stop the Instance first); changing the column belongs in the new baseline.
+
+### Y21-4 `inputRevision` of a Related pick
+- Kind: removal
+- What / which older thing it serves: a Related pick stores the Digest id as `ai_tasks.input_revision`, and nothing reads it for this kind. No older version was identified; it is a dead write.
+- Places: `src/features/related/core/related-kind.ts:46`; the field is required by `src/features/ai/core/ai-kind-types.ts:21`; `test/related-pick-tasks.ts:11` and `:20` select it and no test uses it
+- Proof: the only readers are `src/core/ai-tasks/ai-task-text.ts:22`, limited to `kind = 'digest'` (`:30`), and `src/features/x/core/x-intake-writes.ts:36`, for `x_intake`. A pick checks its answer with `versionsHold` on `context.source` and `context.sent` (`related-kind.ts:29`), which already hold the same Digest id.
+- Further: `tidy-kind.ts:205`, `bot-verify-task.ts:19` and `verify-model.ts:33` also write a value that nobody reads. The `x_intake` value repeats `generation` in its own context (`x-intake.ts:45-47`). Only the Digest's use needs the column.
+- Needs a step first: the column is NOT NULL (`src/core/schema/ai-task-tables.ts:15`), so make it nullable in the new baseline.
+
+### Y21-5 Lint rule for a pause in the row of a credential (`undeclaredHolds`)
+- Kind: removal, my choice
+- What / which older thing it serves: the rule was written for `reddit_account` (`limitedUntil`, `busyUntil`, `windowResetsAt`) and `vault_settings` (`leaseUntil`, `nextAttemptAt`, `rateFailures`). Both tables are gone.
+- Places: `tools/checks/writes/stored-state-rules.ts:287-312` (`CREDENTIAL`, `HELD_BACK`, `undeclaredHolds`); call in `tools/checks/writes/check-stored-state.ts:18` and `:103`; `test/stored-state-rules.test.ts` ("names a pause that no relation ends ...")
+- Proof: the rule looks only at tables with a `sealed*` column. Today these are `github_settings`, `grok_bot_settings` and `x_api_settings`, and none has a column that `HELD_BACK` matches. At `15868267`, which added the rule, only the two removed tables had both. The exception `(?!lease|busy)` names columns of those two tables only.
+- What he loses: a later table that keeps a credential and a pause in one row is no longer caught. To keep the rule, drop at least `(?!lease|busy)` and `leaseUntil` in its test.
+- Needs a step first: none
+
+### Y21-6 `aliases` in the front matter of an Item note
+- Kind: unsure
+- What / which older thing it serves: `aliases` came with the Obsidian copy (`f08217b5`), whose files were named `note-<Item id>.md`, so the title had to stand elsewhere. That copy was removed in `11b9f845`.
+- Places: `test/item-note-format.test.ts:14`; `src/features/item-note/core/item-note.ts:71-73`
+- Proof: only the Export writes Item notes now (`export-items.ts:76-77`). It names the file by the title, and the title is also the first heading. Nothing in the repository reads `aliases`. Open point: an owner who opens an Export in Obsidian can still find a note by its exact title through this line, and no doc promises that.
+- Needs a step first: none
+
+### Y21-7 Second clearing of `restore_changes` at the start of a Restore
+- Kind: removal
+- What / which older thing it serves: the start of a Restore empties a table that is always empty then. No older version was identified (`b18827cf` added it together with the other clearings); it is a dead second path.
+- Places: `src/features/backup/core/restore-start-clearing.ts:22` and the import at `:10`
+- Proof: only `changeWrites` inserts rows, in a check unit of a running Restore, guarded by `stillAt`. Every way out of a run deletes them in the same batch: finish, refuse and undone through `endedUnit` (`restore-unit.ts:114`), and a cancel before the first write (`restore-cancel.ts:41`). A paused, cancelling or cancel-failed run holds the library (`HOLDING_RESTORE_STATES`), so no second Restore can be created beside it (`restore-upload.ts`, `restoreGuard`).
+- Needs a step first: no Restore may be open when he updates; the new baseline starts with an empty table.
+
+### Y21-8 Script `build:extension`
+- Kind: removal
+- What / which older thing it serves: it built both Extensions for the devenv task `extension:build`, which `75df8746` replaced with the packaging of the store files.
+- Places: `package.json:13`. Its `build:firefox` half is the only caller of `extension/package.json:9`.
+- Proof: no workflow, devenv task, tool, hook or doc names `build:extension`. Packaging uses `package:extension`, and the guides use `pnpm --filter threadsift-extension run zip` and `zip:firefox` (`SOURCE_CODE_REVIEW.md:23` and `:34`, `docs/architecture/development-environment.md:48`).
+- Needs a step first: none, unless he runs it by hand.
+
+### Y21-9 `h1` in the reset of the library list
+- Kind: removal
+- What / which older thing it serves: the selector resets an `h1` that the library pane does not have. No older version was identified.
+- Places: `web/src/library/library.css:22` (`.lib :is(h1, h2, h3, p, ul, ol)`)
+- Proof: `.lib` is rendered only by `LibraryPage.tsx:45` and `LoadingLibrary.tsx:13`. The `h1` elements of the web app are in the sign-in and setup screens, `PageFrame`, `Unreachable` and `Wordmark`. The `Wordmark` belongs to the masthead, which is a sibling of `.lib` (`app/Library.tsx:21-22`).
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/live-deploy.sh:49` and `:68-94`, the rollback: it puts the version from before this run back when today's deploy fails its check. It names no particular build.
+- `tools/live-deploy.sh:54`, migrations before the deploy although the Worker also applies them: a failed migration stops the run before the new version serves.
+- `--force` in `package.json:14` and `live-deploy.sh:56`: without it, `cf deploy` in CI stops after any change in the dashboard.
+- `src/features/ai/core/bot-release-ready.ts`: part of the normal update of the Bot, not tied to one release.
+- `THREADSIFT_X_API_ORIGIN` and `THREADSIFT_BOT_RELEASE_ORIGIN` (`public-origin.ts:39-56`): no guide names them, but the tests use them to stay off the internet.
+- `detail-state.ts:3`, `"earlier"` and `"rereading"`: a reread that failed or is running, within one build.
+- `text-compared.ts:78`, `generation > 0`: a new Item has generation 0, and its first read must count as new.
+- `restore-start-clearing.ts:18-21`: an empty library can still have AI tasks, a running Export, copies of the earlier library and tidyings.
+- `related-kind.ts:12-18`, versions and language in the context: an Item or the language can change while the AI answers.
+- `test/bot-task-orders.ts:49`, `SLOW_ANSWER_MS`: the script treats a task as held for 60 minutes only (`threadsift.sh:255`).
+- `test/request-limits.test.ts:86-101`, 412 without the library header: a refusal that protects against a tab of another library.
+- `export-job.ts:91` and `:103`, a missing or ended run: an Export can be cancelled or retired while its job waits.
+- `passkey-routes.ts:86`, 409 on removal: the owner key or session can change during the call.
+- `package.json:8`, `build`: no file in the repository calls it directly, but Cloudflare's deploy form may run it; not checked.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/library/library.css: read
+- ~/.cache/threadsift-compat/src/test/bot-task-orders.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/list-paging.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-bodies.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-reading.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-kinds-stale.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-ready.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/stored-state-rules.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/detail-state.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-kind.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/clamp.ts: read
+- ~/.cache/threadsift-compat/src/test/served-reads.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-ids.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start-clearing.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-release.test.ts: read
+- ~/.cache/threadsift-compat/src/test/item-note-format.test.ts: read
+- ~/.cache/threadsift-compat/src/test/export-run-states.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.css: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/shell-context.ts: read
+- ~/.cache/threadsift-compat/src/tools/live-deploy.sh: read
+- ~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx: read
+- ~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts: read
+- ~/.cache/threadsift-compat/src/package.json: read
+- ~/.cache/threadsift-compat/src/src/features/access/http/passkey-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/x-settings-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/Library.tsx: read
+- ~/.cache/threadsift-compat/src/test/request-limits.test.ts: read

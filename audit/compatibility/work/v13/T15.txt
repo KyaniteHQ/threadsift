@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code. No test was run for this file.
+
+## Covered
+- H03-15 -> T16-4 (T15-4 is now part of it). It deletes the whole test because the one before it covers the 409. That test (`test/bot-task-route.test.ts:101-126`) only posts answers. This one is the only one that READS a closed task (`:136`), so it stays with a current kind and only the old kind goes.
+- H04-10 -> T16-4 (T15-4). It asks for the same as the entry: keep the read, take out the old kind and the words in the title.
+- Q12-12 -> T15-3 (the `summary` in the skill and in the test; T13-1 is now part of it), T13-2 (stored Digests), T13-3 (longer lists from a caller, stays), T13-4 (unknown fields, stays). Its extra place `test/bot-skills-examples.ts:55` needs no edit: the example is parsed at `:44` and `:60`, and no line of that file names `summary`.
+- Q4-4 -> T15-3 (the skill line and the test), T13-4 (a strict schema, stays). Its extra place `src/core/contract/batch-wire.ts:10` needs no edit: it only takes over the Digest field of the save request.
+- U5-3 -> T14-4 (T15-1 is now part of it). The test lines `test/bot-kinds-apply.test.ts:27` (title) and `:38` (expected kind) are listed there, with the same advice to keep the test.
+- U5-4 -> T16-4 (T15-4). Same remark as H03-15 on what the test before it covers: an answer, not a read.
+
+Q12-12 and Q4-4 contradict the verdict "stays" of T13-3 and T13-4. I looked at the code again and both verdicts hold:
+- Longer lists: `src/features/x/core/x-intake.ts:25` still sends the bot the JSON schema made from `IntakeAnswerSchema`, which allows 12 points of 1,200 characters, and the skill (`bot/skills/threadsift/SKILL.md:114-124`) names no limit for `keyPoints`. A bot that writes 6 points follows today's instructions. With narrow limits its whole answer, thread included, would be refused.
+- Unknown fields: Q4-4 argues that the neighbours are strict already. That is true of a link in a batch (`src/core/contract/batch-wire.ts:8`) and of the intake answer (`src/core/contract/x-intake-contract.ts:31`), but the save request itself is a plain object (`src/core/contract/save-wire.ts:8`), and the Digest inside all three is the same plain object. No line recognises the old `summary`, so a strict schema would add a refusal and remove nothing. A model that adds a field of its own would lose its save.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

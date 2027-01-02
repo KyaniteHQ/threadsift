@@ -1,0 +1,119 @@
+# Share Y47
+
+Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y47-1 Test that reads through an old bot address
+- Kind: removal
+- What / which older thing it serves: `/api/items` is not a route any more. It answers only through `BOT_ADDRESSES`, which serves the installed bot script. This test reaches the list through that alias.
+- Places: `test/request-rights.test.ts:59-62` (`paths = ["items", "highlights"]` with `` `/api/${path}?cursor=damaged` ``); the alias is `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`)
+- Proof: The list route is registered as `/api/v1/items`; only `/api/highlights` is a real path here. `docs/architecture/extension-and-threadsift-bot.md:3` calls the alias an exception for the installed bot script. `bot/scripts/threadsift.sh:31-37` in the tree still calls the old addresses, so the script must move too. Without the alias this test gets 404 instead of 400 for `items`, so its path must become `/api/v1/items`. The case itself (a damaged cursor is refused) stays.
+- Needs a step first: for the alias, move the bot script to `/api/v1` and update the installed Grok Bot. The test path can change at once.
+
+### Y47-2 `failed` rows for fetched pictures
+- Kind: removal
+- What / which older thing it serves: A picture of an article or X post, or an author picture, that could not be downloaded gets a `media` row with `outcome = 'failed'`. The row once held the reason (`media.reason`, dropped in d912940c). Now nothing is shown or decided from it.
+- Places: `src/core/schema/media-tables.ts:7,28`; the writer is `rowOf` in `src/features/item/core/article-images.ts` (`if (!fetched.ok) return { ...row, position, outcome: "failed" }`); `src/features/item/core/withdrawal-read.ts:71` (the `role = 'photo' and outcome = 'failed'` branch); `src/features/item/core/x-reader-columns.ts:10` (the `outcome = 'stored'` tests on the author picture); `test/fetch-image-waits.test.ts:77-84`
+- Proof: Every read that shows or reuses a picture asks for `stored`: `media-reads.ts:10,29,56`, `media-writes.ts:23` (`savedImagesOf`) and `made-picture.ts:44`. `withdrawal-read.ts:71` finds the failed rows only to delete them. `x_authors.picture_media_id` can point to a failed row, but the Reader then shows no picture, as with null. A picture that was stored before and is now refused still goes without the new row, because `mediaWrites` deletes rows whose source is not in the new list. "A photo was not saved." is written into the text and does not come from the row.
+- Keep: the value `failed` itself for the made picture. `storedRow` in `made-picture.ts` writes it and counts the empty answers in `position`. The `fetched.ok` result and `lost` inside a Fetch also stay.
+- Needs a step first: none for the code. Existing failed rows, except `source_url = 'made:codex'`, should be deleted in the one-time conversion before the branch in `withdrawal-read.ts` goes. Otherwise such a row can keep the address of a photo whose post X removed.
+
+### Y47-3 `status` in the answer of an X token check
+- Kind: removal
+- What / which older thing it serves: `XApiRefusedSchema.status` sends X's HTTP status to the browser in `POST /api/settings/x-api/verify` and in the refused save of a token. No client reads it. I found no older reader either; the field came with e6f10e3a.
+- Places: `src/core/contract/x-api-contract.ts:166` (`status`), `:182,184` (the parameter of `refusedXApi`); `src/features/x/core/x-api-token.ts:208,210`
+- Proof: `web/src/settings/use-x-token-form.ts` uses only `result.reason` for a check, and for a save only the presence of `kind`. No other file in `web/src` reads `status` of these answers, and the routes are for the owner's browser, not for agents.
+- Keep: the status inside the server's own `XApiAnswer` (`x-api-answer.ts:41,47`), because `x-api-usage.ts:62` logs it. That type borrows `XApiRefused` today and needs its own field.
+- Needs a step first: none
+
+### Y47-4 Filtering the photo addresses of a stored X thread again
+- Kind: removal
+- What / which older thing it serves: `StoredPhotoUrls` runs `onlyXImages` each time a waiting `x_verifications` row is read. That can change something only in a row stored under other rules than today's.
+- Places: `src/core/contract/x-wire.ts:40-42` (`PhotoUrls`, `StoredPhotoUrls`), used at `:65,82,95`; the reader is `src/core/x-verifications/x-verification-read.ts:36`
+- Proof: Both sources filter before they store: a bot thread through `WirePhotoUrls` (`x-wire.ts:44,108,115,124`) and an X API thread through `photosOf` (`src/features/x/core/x-api-map.ts:82-90`). `x_verifications` is not among the backup tables, so a zip cannot bring such a row. The stored schema can be a plain `z.array(z.string()).readonly()`. The filter in `WirePhotoUrls` stays, and so does the refusal of a stored thread with a wrong shape.
+- Needs a step first: let waiting X checks finish, or accept that an old row is read with the addresses it holds.
+
+### Y47-5 A missing migration name in the Restore check
+- Kind: removal
+- What / which older thing it serves: `migration` may be null in the manifest, and the running migration may be null too. This is a dead branch; no database that can hold a Restore is without a migration.
+- Places: `src/features/backup/core/restore-check.ts:24` (`.nullable()`), `:39` (`running: string | null`), `:52` (`migration === null ||`); also `src/features/backup/core/export-format.ts` (`migration: z.string().nullable()` in `ManifestSchema`, `migration?.name ?? null` in `manifestFile`, `NEWEST_APPLIED`) and the `string | null` types in `restore-check-unit.ts`
+- Proof: The tables `exports` and `restores` come from the migrations, and each applied migration writes its name to `d1_migrations` (`src/targets/node/database.ts:67-71` on the container). So `max(name)` is never null where an Export or a Restore runs. A forged manifest with null is still refused: with a plain `z.string()` it fails as `format`.
+- Needs a step first: none
+
+### Y47-6 Reading the migration before the rest of the manifest
+- Kind: removal, my choice
+- What / which older thing it serves: `readManifest` parses the manifest twice: first only `migration`, then the whole. The first pass exists so that a zip of another build, whose manifest has another shape, gets the text "made by another release" instead of "isn't in the export format".
+- Places: `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`), `:26` (`manifestOf` is generic only for this), `:50-59`; `test/restore-check-variants.ts` (variant "a manifest of the release before this one", with `format: 3`), run by `test/restore-check.test.ts:57-63`
+- Proof: A zip of today's build passes or fails the same way with one parse by `ManifestSchema` and then the comparison of `migration`. A zip with another `format` or shape is then refused by `ManifestSchema` as `format`.
+- Keep: the comparison `migration !== running` with its refusal. It also stops a Restore that was under way when the Instance was updated.
+- What he loses: the more exact message for a zip whose manifest has another shape. A zip with the same shape and another migration still gets `other-release`.
+- Needs a step first: none
+
+### Y47-7 `unknown-table` as a refusal of its own
+- Kind: removal, my choice
+- What / which older thing it serves: Three checks give a zip with an unknown table its own code and text ("a kind of data this instance doesn't recognize"). That tells the owner about a zip of another build, not about a damaged one.
+- Places: `src/features/backup/core/restore-check.ts:71-76, 97-102, 128-133`; `src/core/contract/restore-contract.ts:132`; `web/src/settings/restore-text.ts` (`REFUSAL_TEXT["unknown-table"]` and the case in `heldRefusalLabel`)
+- Proof: `manifestFile` writes exactly the tables of `BACKUP_TABLES`, and these checks run after the migration matched. So only a forged or damaged zip, or one of another build with the same migration, gets here. The checks must stay as refusals, but the code `format` is enough for them.
+- What he loses: one more exact message.
+- Needs a step first: a `restores` row that failed with `unknown-table` must be gone or changed, because `RestoreRefusalSchema` reads the stored code.
+
+### Y47-8 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: They let a deploy bind a database and a bucket that are not named after the Worker. They came with the change from names in a file to names made from the Worker's name.
+- Places: `cloudflare.config.ts:20-21`; `test/cloudflare-config.test.ts:64-77` (the values are `old-library` and `old-files`); `docs/guides/self-hosting.md:234`
+- Proof: b51bfc0e removed `cloudflare.names.json`, where an owner could choose each name, and added these two variables. Its guide told owners of "an older GitHub copy" to set them when the names under Bindings differ. A first deploy of today's build always names both after the Worker, and no current step of the guide asks for the variables. Doubt: an owner who renames the Worker, or who puts a database back under another name, could need them today. No doc describes either case.
+- Needs a step first: on each Cloudflare Instance of his own, compare the names under Bindings with `<Worker>` and `<Worker>-files`. If they differ, move the data first, or the next deploy starts with an empty library. The live demo ignores both variables.
+
+## Looked old but stays
+
+- `cloudflare.config.ts:7` mode `production`: I take it as the default mode of a Vite build, which `cf build` runs; I did not run it to confirm.
+- `cloudflare.config.ts:9,48` `keep_bindings`: keeps what an owner sets in the dashboard, such as `THREADSIFT_PUBLIC_ORIGIN`.
+- `src/core/contract/x-wire.ts:44,48,125,134` defaults for `images` and `quoted`: the Grok Bot and agents leave them out today (`bot/skills/threadsift/SKILL.md:137` says to send no `images`).
+- `src/core/contract/x-wire.ts:55-56,77,86,90` optional names, `authorId` and `leftOut`: the X API gives them and the bot does not, and `leftOut` is stored only above zero.
+- `src/core/contract/x-wire.ts:101-103,119` the `never` fields: they refuse a caller that sends fields only the server may set.
+- `src/core/contract/x-api-contract.ts:72` `previous`: stops a late form from overwriting newer limits.
+- `src/core/contract/x-api-contract.ts:96-98` `never` and `claimed`: no check yet, and a scheduled check that has not started at X.
+- `src/core/contract/x-api-contract.ts:102` slices `old` and `recent`: a check that failed is split in two (`x-check-slice.ts`).
+- `src/core/schema/media-tables.ts:35` `media_file_key`: a uniqueness rule, and file cleanup looks up by this key.
+- `src/targets/node/database.ts:49-73`: the migration runner.
+- `src/targets/node/database.ts:167-169` the `get` method: a refusal, not a second path.
+- `web/src/access/reset-code-memory.ts:29` length check: this build always stores 43 characters, but the check only refuses a bad stored value.
+- `web/src/data/library-switch.ts:18` `owner !== undefined`: skips the other keys of the browser storage.
+- `extension/lib/text.ts:72-75` "previous address": the address the owner has just replaced in the settings.
+- `src/features/x/core/x-joined-post.ts:23` `CUT_NOTE`: a current post that is too long.
+- `test/search-page.test.ts:22` and the "older" reply in `test/x-withdraw-publish.test.ts:170`: current behaviour.
+- `.impeccable/design.json:453-457`: the fingerprint is the one of DESIGN.md at 3f025dee, so the file is behind DESIGN.md. That is upkeep, not support for an older build.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/extension/lib/text.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-0.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/LoadMore.tsx`: read
+- `~/.cache/threadsift-compat/src/cloudflare.config.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/sequence.ts`: read
+- `~/.cache/threadsift-compat/src/.impeccable/design.json`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-check.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/poll-interval.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-text-module.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/search-page.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-x-settings.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/smoke.spec.ts`: read
+- `~/.cache/threadsift-compat/src/test/sign-out-forgets.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/network.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/database.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-2.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/data/library-switch.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/ui-notes.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json`: read
+- `~/.cache/threadsift-compat/src/test/restore-run.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/request-rights.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletions.ts`: read

@@ -1,0 +1,103 @@
+# Y37
+
+### Y37-1 Guarded and "only while new" forms of the named Import cursor
+- Kind: removal
+- What / which older thing it serves: `import.previous` (null or text) and `import.previousUpdatedAt` of `POST /api/v1/items/batch`, with the compare-and-set write behind them. They were made for the web app's Import page, which is gone.
+- Places: `src/features/paste/core/import-cursor.ts:28` (`max(now, updated_at + 1)`), `:30-45` (the two guarded writes), `:53`, `:62-66` (`previous === undefined`, re-read of the stored row); `src/core/contract/import-contract.ts:25-38` (`GuardedImportSchema`, `previous` of `UnguardedImportSchema`, the union); the two sentences on `previous` in `src/features/paste/http/batch-routes.ts:41`; `updatedAt` in `src/core/contract/import-contract.ts:64` and its text in `src/features/paste/http/import-route.ts:26`; tests `test/batch.test.ts:161-179`.
+- Proof: commits 681bacbc and 418af93a added the guard for batches of the web Import screen. 623d12bd removed that page and says "The web app sends no cursor any more". Today `web/src/paste/batch-api.ts:23` sends links only, and `bot/scripts/threadsift.sh:237` sends `{"links": [...]}` only. The guarded form also needs an `updatedAt` that only `GET /api/imports/{name}` gives, and that route is outside `/api/v1`, so the API document for agents does not list it. The bot's bookmark window has its own guard in `bookmark-window.ts` and does not use this code. If Y37-2 is removed, this goes with it.
+- Needs a step first: update the Grok Bot, so that no older script sends `import`; reload open tabs.
+
+### Y37-2 The named Import cursor as a whole (`import` of a batch, `GET /api/imports/{name}`, table `imports`)
+- Kind: unsure
+- What / which older thing it serves: a free text that a caller stores under a name after a batch. Its two known writers were the web Import page and older bot scripts.
+- Places: `src/features/paste/core/import-cursor.ts:1-67` (whole file); `src/core/contract/import-contract.ts:5-38,64,68-72`; `src/features/paste/http/import-route.ts`; `src/features/paste/core/batch-paste.ts` (`cursor`, `BatchDone.import`, `saveImport`); `import` in `src/core/contract/batch-wire.ts`; `src/core/schema/import-tables.ts:7-11`; `imports` in `src/features/backup/core/backup-tables.ts:151`; the words "Import cursors" in `src/features/backup/http/restore-route-text.ts:41,71`, which `src/features/backup/http/restore-routes.ts:69,128` prints.
+- Proof: 623d12bd kept it with the reason "The cursor stays for the Grok Bot", but d912940c had already removed `body["import"]` from the bot script two days before. The bot now keeps `bookmark_window` through `/api/imports/x-bookmarks-marker`. No part of today's build sends `import`, reads the answer's `import` or calls `GET /api/imports/{name}`, and `skills/threadsift-api/SKILL.md` does not mention them. What stays open: fc8e5564 rewrote the description of `import` in the `/api/v1` document ("stores a text of yours"), so an outside agent may use it on purpose. That is the only behaviour lost.
+- Needs a step first: update the Grok Bot. Then check that no agent of the owner uses a cursor and delete the rows of `imports`; a row left there makes the library count as not empty for a Restore. Keep `BOOKMARK_IMPORT` and the bookmark window route: the current bot calls them.
+
+### Y37-3 `source = 'x'` on stored comments
+- Kind: removal
+- What / which older thing it serves: a filter that kept stored Reddit comments out of the X check. Reddit comments are no longer saved.
+- Places: `src/features/x/core/x-check-ids.ts:12`; the same test in `src/features/x/core/x-check-locate.ts:86` and `src/features/item/core/thread-removal.ts:40`; the value `'reddit'` in `thread_comments_source_check`, `src/core/schema/thread-tables.ts:63`.
+- Proof: always true. `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the only insert into `thread_comments` is `threadWrites` (`src/features/item/core/thread-store.ts:149`), which also inserts a `threads` row whose CHECK accepts only `'x'`. 1a54df54 ended the reading of Reddit threads, and `migrations/0002_one_digest.sql:153` deletes every Reddit comment row. The filter on `kind = 'comment'` stays: `more` rows are written today.
+- Needs a step first: every Instance has run migration 0002. Zips and daily copies from before it must not be restored.
+
+### Y37-4 `items.source = 'x'` in the marked replies that the X check reads
+- Kind: removal
+- What / which older thing it serves: it keeps Highlights on old Reddit comments out of the ids that Threadsift asks X about.
+- Places: read at `src/features/x/core/x-check-ids.ts:13` (`markedXReplies`); the condition and its join to `items` are in `markedXReplies` in `src/features/item/core/withdrawal-read.ts` (last function).
+- Proof: a Highlight gets a `comment_id` only for a comment of a stored thread (`src/features/item/core/highlight-save.ts:53`), and only X threads are stored now (Y37-3). The rows that the condition still excludes are old: `migrations/0002_one_digest.sql:149` set Highlights of Reddit Items to `gone` and left their `comment_id`.
+- Needs a step first: yes. Convert or delete the Highlights of Reddit Items that hold a `comment_id`. Without that, their Reddit ids would enter the paid check at X and the count of stored posts.
+
+### Y37-5 Second rule for the newest replies when no follow-up is joined
+- Kind: unsure
+- What / which older thing it serves: `storedReplies` takes the newest generation that has a comment when the Item has no joined follow-up, and the newest generation of the thread otherwise. The split came with f8a9d5d9, whose message names Items saved before follow-ups were joined.
+- Places: `src/features/item/core/stored-x-replies.ts:29` (`commented`) and `:30` (the `case`); `latestGeneration(itemId)` alone would remain.
+- Proof: every generation of comments is written with its `threads` row (`threadWrites`), and a write with fewer replies than stored is refused, so the two rules normally give the same generation. I found one case of today's build where they differ: a Paste with `content` replaces replies by as many follow-ups (`thread-requirements.ts` compares only the total), the old generation stays because a stored Digest covers it, and X later withdraws all those follow-ups. Then the old replies count again. Nothing shows that this is intended, but I did not run it.
+- Needs a step first: none found.
+
+### Y37-6 `partBytes` in the answers of a Restore
+- Kind: unsure
+- What / which older thing it serves: the server tells the browser the part size, so that a tab of a build with another size could follow it.
+- Places: `src/features/backup/http/restore-routes.ts:63,183` and the `partBytes` wording at `:99,108`; `src/core/contract/restore-contract.ts:245,281` and the second parameter of `partsOf` at `:283`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/core/restore-state.ts:133`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111,113`.
+- Proof: the value is always the constant `RESTORE_PART_BYTES`, which the web app shares and already uses to compute `parts` before it knows the answer (`web/src/settings/restore-upload.ts:69`). A build with another size normally gets `wrong-parts` or `wrong-length`; those refusals stay. Unsure because an owner's own script may read the size from the answer, although the API text at `:99` prints the number too.
+- Needs a step first: none; finish or cancel an open upload before the update.
+
+## Looked old but stays
+- `src/features/x/core/x-api-request.ts:24-25` methods `DELETE`, `POST`, `PUT`: the calls in `src/core/contract/x-compliance-contract.ts` use them for the daily check.
+- `src/features/source/core/thread-rows.ts:13` `score`: X likes fill it (`x-thread.ts:126`) and `thread-selection.ts:71` orders by it.
+- `src/features/source/core/thread-rows.ts:16` `moreNode`: written when X reports more replies than were read.
+- `src/features/x/core/x-check-ids.ts` slices `old` and `recent`: they split a daily check that X did not finish; "old" is the age of the posts.
+- `src/features/item/core/x-post-rows.ts` `digest_x_posts`: posts that the stored Digest used and a newer read left out; the X check must still find them.
+- `src/core/schema/waiting-link-tables.ts` `claim`, `day_started_at`, `added_by_token` and the index: used by `dueTries` and `storedUnopened`.
+- `src/features/backup/http/restore-routes.ts` `superseded`, `finished` and 204 for a cancelled Restore: a second tab of the same build reaches them.
+- `src/features/backup/http/restore-routes.ts:184` `wrong-parts`: refuses a mismatch, does not support one.
+- `web/src/settings/use-restore.ts:273` `useUploadOfEarlierVisit`: an upload that runs on while the owner leaves Settings and comes back.
+- `web/src/base/x-api-text.ts`: I searched for a reader of every `X_API_TEXT` key and found one for each; no unused text.
+- `src/core/contract/format.ts:16` the "bytes" branch: `MAX_ROW_BYTES` (1,499,998) needs it.
+- `test/popup-page.ts:75-76` `attachEvent`, `detachEvent`: the installed react-dom calls them in the test DOM.
+- `test/x-oembed/long-cut-bare.json`, `long-cut-korean.json`: read by `test/x-oembed-cut.test.ts`.
+- `test/owed-reads.test.ts` "broken service": a service that refuses today, not an older build.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/base/provided.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/PasskeySignIn.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderColumn.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/waiting-link-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/x-api-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/save.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-budget-race.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-paging.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/waiting-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/PasskeyRemoval.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-post-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-spend.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/restore-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/saved-credentials.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts`: read
+- `~/.cache/threadsift-compat/src/test/popup-page.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupAddress.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-client.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-link-hops.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/format.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/messages.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/import-cursor.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/PasskeyAdd.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-early.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts`: read
+- `~/.cache/threadsift-compat/src/test/owed-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts`: read

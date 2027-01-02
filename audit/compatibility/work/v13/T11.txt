@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading and searching only; nothing was run. For T11-1, every line of the repository that names one of its symbols (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`, `publishedGeneration`, `readGeneration`, `digestCoversThread`, `keptByDigest`, `commentReadable`, `itemTagsRemoved`, `DIGEST_AHEAD`) was compared with the places of the entry in k8. The lines left over are imports that stay, calls that pass no rule, and the first line of the test helper `shown` (`test/digest-state.test.ts:76`), which the entry already deletes by name.
+
+## Covered
+- H11-3 -> T11-1
+- Q1-8 -> T11-1
+- Q12-6 -> T11-1
+- U3-1 -> T11-1
+- Y10-1 -> T11-1
+- Y12-1 -> T11-1 (the parameter `condition` in `src/core/digest-state/item-tags.ts:8-21` is listed there)
+- Y27-1 -> T11-1
+- Y39-1 -> T11-1 (the column `ahead` in `test/restore-fixtures.ts:120`, and the two uses of `DIGEST_AHEAD` that stay, are listed there)
+- Y48-6 -> R5-T13-13 (theme T13). That entry removes the trigger and the check of the address, and keeps the checks that a retry answers 200 with the same Item. So `keyRefused` keeps two callers, and its parameter `slug` and the import of `ItemResponseSchema` stay in use. Deleting the whole test, as the find proposes, would also drop those checks of current behaviour.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

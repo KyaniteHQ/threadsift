@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H01-10 -> T27-10 (k8: `.impeccable/config.json`, the `side-tab` entry goes)
+- H01-11 -> T31-22 (`--highlight-flash`, four Styles) and T31-20 (`.field-area`)
+- H10-19 -> R5-T31-951 (`GLOSSARY.md:107,171`, my choice) and T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`, last sentence). T08-12 (stays) names the same glossary lines; its own reason, that they steer new wording, is the loss that R5-T31-951 states
+- Q10-24 -> T08-3 (the sentence) and R5-T31-951 (`GLOSSARY.md:107`)
+- U4-3 -> T31-20
+- U4-7 -> T31-23 (all 30 names are in its places; it also has the variant `narrow`)
+- U4-12 -> T31-8 (three `word-spacing: 0`), R3-T31-3 (stays: `post-text.css:7`, `reader.css:627`), R3-T31-2 (`.repo-stats .label`). The one part without an entry, `design/system/components.css:16`, is R12-T31-1 below
+- U4-22 -> R4-T31-9 (parts that stay as tidying: `settings.css:10-12`, `:13-15`) and R5-T31-112 (stays: the repeated narrow background at `:62` and `:has(.pg-title)`)
+- U4-28 -> R4-T31-9 (`.fl-empty` stays as tidying; `library-desk.css:3` goes), R5-T31-111 (stays: `library.css:3`), R4-T02-2 (`paste.css:169-171`), R5-T28-17 (stays: `frame.css:163-164`), R4-T31-5 (`.noresults`)
+- U4-30 -> T31-6. `tools/theme-script.ts:11` needs no change: it reads only `PAGE_SETTINGS`, the rows with `onPage` (`design/system/settings.ts:4`), which are Style and Theme, and both keep their attribute
+- U4-31 -> T31-14 (`data-choice`), R5-T31-12 (`data-facet="tag"`), R5-T31-113 (`data-topic="none"`), T31-21 (`ps-item`), T31-9 (`rd-count`), R4-T02-2 (`ps-url`, `ps-sub`)
+- Y03-7 -> T31-9 (`rd-count`) and R4-T31-12 (`cm-by` stays: `smoke/reader-flows.ts:56` finds the "Author" label by it)
+- Y23-6 -> T31-21
+- Y24-8 -> T31-6 (for `tools/theme-script.ts:11` see U4-30)
+
+## Changes to known entries
+None.
+
+## New entries
+### R12-T31-1 The letter spacing of a label: `design/system/components.css:16`
+- Verdict: stays. Merged from: the last place of U4-12
+- Tidying only. `letter-spacing: 0` in `.label` repeats the inherited value, because no ancestor of a label sets a letter spacing. 5218ebc4 (2026-12-24, #1140) wrote it in the new `.label` rule in place of the tracked capitals of the old one, so it never undid an older rule. It is the same case as R3-T31-3.
+

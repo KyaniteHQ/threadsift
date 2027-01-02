@@ -1,0 +1,18 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q1-10 -> T24-1 (the `unreadable` result, both branches, the test) and T24-2 (`readSuppliedDigest`)
+- Q12-8 -> T24-1 and T24-2 (`x-verification-read.ts:29-34` is the signature, the row read and the kind `missing`, which T24-1 changes at `:30` and `:33`; `test/x-verifications.test.ts:96-112` is in T24-1, `:114-126` in T24-2)
+- Q14-7 -> T24-1 (`x-verification-read.ts:25-48` is in its list; `:49` is the closing brace of the function)
+- Q2-15 -> T24-1 and T24-2 (same places; same step: no open X check)
+- U3-12 -> T24-1 (`test/x-verifications.test.ts:96-112`) and T24-2 (`:114-126`); its range `:106-118` only cuts across the two tests
+- U5-22 -> T24-1 (also "my choice", with the same loss), T24-2 (the `{}` Digest) and T24-3 (the thread without `images`)
+- Y44-2 -> T24-1 (also the default `note = null` at `x-verify-publish.ts:25` and the rename in d912940c), T24-2 (the Digest read as null) and T24-3 (the thread without picture lists)
+- Y47-4 -> T24-7 (stays). No new fact that changes the verdict: the finder's own replacement, `z.array(z.string()).readonly()`, puts one line in place of one line, so it is tidying only. `PhotoUrls` stays for `WirePhotoUrls` in any case.
+
+## Changes to known entries
+None. Every place the finds name was opened at the audited commit and compared with the k8 text of T24-1, T24-2, T24-3 and T24-7. The places that the script comments call unknown lie inside those entries or are signature and brace lines. Nothing was run for this round; the verdicts rest on reading the code and on the runs that the known entries record.
+
+## New entries
+None.
+

@@ -1,0 +1,101 @@
+# Share Y42
+
+### Y42-1 "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: a message with a Reload button for a tab whose page comes from another build than the Instance that answers it.
+- Places: `web/src/base/text.ts:327` (`OTHER_VERSION`); `web/src/base/version-message.ts:5` (`showOtherVersion`, whole file); callers `web/src/base/calls.ts:171` (`parsedBody`) and `web/src/store/library-deletions.ts:33`. The state `"no-route"` exists only to reach it: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:65,146`, `web/src/store/library-deletions.ts:32`.
+- Proof: page and Instance of one build share the same Zod schemas, so a body that fails `parsedBody` comes from another build (or from something that is not this Instance). `POST /api/items/{id}/delete` exists in this build, and the client reads a 404 there as "no such route". The refusal stays without the message: `parsedBody` still throws `body.error`, so the caller's normal failure shows, and a 404 on the delete can fall into the existing `"refused"`. `deletions.ts:64` also uses `"no-route"` when there is no sign-in name or no Instance clock. Keep that guard (it narrows two nullable values) and give it `"refused"`.
+- Needs a step first: none for data. After each update the owner reloads open tabs himself.
+
+### Y42-2 `failed` in the state of `useAnnouncement`
+- Kind: removal
+- What / which older thing it serves: the failure voice of the removed Read state ("couldn't mark as read").
+- Places: `web/src/kit/use-announcement.ts:5,8,11` (`Announcement.failed`, always `false`); reader `web/src/app/LibraryScreen.tsx:56` (`<Announcement {...announcement} />`).
+- Proof: the hook is used only in `LibraryScreen.tsx:42`, and both places that set the state write `failed: false`. The last writer of another value was `setAnnouncement({ text: failed ? READ_FAILED : MARKED[wanted], failed })`, removed by 8a450418 (#1005, "remove Read state"), which also dropped the `failed` parameter of `announce`. Keep the prop `failed` of the component `web/src/kit/Announcement.tsx`: `SequencedAnnouncement` passes `true` from `SettingsForm.tsx:134`, `PasteAnnouncements.tsx:20` and `BackupState.tsx:47`. The hook can hold a plain string and `LibraryScreen` can pass `failed={false}`. The type `Announcement` is also imported by `web/src/kit/Announcement.tsx:2` for its props.
+- Needs a step first: none
+
+### Y42-3 `counts` on a failed outcome of an X check
+- Kind: removal
+- What / which older thing it serves: the optional `counts` of the `failed` branch of `Outcome`. No failed end carries counts in this build.
+- Places: `src/features/x/core/x-check-state.ts:223` (`counts?: Counts` of `kind: "failed"`); `:239` then needs to read it only for `done`.
+- Proof: every caller that ends a run as failed passes only a reason: `failedBatch` (`x-check-end.ts:57`), `steppedBatch` (`x-check-step.ts:151`, the value is `{ kind, reason }`) and `endedManual` (`x-check-manual.ts:71-77`, whose parameter type has no `counts`). The only `counts:` in `src/features/x` is the `done` end at `x-check-step.ts:89`. Since 16ed2937 (#1072) each withdrawal batch counts on the row itself.
+- Needs a step first: none
+
+### Y42-4 `reservedMicros` and `reservedDay` in `Claim`
+- Kind: removal
+- What / which older thing it serves: parameters with one value. A claim never carries a reservation; the money is reserved after the claim. I found no older build that used them, so the origin is unknown.
+- Places: `src/features/x/core/x-check-state.ts:43` (the two names in `Claim`), `:102-103`; callers `src/features/x/core/x-check-batch.ts:82-83`, `src/features/x/core/x-check-manual.ts:139-140`; test `test/clock-set-back.test.ts:68-69`.
+- Proof: all three callers of `claimedRun` pass `0` and `null`. The real reservation is written by `recordedRun` from `reservedBatch` (`x-check-charge.ts:49-72`). `claimedRun` must still write the literals `reservedMicros: 0` and `reservedDay: null`, because a claim overwrites the row of the run before. The columns stay: `settledReservation` reads them.
+- Needs a step first: none
+
+### Y42-5 Rollback of the live demo to the Worker version before it
+- Kind: removal, my choice
+- What / which older thing it serves: after a failed deploy or health check, the script sends all traffic back to the previous build's Worker, and guards that by the time of the newest migration. It serves no particular build, but each future deploy.
+- Places: `tools/live-deploy.sh:4-5` (`run`, `message`), `:19-32` (`deployments`, `single_version`, `serving_version`), `:49` (`previous`, `version`), `:54` (the migration step, see Proof), `:56` (`--message`) and everything from `:68` to the end (`:64-66` must then stop with an error); `test/live-deploy.test.ts`: in the fake `pnpm` the answers for `d1 query`, `deployments create` and `deployments list` (`:18-20,24-32`), `EARLIER`/`OTHER`/`FAILED` (`:12-14`), `HEALTHY_AFTER_ROLLBACK` (`:45`), `migratedAt`, `otherDeploy` and `restored`, and the cases at `:135`, `:152`, `:160`, `:168` (`:143` stays without its check of `restored`); `docs/architecture/ci-releases-and-rollback.md:193`; `docs/architecture/decisions-and-evidence.md:104`, last sentence.
+- Proof: with only today's build there is no earlier version to return to. The separate step `cf d1 migrations apply` before the deploy hangs on it: the Worker applies its own migrations before its first request, and `decisions-and-evidence.md` gives as the reason for the extra step "because its rollback must know the time of the last migration".
+- What he loses: a broken deploy of the demo stays live until the next good one or a rollback by hand. If the migration step goes too, a failing migration shows only after the Worker is live; today it stops the deploy (`test/live-deploy.test.ts:102`). The build before the deploy, the check that the database exists and the `/api/session` check stay, and a failed check still fails the job.
+- Needs a step first: none
+
+### Y42-6 `not_found_handling` in the web app guide
+- Kind: removal
+- What / which older thing it serves: the key name of `wrangler.jsonc`, which 10a9d8e9 (#1213) removed. The sentence has stood since d30ec59a / 5e4b4786.
+- Places: `docs/architecture/web-app.md:9`
+- Proof: the configuration is `cloudflare.config.ts` now, whose block `assets` holds only `runWorkerFirst`; the types of the installed `cf` package call the option `notFoundHandling`. The rule itself (leave it unset, or a missing asset answers HTML and 200) is current, so only the name changes.
+- Needs a step first: none
+
+### Y42-7 Column `items.reading_progress` (outside this share, met on the way)
+- Kind: removal
+- What / which older thing it serves: the reading progress that 0bc2eac0 (#1440, "an Item is only new or opened") replaced.
+- Places: `src/core/schema/item-tables.ts:30-32,54,66`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:48,55`.
+- Proof: `database-and-search.md:38` says the column "stays, always null", only because rebuilding `items` runs every cascade. `test/restore-row-rules.test.ts:28` says "no code writes the column and no Export holds it". A new single baseline needs no rebuild, so it can leave the column and its CHECKs out.
+- Needs a step first: the owner's databases must move to the new baseline (roadmap item 1: a fresh Export that restores into it). Exports leave this column out already.
+
+## Looked old but stays
+- `src/targets/node/claude-code.ts:48-57,226-233` version gate 2.1.354: tests the separately installed Claude Code program, which the owner installs and updates by himself (`docs/guides/providers.md:31`), so an older one is possible today.
+- `src/targets/node/claude-code.ts:249,261` `DOCUMENTED_MODELS`: used when the program fails, times out or lists nothing.
+- `src/targets/node/claude-code.ts:59-65` `.catch` and `.default`: tolerate the output of an outside program.
+- `src/features/backup/core/restore-rules.ts:70` `ALIAS_RULE`: refuses a row whose target is itself a Reddit share link. It rejects invalid input and reads no old form.
+- `src/features/backup/core/restore-rules.ts:23` `undefined` in `isAbsent`: an Export leaves out the optional open-work fields that are null (`export-record-line.ts:54-58`).
+- `src/features/backup/core/restore-rules.ts:57` NUL check in `hasLength`: refuses text whose SQLite `length()` is 0.
+- `src/features/backup/core/named-files.ts:12` `like 'items/%'`: the Restore steps expect stored keys that are no file key (`restore-files.ts:90`), so the filter guards against a forged Export.
+- `src/core/kernel/markdown-images.ts:119` `withoutImageAttempts`: each new fetch names its pictures after its own job and attempt, so an unchanged text must compare equal.
+- `src/core/schema/x-api-tables.ts:39-40` `posts` and `users`: the daily usage log compares them with X's count (`x-api-usage.ts:58-65`).
+- `src/core/schema/x-api-tables.ts:21-23,38-41` defaults: `insert({ id: 1 })` (`x-api-token.ts:178`) and `insert({ day, checkMicros })` (`x-check-spend.ts:42`) rely on them.
+- `src/features/x/core/x-check-state.ts:49` `jobNameOf(previous)`: the same name on each run finds an own job at X that is still active after a conflict.
+- `src/features/x/core/x-check-state.ts:172` `coalesce(downloaded_at)`: one result is applied over several ticks.
+- `src/features/x/core/x-check-state.ts:249` `balanceForgotten`: belongs to saving another X API token, not to an older build.
+- `src/core/jobs/job-finish.ts` `staleRequeues`, `precondition`, `continuation`, `early`: each has a current writer and covers a current race.
+- `src/features/backup/core/restore-parts.ts:43,72` `partsReleased` and abandoned uploads: current states of a paused or abandoned Restore.
+- `src/features/x/http/x-intake-route.ts:37` "the bot treats 409 as done": a repeated call is a current case.
+- `web/src/base/text.ts:59-66` "Saved without a title ...": a fetch can still fail after the link opened, and a site that answers the opening with an error that does not mean "gone" is saved.
+- `web/src/base/text.ts:308` `interrupted`: a Restore writes it for a Digest that was open in the Export (`restore-rewrites.ts:55`).
+- `docs/architecture/web-app.md:11` vendor chunk: browser caching, a question of speed. `:13` lazy chunk: a network failure triggers it too.
+- `test/x-oembed-rules.test.ts:86-95` `pic.twitter.com` beside `pic.x.com`: checks of text from an outside service, which X's recorded answers use.
+- `test/live-deploy.test.ts:23` `threadsift-old`: only a second database name, which proves the filter by exact name.
+- `test/x-api-spend.test.ts:131` `{"result":{"data":...}}`: an example of an unknown shape, not an old form.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`:
+- ~/.cache/threadsift-compat/src/web/src/base/text.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/tables.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/web-app.md: read
+- ~/.cache/threadsift-compat/src/test/live-deploy.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-rules.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/classified-error.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/named-files.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/x-api-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/markdown-images.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-route.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XCheckPanel.tsx: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListTools.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/post-direction.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-parts.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/use-bot-token.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/slots.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-state.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-spend.test.ts: read

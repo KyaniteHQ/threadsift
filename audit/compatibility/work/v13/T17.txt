@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 17, hunt round 12
+
+Checked against the code at d87f10a4 by reading the code and by searches. Nothing was run.
+
+## Covered
+- H10-12 -> T17-2 (the flagged `test/bot-script-events.test.ts:143` only opens the test "never moves back to an older release", which stays; the one line that changes is the expected word at `:156`, and the entry has it)
+- Q10-13 -> T17-2 (same test. Its kept comparison answers `current`, as in the entry, but line 878 must then print the installed release, which the entry says)
+- Q11-11 -> T17-1 (it prefers the other choice, a ping in place of the sample Digest, which the entry describes under "You lose". Only that choice needs a bot release first. The flagged `:514` is `bot/scripts/threadsift.sh:514`, where a ping ends; it is no line of `src/core/ai-tasks/ai-task-lifecycle.ts`, and the entry names it)
+- Q11-12 -> T17-2 (its order, bot release before or with the Instance, is not needed: the Instance never reads the word `older`, and the script never reads the state)
+- U3-17 -> T17-2 for `ahead`; R1-T19-3 (stays) for `waits`, `skill-waits`, `refused`, the switch and the report. The flagged `src/features/ai/core/bot-install.ts:63-76` and `:98-113` belong to that normal update and do not change. Its "afterwards you install each bot release yourself" does not work: the install line refuses when another release is installed (`bot/skills/threadsift-setup/SKILL.md:19`)
+- U5-15 -> T17-1 (`test/bot-release-wake.test.ts`), T17-2 (the `ahead` row, `test/bot-install.test.ts:80-86` and the word at `test/bot-script-events.test.ts:156`), R1-T19-3 (stays) for the other tests. The flagged `test/bot-script-commands.ts:71` and `:91-94` give a sample tag to the commands `skill-saved` and `update`, which both stay; `test/bot-script-events.test.ts:40-142` tests the checksum and the install, which stay
+- Y24-12 -> T17-2 (its open question is settled there: two Instances on one Bot reach the state only when one of them runs an older build. Its objection, that `waits` would promise an update, is met by the new sentences for `web/src/settings/bot-update-text.ts:16` and `:18`. The flagged `web/src/settings/BotUpdateSection.tsx:53-55` draws the sentence of every state except `current` and does not change)
+- Y26-2 -> T17-1 (the entry has `owner` and `signal` of `sendVerificationDigest` as optional places. The flagged `src/features/ai/core/bot-verify-task.ts:9-28` is the function itself, which stays for Verify. Its parameter `limits` is still passed by `src/features/ai/core/bot-verify.ts:28`; writing those two values into the function would only move code. The step about a bot release applies only to the ping)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

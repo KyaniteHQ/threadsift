@@ -1,0 +1,141 @@
+# Finder round 13, share Y12
+
+### Y12-1 The "Digest ahead of its Item" state
+- Kind: removal
+- What / which older thing it serves: A Digest (and thread) with a higher `generation` than its Item. Only a library restored from a zip of a build before 20 December 2026 can hold one, because that Export could read the Item before a refresh and the Digest after it.
+- Places: in the share `src/core/digest-state/item-tags.ts:8-21` (the optional parameter `condition` of `itemTagsRemoved`; its only user is the ahead delete). The mechanism: `src/core/digest-state/digest-stored.ts:23-71` (`coversGeneration`, `DigestRule` "current"/"stored", `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`), `src/features/item/core/publish-sequence.ts:77`, `search-rebuilt.ts:125,170-171`, `search.ts:152`, `thread-generation.ts:8-33`, `thread-store.ts:20-42`, `src/features/catalog/core/filing.ts:41`, `tools/checks/writes/derived-rows.ts:34,251-252`, `test/served-reads.test.ts:70-112,118-145`, `test/digest-state.test.ts:138-158`.
+- Proof:
+  - Origin: 654bde46 (13 Dec) names the torn Export as the cause. b18827cf (20 Dec, "write every change made while an Export runs into its zip", `CHANGELOG.md:159`) removed that cause.
+  - Today an Export becomes ready only in a batch that checks that no change was logged after its last pass (`export-changes.ts:78-85`, `export-checkpoint.ts:30-39`), so the zip is one consistent state.
+  - In a live library `items.generation` only rises by 1 (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`). A Digest is written with the generation its Item has in the same guarded batch (`digest-publish.ts:83`, `digest-input.ts:54` `generationCurrent`), or is set to it (`digest-opening.ts:57`).
+  - Both rules then give the same rows. Keep "a Digest of an older text still counts" (`hasOlderDigest`, the `<=` case): it is current behaviour and needs no condition once nothing can be ahead. What is lost: tolerance for a zip edited by hand, since Restore has no rule that compares the generations.
+- Needs a step first: yes. On each Instance, look for rows of `digests` or `threads` whose `generation` is higher than that of their Item, and paste those Items again with today's build. Without that, such a Digest would show as current, and 654bde46 reports that the next Paste then fails on the thread primary key.
+
+### Y12-2 Item status "processing" with a failed Digest
+- Kind: removal
+- What / which older thing it serves: One of the nine status shapes of an Item in the API. No Item can have it; no older build is linked to it.
+- Places: `src/core/contract/shown-status.ts:48` (`{ ...PROCESSING, ...FAILED_DIGEST }`); `:81` then returns only "none" or "pending".
+- Proof: `status` is "processing" only when an open job of `ITEM_JOB_KINDS` exists, which are fetch, digest and x_verify (`job-rows.ts:50`, `job-contract.ts:5`, `item-status.ts:13`). In the same select `DIGEST_ACTIVITY` gives "none" for an open fetch or x_verify and "pending" for an open digest job, before it reads the failure marker (`digest-stored.ts:96`). So "failed" never comes with "processing". All rows that reach `shownStatus` come through `itemView` (`src/http/item-view.ts:51`).
+- Needs a step first: none
+
+### Y12-3 `detailsOfPage` asks again what kind of link it got
+- Kind: removal
+- What / which older thing it serves: A branch from before each Source had its own reader (2effa494, 6 Nov; readers since e6696d51, 25 Dec). It gives only the title for a Reddit, X or GitHub repository address.
+- Places: `src/features/source/core/details.ts:115` (parameter `link`), `:120` (`if (link.kind !== "link") ...`), `:79` (`titleOnly` with `content: null`, used only there); `src/features/fetch/core/page-source-reader.ts:36` (`parseLink(address)`), `test/source-rules.test.ts:81`.
+- Proof: The only caller is `pageSourceReader.details`, and `readerOf` picks that reader only when no other takes the address (`source-readers.ts:10`). `redditReader` takes every link whose source is reddit, `xReader` every address with a status id, `githubReader` every `github-repo`. Those are all kinds except "link" (`links.ts:198-229`), and `parseLink` gets the same address in both places. Redirects do not matter, because the test reads the address asked for; the final address is judged by `isArticleCandidate(page)`, which stays. `content: null` itself stays for Reddit's oEmbed (`oembed-details.ts:53`).
+- Needs a step first: none
+
+### Y12-4 API text about "Grid cards"
+- Kind: removal
+- What / which older thing it serves: The last sentence of the description of `highlightLine`, which every API client reads, describes the Grid layout of the library. That layout is gone.
+- Places: `src/core/contract/item-wire.ts:19`, from "Grid cards share the title cell height" to the end.
+- Proof: The sentence came with the Grid's Highlight line (bd7db241, 4 Dec). 5218ebc4 (24 Dec) says "The Grid, the Layout control and the text covers are gone". The layouts today are marker, desk, field and gallery (`look-contract.ts:15`), and the only `subgrid` left is the masthead (`web/src/frame/frame.css:43`). The rest of the description is true.
+- Needs a step first: none
+
+### Y12-5 Smoke test holds back an address that the Reader no longer reads
+- Kind: removal (replace the pattern)
+- What / which older thing it serves: The pattern `/\/api\/items/u` stands for the answer of one Item at its address before fc8e5564 (30 Dec).
+- Places: `smoke/reader-flows.ts:10` (`itemAnswers`), used at `:18` and `:25`.
+- Proof: The test (cfde2e19, 26 Dec) holds the Item's answer until the code of the text is asked for. Since fc8e5564 the web app reads the Item from `/api/v1/items/{id}` (`web/src/store/api.ts:41`), which the pattern does not match. So the answer is not held, and the test passes also when the code loads only after it. Use `/\/api\/v1\/items\//u`.
+- Needs a step first: none
+
+### Y12-6 Docs for columns and CHECKs left from the chain of migrations
+- Kind: removal
+- What / which older thing it serves: The sentence "So `items.reading_progress` stays, always null, ... and the CHECK of `thread_comments` still names Reddit". Both are leftovers of removed features: reading progress, and saved Reddit comments.
+- Places: `docs/architecture/database-and-search.md:38` (second sentence). The leftovers: `src/core/schema/item-tables.ts:30-34,54,66`, `src/features/backup/core/backup-item-table.ts:31`, `src/features/item/core/item-revision-triggers.ts:8`, `test/restore-row-rules.test.ts:28`, `tools/checks/writes/derived-rows.ts:320`; `src/core/schema/thread-tables.ts:63`.
+- Proof: No code writes `reading_progress`, and the Export leaves it out (`backup-item-table.ts:31`). `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`), and 0002 deleted the Reddit comments. The doc gives the cost of a rebuild of `items` as the only reason, and a new baseline has no rebuild. The first half, "Never rebuild `items`", stays for later migrations.
+- Needs a step first: goes with the one baseline, and the owner converts his databases to it once.
+
+### Y12-7 Docs: open every migration with four statements from 0008
+- Kind: removal, my choice
+- What / which older thing it serves: The rule makes each migration refuse a running Restore, end an open Export with its job and empty `library_changes`. Those are states that the previous build started.
+- Places: `docs/architecture/database-and-search.md:34`; the statements: `migrations/0008_highlight_note.sql:1-7`, also at the head of 0006 and 0007.
+- Proof: On empty storage the four statements change nothing; they act only on work that another build left open. The file they name also goes with the one baseline. What he loses: with the rule gone, he must make sure himself before each update that no Export or Restore is open, or a Restore goes on against a changed schema.
+- Needs a step first: before an update, let an Export or Restore end, or cancel it.
+
+### Y12-8 Docs section "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: It explains which schema changes break the previous Worker while it still serves the migrated database, and that this is accepted until v1.0.0.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: It is only about the minutes in which two builds run together. In them the old Worker's writes fail; nothing of today's build depends on the text. "Until v1.0.0 a migration need not avoid that" also announces that later migrations will have to.
+- Needs a step first: none. The owner stops using the Instance during a deploy with a migration.
+
+### Y12-9 Docs: "Existing duplicates stay"
+- Kind: removal
+- What / which older thing it serves: The words speak about rows whose identity an earlier rule of `parseLink` or `catalogKey` made.
+- Places: `docs/architecture/database-and-search.md:65`, only "Existing duplicates stay, and".
+- Proof: Under one set of rules there are no such duplicates: `items.normalized_url` is unique (`item-tables.ts:41`), and Topics and Tags are inserted with a conflict rule on their key (`catalog-names.ts:42-43`). No code handles them. The rest of the line stays: the Restore check refuses a wrong key, and the case folding table is made by the tool.
+- Needs a step first: none for the text. Rows that an earlier rule stored stay as they are.
+
+### Y12-10 `source` in the thread tables, which can only be "x"
+- Kind: unsure
+- What / which older thing it serves: `threads.source` and `thread_comments.source` date from when Reddit threads were stored too. Today they hold one value, copied from the Item.
+- Places: `docs/architecture/database-and-search.md:64` (says that the unique index `items_id_source` must stay for them); `src/core/schema/thread-tables.ts:23,33,41,63`, `src/core/schema/item-tables.ts:72`, `src/features/item/core/thread-store.ts:90,108`.
+- Proof: `THREAD_SOURCES` has one value (`item-contract.ts:14`). The index exists for the composite foreign keys. Those keys still have one effect today: the database refuses a thread on an Item that is not from X. I did not establish whether any write or Restore relies on that refusal, or whether another rule already gives it.
+- Needs a step first: if removed, it goes with the one baseline.
+
+## Looked old but stays
+- `src/features/item/core/post-text.ts:46-68`: a refused, foreign or missing file key is a check of corrupt storage, not an old form.
+- `src/features/item/core/post-text.ts:93`: text in the column and text in a file are both written today; a CHECK allows only one of them.
+- `src/core/contract/item-wire.ts:72-73` `description`, `excerpt`: read through `src/core/contract/cover-text.ts:26` for the Cover.
+- `src/core/contract/shown-status.ts:43-45`: a failed fetch can stand beside a waiting Digest job or an earlier Digest failure.
+- `src/core/contract/fetch-results.ts` `refreshedOf(true, ...)` in `web/src/store/api.ts:113`: the share route calls it with both values.
+- `src/targets/node/web-routes.ts:38,47`: the build writes `_headers` for Cloudflare (`tools/worker-headers.ts:22`), and the container must not serve it; `/index.html` is a second address of the same page today.
+- `src/features/source/core/details.ts:105`: a page from the Extension or a plugin can be a GitHub or video address.
+- `src/features/digest/core/digest-instructions.ts:16` "When source is reddit": pasted Reddit text is a current feature (fdecfec6).
+- `docs/architecture/database-and-search.md:13-22`: the Drizzle patch serves speed today, not an older version.
+- `docs/architecture/database-and-search.md:35-42` except the sentence in Y12-6: limits of SQLite and D1 for any later migration.
+- `web/src/reader/NoteBox.tsx` "newer" Note: a second tab of the same build.
+- `web/src/store/use-return-focus.ts:10`: `.paste-row` still exists (`web/src/paste/PasteBox.tsx:40`).
+- `src/core/contract/instant.ts`: reads dates of the X API.
+- `test/waiting-links.test.ts:203`: sets up the state "unopened" that a batch writes today.
+
+## Seen outside the share
+- Callers of the old bot addresses (`BOT_ADDRESSES`, `src/http/app.ts:15`) besides the bot: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. They need `/api/v1` when the map goes.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/planted-row.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-repeat.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/post-text.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/api.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/item-wire.ts
+- read: ~/.cache/threadsift-compat/src/test/waiting-links.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/use-root.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts
+- read: ~/.cache/threadsift-compat/src/tools/ui-notes/look-file.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/many-text.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/web-routes.ts
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/HighlightEntry.tsx
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/rig.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts
+- read: ~/.cache/threadsift-compat/src/.github/actions/main-head/action.yml
+- read: ~/.cache/threadsift-compat/src/tools/answer-json.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/instant.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/waiting-links.css
+- read: ~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts
+- read: ~/.cache/threadsift-compat/src/test/codex-outcome.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/case-folding/build.ts
+- read: ~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md
+- read: ~/.cache/threadsift-compat/src/web/src/library/EmptyResult.tsx
+- read: ~/.cache/threadsift-compat/src/smoke/reader-flows.ts
+- read: ~/.cache/threadsift-compat/src/test/x-withdraw-restore.test.ts
+- read: ~/.cache/threadsift-compat/src/vitest.worker.config.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/reveal.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/page-look.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/tag-hue.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/topmost-modal.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/revision-findings.ts
+- read: ~/.cache/threadsift-compat/src/src/features/source/core/details.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/saved-label.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/save-port.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-script-tasks.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app.css
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-latest.ts
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx

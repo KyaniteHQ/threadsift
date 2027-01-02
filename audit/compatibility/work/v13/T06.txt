@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H05-10 -> T06-1 (`verifiedRelease`, `afterRelease`, the doc clause) and T06-2 (`UnitInput.migration` at `src/features/backup/core/restore-check-unit.ts:98`, `Standing.migration` and `standingReads`)
+- H06-1 -> T06-1 and T06-2 (the same places; the tests and both doc clauses are listed there)
+- H09-2 -> T06-1 (hold, `holdsLibrary`, texts, `undo` from `failed`, trigger, tests) and T06-3 (the clause in the migration guards and in `docs/architecture/export-backup-and-restore.md:38`). `src/features/backup/http/restore-routes.ts:69` needs no change: it speaks only of an open Restore and of one that is paused before its first record, and both stay
+- Q2-1 -> T06-1 and T06-2 (`src/features/backup/core/restore-job.ts:111` and `:117` are listed in T06-2)
+- Q2-2 -> T06-1. `src/features/backup/http/export-routes.ts:115` needs no change: it is the text about deleting an Export and does not mention a Restore. The 503 texts at `:63` and `:70` do not name the `failed` state either
+- U1-10 -> R2-T27-2 (`Unit.name` at `tools/checks/writes/write-graph.ts:26` and `:315`, with the parameter at `:311` and the arguments at `:291` and `:304`) and R5-T06-7 (`Equality.module`, with `Equality.table`)
+- U3-13 -> T06-1 (all places; `web/src/settings/restore-text.ts:132-159` and `:183` are listed, and the lines between them stay)
+- Y07-4 -> T06-1 (also `test/restore-holding.test.ts`, listed as a whole file) and T06-2 (the cache by migration)
+- Y11-1 -> T06-1 and T06-2
+- Y20-1 -> T06-1 (`test/restore-holding.test.ts` is listed as a whole file)
+- Y30-1 -> T06-1 (`test/restore-steps.test.ts:85`, `:90` and `:99-108` are listed) and T06-2
+- Y30-2 -> T06-1 (`STOPPABLE` and both moves at `src/features/backup/core/restore-lifecycle.ts:16`, `:27` and `:28` are listed)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

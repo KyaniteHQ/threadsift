@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H07-9 -> T06-1 (`afterRelease`, `verifiedRelease`, both tests, the doc words; also that `search` and `highlights` never use the release). "Unsure" is settled there: no retry, crash, second job or isolate of one build changes the migration between two units. The three phases that need the release still open the manifest through `releaseFor`, so they still compare; a mismatch then ends as `paused`, not `failed`
+- H11-8 -> T06-1 (the refusal and the three tests) and T06-2 (`standingReads`, `standingOf`, `restore-job.ts:117`, the `held` cache). `test/restore-holding.test.ts:10-22` lies in the file that T06-1 deletes whole. Not "my choice": it serves a Restore that another build started, and its loss and step are in T06-1
+- H11-9 -> T07-6 (`other-release` stays), T07-1 (`other-build`), T07-3 (`ReleaseSchema`)
+- Q12-18 -> T06-1 and T06-2. `test/restore-steps.test.ts:85-108`: T06-1 lists the title (85), the inserted migration (90) and the whole second test (99-108). The rest of the first test is a current case, Cancel without the uploaded parts, and stays
+- Q2-3 -> T07-1 (every place; `layoutOf` at `export-format.ts:131-141` stays until T09-2 goes). `EXPORT_FORMAT` need not be raised: the schema ignores the two extra lists, so earlier zips of the same migration still read. The stored `other-build` is in the step of T07-1
+- Q2-4 -> T07-5 (`unknown-table`, `unknown-column`, `missing-column`, with texts, cases and tests) and T07-6 (`other-release` stays: as `format`, a good backup would be called damaged). The stored codes are in the step of T07-5. The variant at `test/restore-check-variants.ts:119-130` is in T07-3
+- Q2-5 -> T07-4 (every place; `restore-check.ts:24` goes with T07-3)
+- U3-32 -> T07-4 (every place, also `restore-job.ts:54` and `test/zip-fixtures.ts:26`, which the find lacks)
+- U5-17 -> T06-1 (all four test files, `holdLibrary`, `holdsLibrary`, `verifiedRelease`, the same step). The place "`9999_newer.sql:99-108`" in the comment is `test/restore-steps.test.ts:99-108`, which is listed there
+- Y02-2 -> T07-6 (`other-release` stays), T07-1 (`other-build`), T05-5 (the advice in `restore-text.ts:106`; it took over T07-2)
+- Y31-6 -> T06-1 (also `test/restore-fixtures.ts:211`; "`9999_newer.sql:90`" is `test/restore-steps.test.ts:90`, listed there). Its doubt about the sole guard is answered there: `tables`, `files` and `finish` still read and compare the manifest, and the step is to finish or cancel every Restore before an update
+- Y47-6 -> T07-3 (`ReleaseSchema`, `manifestOf`, the single parse, the variant with `format: 3`; same verdict and same loss). `test/restore-check.test.ts:57-63` only runs the list of variants and needs no change
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

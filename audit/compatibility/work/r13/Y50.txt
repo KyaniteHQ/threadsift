@@ -1,0 +1,87 @@
+# Finder 13, share Y50
+
+### Y50-1 Lookup of YouTube Items stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: Every lookup of an address also searches `items` for other spellings of the same YouTube video (`m.youtube.com/watch...`, extra query parameters) and takes the best or oldest match. It serves only rows that were saved before `parseLink` gave all spellings one address.
+- Places (all in the repository root): `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `StoredKeys`, `matchingAddresses`, `addressesOf`, the search in `storedLink`), `:14` and `:106-113` (`Naming.addresses`, `stored`, `best`), `:130-135` (`firstStored`, its use in `namedItem`), `:7` (import); `src/core/contract/share-addresses.ts:63-79` (`storedAddressPaths`). Callers that keep only an exact match on `items.normalized_url`: `src/features/paste/core/links-held.ts:21,31,36`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/item/core/item-filters.ts:63,95`. Tests that exist only for it: `test/kernel-reads.test.ts:238-285`, `test/item-list-order.test.ts:122-148` (both insert such rows by hand).
+- Proof: Commit 72853412 (1 December 2026) says it: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact so Restore preserves Item ids". The last way for a newer build to store a second spelling was closed by 8e9fe1cb (29 December 2026), which changed the test sentence "a Paste can store the mobile address". Today the keys of new Items come from `parseLink`, and its result reads as itself: `test/link-identity.test.ts:49-60` asserts it for its examples, and I ran `parseLink(parseLink(u))` on 600,000 generated YouTube addresses and 1,500,000 on other hosts without one difference. So the extra search can find only the exact key. The exact lookup, the short-link alias branch (`kind: "alias"`, `aliasedItemsRead`) and `HeldLink` stay.
+- Needs a step first: Yes. In every Instance, find the `items` whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, rewrite the key, and merge or delete an Item whose new key is already taken (the key is unique). Otherwise such an Item is no longer found by its address and a Paste makes a second one. Take a new Export or Daily copy afterwards: Restore does not check that a key is in today's form, so an older copy brings the old keys back.
+
+### Y50-2 Second `parseLink` of a stored address in two comparisons
+- Kind: removal
+- What / which older thing it serves: Two comparisons normalize the stored key again before they compare it, for the same old rows as Y50-1. Found by following Y50-1; both places are outside this share.
+- Places: `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl`, becomes `normalizedUrl`; added by 72853412); `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`; added by f62944a4).
+- Proof: A key written by today's build equals its own `parseLink` result (see Y50-1), so the second parse never changes the answer. The first half of each comparison stays: `original_url` and the page address are typed forms. After the removal, `capturesItem` still refuses a page that belongs to another Item.
+- Needs a step first: The same conversion as Y50-1. A Restore of a copy with an old key and a waiting page is then refused by `ITEM_RULE`.
+
+### Y50-3 CSS token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: Every Style sets a colour for a flash of a Highlight, and nothing reads it.
+- Places: `design/system/styles/gallery.css:23`; the same token in `design/system/styles/desk.css:24`, `field.css:23`, `marker.css:24`.
+- Proof: `git grep highlight-flash` finds only these four definitions. Its only remaining reader, `--color-highlight-flash: var(--highlight-flash)` in `design/system/theme.css`, went in b3a62fcb (29 December 2026). I checked every token that `gallery.css` sets; this is the only one without a `var()`.
+- Needs a step first: none
+
+### Y50-4 Skill rules that ask for support of old clients and versioned stored data
+- Kind: removal
+- What / which older thing it serves: Two sentences tell an agent to write compatibility code: "parse with `ignoreUnknownFields` so forward-compatible changes don't break old clients" and "**Persisted JSON:** versioned blob with a try/catch around the parse".
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294-295`. Record the local change in `.claude/skills/typescript-best-practices/UPSTREAM.md` ("Local changes"), or the next update from upstream brings them back.
+- Proof: The skill is loaded for every `.ts` and `.tsx` file (`SKILL.md`, `paths`). The text comes unchanged from the vendored upstream, not from a need of Threadsift. Current stored JSON has no version, for example `tallyOf` in `src/core/contract/export-contract.ts`. Line 296 ("Don't re-validate") and the sentence at 292 stay. A schema that ignores unknown fields of X or Reddit is current behaviour and does not depend on this rule.
+- Needs a step first: none
+
+### Y50-5 Layout hash on each Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: Each copy run stores a hash of the newest migration, the Export format and the table columns. It makes a new build start a fresh copy at once after an update, and end a copy that another build began.
+- Places: `src/core/export-runs/export-state.ts:43,70-76` (`copyLayout` in `CopyColumns`, `openedCopy`), `:112-117` (`copiesNoLongerCurrent`); further `src/core/schema/export-tables.ts:22,44`, `src/features/backup/core/daily-copy-rules.ts:16-18,35` (`currentLayout`, the layout half of `copyIsCurrent`), `src/features/backup/core/daily-copy.ts:67-76,80`, `buildLayout` in `src/features/backup/core/export-format.ts`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: `currentLayout` is built from constants of the build, so within one build every copy has the same hash and the comparison is always true, except after `copiesNoLongerCurrent` empties it. That emptying is current behaviour: after a Restore starts, older copies hold another library (`daily-copy-status.ts`, `ofThisLibrary`, and the due check). Keep it as a plain mark. The bucket check in `runWithCopyCheck` also stays, because the operator can change the bucket. Restore still refuses a zip of another build by its manifest.
+- What he loses: After an update that changes the layout, the next copy comes when the last one is a day old, not at once. Until then the bucket may hold no copy that the new build can restore.
+- Needs a step first: Before the update that removes it, let a running Daily copy finish or stop the Instance, because a half-built copy would go on under the new build. The column change belongs in the new baseline.
+
+## Looked old but stays
+- `src/core/kernel/link-naming.ts:123` `item_aliases.address`: `saveItem` (`src/features/paste/core/save-link.ts`) fetches this address when a known short link is saved again.
+- `src/features/paste/core/item-held.ts:22` `holdsShortAddress`: a link sent without a page has no such length limit, so an Item can hold an original address over 500,000 bytes today.
+- `src/core/export-runs/export-state.ts:26-41` `retiredExports`, `x-post-removed`: a Daily check that removes an X post ends the current Export.
+- `src/core/export-runs/export-state.ts:172` state `expired`: the sweep in `export-removal.ts` uses it to delete files that were written late.
+- `src/core/kernel/sql-expressions.ts:6` `longAgo`, the half for a time in the future: a clock that was set back.
+- `src/core/waiting-links/waiting-tries.ts:25` `dayStartedAt === null`: a link in the state `unopened` was not tried yet.
+- `src/features/backup/core/backup-table-types.ts`: each optional field is set by a current table and read by Export or Restore.
+- `src/features/x/core/x-api-map.ts:249` `conversation_id ?? root.id` and the other optional X fields: answers of an outside service.
+- `src/features/x/core/x-api-map.ts:159` `rootAuthor` for the author search: that search asks X for no users (`AUTHOR_QUERY` in `x-api-plan.ts`).
+- `test/export-lifecycle.test.ts:120` a saved position that is no part of an Export: tests the refusal of a corrupt position, not an old form.
+- `test/export-lifecycle.test.ts:86` "an older one that another tab still shows": a race between two tabs of the same build.
+- `test/provider-change-reopens.test.ts` "old login", "old Provider": the owner changes the Provider today.
+- `web/src/base/wait-text.ts`: each of the five wait reasons has a current writer.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`:
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/references/patterns.md`: read
+- `~/.cache/threadsift-compat/src/test/x-api-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/wait-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/ListParts.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/sql-expressions.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts`: read
+- `~/.cache/threadsift-compat/src/test/provider-change-reopens.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/correction.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts`: read
+- `~/.cache/threadsift-compat/src/test/extension-refusals.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/github-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/http/correction-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-tries.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts`: read
+- `~/.cache/threadsift-compat/src/test/cli-process-ends.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/security-model.md`: read
+- `~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/topic-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/item-held.ts`: read
+- `~/.cache/threadsift-compat/src/test/held-timers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-budget.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/bindings.d.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/gallery.css`: read

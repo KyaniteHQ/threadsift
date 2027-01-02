@@ -1,0 +1,100 @@
+# Share Y30
+
+### Y30-1 Second release check while a Restore runs
+- Kind: removal, my choice
+- What: after the `check` phase has compared the zip with this build, every later unit compares it again and ends the Restore as `failed` with `other-release` or `other-build`. This only serves a Restore that one build started and another build continues.
+- Places (my share): `test/restore-object-recovery.test.ts:70-81` ("refuses a migration change before resuming versioned files"). Code it covers: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-25` (`afterRelease`). Also `test/restore-steps.test.ts:84-108` (the test "fails as an Export of another release when an update runs in between", and the inserted `9999_newer.sql` in the cancel test), `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: the two inputs are the newest row of `d1_migrations` and the uploaded parts. Migrations change only when another build starts, and the parts are frozen at Start. So with one build the comparison in the later phases gives the same result as the one that `checkUnit` passed. The tests reach the refusal only by inserting `9999_newer.sql` by hand.
+- Keep: the comparison in the `check` phase (`restore-check.ts:51-57`, `restore-check-unit.ts:32-39`), which still refuses a zip of another release before anything is written. The later units still need `releaseFor` for the directory and manifest; only the handling of its refusal goes. Once `migration` is no longer compared after `check`, a later refusal cannot come from it.
+- He loses: if he updates while a Restore is unfinished, the new build would continue it with a zip of the older layout.
+- Needs a step first: finish or cancel every Restore before this update and before each later one that changes the tables.
+
+### Y30-2 State "failed after it wrote records" that holds the library
+- Kind: removal, my choice (goes with Y30-1, not before it)
+- What: a Restore that is `failed` with `wrote = 1` keeps the library closed until the owner cancels it. Only the refusal of Y30-1 creates that state.
+- Places (my share): `test/restore-object-recovery.test.ts:74-80` (`failed.holdsLibrary`, then the cancel). Code: `src/core/library-hold/restore-hold.ts:20` (the branch `state = 'failed' and wrote = 1`), `src/features/backup/core/restore-state.ts:176` and `src/core/contract/restore-contract.ts:269` (`holdsLibrary`), `src/features/backup/core/restore-lifecycle.ts:18-31` (`failed` as a source of the move `undo`), `web/src/settings/RestoreBlock.tsx:183-184`, `web/src/settings/restore-text.ts:132-159,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `src/features/backup/http/restore-route-text.ts:49,73`, `src/http/openapi.ts:96` (reword: its "failed … waits to be resumed" also describes the paused state, which stays), `docs/architecture/export-backup-and-restore.md:38` ("or while the newest one failed after it wrote rows"), `test/restore-holding.test.ts` (whole), `test/library-hold.test.ts:35-46` (part).
+- Proof: `state = 'failed'` is written by `startRefused` (from `uploading`, nothing written) and by the move `refuse`. `refuse` has one maker, `refusedUnit` (`restore-check-unit.ts:81-94`), called from `checkUnit` and `verifiedRelease`. `wrote` becomes true only in `libraryWritten` (`restore-records.ts:117`), in the phase after `check`. So `checkUnit` always refuses with `wrote = 0`, and only `verifiedRelease` can refuse with `wrote = 1`. Other errors after a write end in `paused`, which has its own hold.
+- Keep: the hold in `HOLDING_RESTORE_STATES`, the column `wrote` (it chooses between cancel and undo for `running` and `paused`, and `src/core/stored-files/item-file-objects.ts:26` reads it), and `failed` as a source of `cancelUnwritten`.
+- Needs a step first: make sure that no stored Restore is `failed` with written records; cancel it with today's build first.
+
+### Y30-3 `X-Frame-Options: DENY` beside `frame-ancestors 'none'`
+- Kind: removal
+- What: the header is the older form of the CSP rule `frame-ancestors 'none'`, which the same answer carries. It serves only browsers that do not know `frame-ancestors`.
+- Places: `src/http/web-headers.ts:36`; the same pair in `src/http/response-headers.ts:17-18`.
+- Proof: CSP Level 2 and later make `frame-ancestors` override `X-Frame-Options`, so a browser that knows both ignores the header. A browser without `frame-ancestors` is far older than what the web app needs, such as `Promise.withResolvers` (`web/src/settings/running-upload.ts:33`) and `toSorted` (`web/src/look/look-storage.ts:102`). Commit 1e87b51d added the header from a general header guide and names no browser or case. No test names it. I read the browser facts from knowledge, not from a test run.
+- He loses: nothing in a browser that runs the app. A header scanner may report the missing header.
+- Needs a step first: none
+
+### Y30-4 `TSParameterProperty` in the write checker
+- Kind: removal (dead branch, origin in an older version not shown)
+- What: `namesBound` reads constructor parameters such as `constructor(private db)`. No source can hold them.
+- Places: `tools/checks/writes/source-model.ts:112` (the line becomes `return [];`).
+- Proof: `tsconfig.json:7` sets `erasableSyntaxOnly`, which refuses parameter properties, and the checker reads only `src/**/*.ts` (`tools/checks/writes/check-writes.ts:6`), which that config includes. A search of `src` finds no such constructor.
+- Needs a step first: none
+
+### Y30-5 `start ?? 0` and `end ?? 0` in the joined-post test
+- Kind: removal (dead fallback, origin in an older version not shown)
+- What: the test gives a default to the two places of a post, as if they could be missing.
+- Places: `test/joined-post.test.ts:50`.
+- Proof: `joinedPost` returns `PlacedXPost`, where both are `number` (`src/features/source/core/stored-thread.ts:15-16`). Every maker sets them (`x-joined-post.ts:187,224-231`, `x-author-thread.ts:144-145`). They were already plain numbers when the test was written (b18827cf, then 8a01648e).
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/kernel/file-store.ts:49,55` `requireStoredKey` beside `requireFileKey`: the wider form admits the `.tmp-` files that the Node store writes today and that a crash leaves behind.
+- `src/core/contract/save-wire.ts:9-13` optional `content`, `digest`, `page`, `replaces`: the agent API, the Extension and the correction of a Waiting link send them today.
+- `src/core/contract/save-wire.ts:17` codes `refused-host` and `gone`, and the `unsupported-*` codes: today's save route answers them, and the web app or the Extension reads them.
+- `extension/lib/save-state-facts.ts:61-67` the `unsupported-*` and `delete-refused` states: the Extension sends the page of any tab that is not Reddit, and a token without `delete` may not replace stored content.
+- `src/core/contract/waiting-contract.ts:32` nullable `lastTriedAt`: null for a link that was stored without a try (`waiting-rows.ts:111`).
+- `src/features/x/core/x-reader.ts:98` an open intake task goes to the bot whatever the settings say: the owner can change the reader while the bot works.
+- `src/features/x/core/x-reader.ts:52` `grokBotSettings.updatedAt` in the comparison: it notices settings that were saved during a read.
+- `src/core/digest-state/tidying-rows.ts:17-30,46` undone runs kept after 7 days: the next tidying gets the last three, so it does not repeat them.
+- `src/core/digest-state/tidying-rows.ts:95` `undoneAt` read before an undo: a repeated request after a lost answer gets the same result.
+- `src/core/jobs/job-close.ts:66-81` optional `answering`: the task whose answer is being stored must not be superseded by it.
+- `src/core/schema/access-tables.ts:35-37` `spent_reset_codes` is never emptied: a code that stays in the configuration must not work twice.
+- `src/core/schema/access-tables.ts:60` `counter`: authenticators that count need it, others stay at 0.
+- `src/core/schema/access-tables.ts:28` `RENAMED_TALLY`: counts the new library name inside today's Restore; "renamed" is no older name.
+- `src/core/schema/search-tables.ts:20-21` both indexes: search parts are deleted by Item, and the unique one serves the Highlight reference.
+- `src/features/access/core/own-origin.ts:8` both schemes: a container is reached over http or behind a TLS proxy.
+- `web/src/base/instance-clock.ts:4,9` null and the skipped header: before the first answer, or an answer that a proxy made.
+- `web/src/kit/RadioChoice.tsx:21-23` three optional props: `web/src/look/LookChoices.tsx:31-32` and the reader choice use them.
+- `test/exported-rows.ts:14,37` a line that is an array: today's Export writes the key of a row that was deleted while it ran.
+- `test/x-withdraw-rows.test.ts:130-134` a place outside the post text: the check refuses a corrupt or altered library by clearing the Item.
+- `tools/checks/lint/state-owner.ts:18-25,122-124` raw-SQL patterns and the list of exempt files: a current rule, and all five files exist.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts: read
+- ~/.cache/threadsift-compat/src/test/outside-server.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/instance-clock.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-rows.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-object-recovery.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-skills-reader.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XReaderChoice.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts: read
+- ~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts: read
+- ~/.cache/threadsift-compat/src/src/http/web-headers.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/schema.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/waiting-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts: read
+- ~/.cache/threadsift-compat/src/test/digest-after-fetch.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/access-tables.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/source-model.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts: read
+- ~/.cache/threadsift-compat/src/test/write-order.test.ts: read
+- ~/.cache/threadsift-compat/src/test/database-connection.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/search-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/joined-post.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/state-owner.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-runner.test.ts: read
+- ~/.cache/threadsift-compat/src/test/exported-rows.ts: read

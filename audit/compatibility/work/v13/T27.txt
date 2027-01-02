@@ -1,0 +1,15 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked against the code at d87f10a4: a search for `prototype` over the whole repository (CHANGELOG.md left out) finds only the places that T27-1 lists, apart from JavaScript prototypes. The places outside known entries that the script's comments name (`vite.web.config.ts:1`, `:3`, `test/dev-server-files.test.ts:1`, `:3`) are misread line numbers: those lines are ordinary imports or blank, and no find is about them.
+
+## Covered
+- U4-32 -> T27-1 (all places and the same step first)
+- Y10-5 -> T27-1 (all places and the same step first)
+- Y23-7 -> T27-1 (all places and the same step first)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

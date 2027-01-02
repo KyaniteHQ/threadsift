@@ -1,0 +1,27 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H09-15 -> R5-T29-2 (k8). The entry has the same change and every place, and gives the check of the stored rows in full.
+- Q11-18 -> T29-9 (the field `text` in the server) and R3-T29-1 (the three sentences in the bot script). That `ERROR_TEXT_MAX` and the form `{ "error": <text> }` stay is settled in both.
+- U2-12 -> R1-T29-2 (k8) for `bearerOf`, `credentialRenewed`, `repliesStored`, `activateOwnerKey` and `fetchExportStatus`; T30-15 (k8) for `publishedGeneration`, `keptByDigest` and `childNetworkEnvironment`; R5-T27-20 (k8) for `each` at `tools/checks/writes/source-writes.ts:656`. Its claim about `fetchTokens` is wrong, and R1-T29-2 already keeps that signal: `web/src/settings/settings-reads.ts:26` uses the function as a read that gets a signal, and `web/src/settings/use-tokens.ts:46` calls it without one. So both forms are used.
+- Y14-10 -> T29-11 (k8). The entry already calls the link to older callers an inference. No new fact.
+- Y28-5 -> T21-1 (k8). The entry warns against the plain parse with `LookValuesSchema` that this find proposes: one leftover row would make the read of the look fail. With `knownLook` no step is needed first.
+- Y40-6 -> T29-11 (k8). The entry already gives the bot's token its budget at `src/features/ai/core/bot-install.ts:85`, so the default in `createToken` can go too. `test/agent-token.ts:16` is listed.
+
+## Changes to known entries
+None.
+
+## New entries
+### R12-T29-1 A success answer other than 204 to sign-in, key activation and passkey changes
+- Class: none (a current refusal of an incompatible answer)
+- Verdict: stays
+- Merged from: U3-22
+- What it is, and which older thing it serves: `noContentAnswer` takes only the status 204 as success. Any other 2xx answer counts as failed. It serves no older build.
+- Places: nothing to do: `web/src/data/access-api.ts:30` (`NO_CONTENT`), `web/src/data/access-api.ts:82-84` (`noContentAnswer`), its users `web/src/data/access-api.ts:87`, `:91` and `web/src/data/passkey-api.ts:53`, `:108`, `:118`
+- Proof: the find is right that the five routes of the Instance answer success only with 204 (`src/features/access/http/access-contract.ts:85,98`, `src/features/access/http/passkey-routes.ts:70,84,107`). But the Instance is not the only one that can answer. `docs/guides/self-hosting.md:42` tells the owner to put a reverse proxy or tunnel of their own in front of the container. Such a proxy can answer with its own sign-in page and the status 200, for example after its session ended.
+- Concrete case: the owner removes a passkey, and the proxy answers 200 with its page. Today the web app reports a failure. Without the check it would take the passkey as removed although the request never reached the Instance. The same holds for the activation of a new owner key (`web/src/data/reset-retry.ts:87`). Tried with a `fetch` that answers 200 with an HTML page: `logIn` and `activateOwnerKey` both return `failed`. The check of the status alone decides this, because these answers have no body that a schema could refuse.
+- History: 4ab54feb (#20, 2026-11-05) brought the check in with the owner login, and 94d0bedd (#1442, 2026-12-30) gave it its name and the passkey callers. Neither replaced an older success answer. T22-6 relies on the same rule: it names a proxy's 200 page as the case that the status 204 guards against after a delete.
+- Step first: none
+- Goes before or with: nothing
+- Rough lines that go: 0
+

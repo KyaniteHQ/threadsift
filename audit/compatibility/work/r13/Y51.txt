@@ -1,0 +1,105 @@
+# Share Y51
+
+### Y51-1 Migration 0002_one_digest.sql (chain of migrations)
+- Kind: removal
+- What / which older thing it serves: The whole file converts a library of a build before 30 December 2026 (#1441): it ends old Exports and jobs, deletes Summaries, Reddit text, proposals, pins, log, vault and mirror tables, and renames `read_to_end` to `opened`. A fresh database runs it on empty tables.
+- Places: `migrations/0002_one_digest.sql:1-222`. Among these, `:1` (stop on an unfinished Restore of the old build), `:3` (old Exports), `:7-11` (old jobs and waits), `:36` and `:147` (`sqlite_sequence` repair), `:93-107` (old AI tasks, results and scheduled runs), `:109-145` (19 dropped tables), `:149-161` (Reddit text), `:210-212` (reading progress), `:222` (search index optimize). `test/one-digest-migration.test.ts` keeps it alive.
+- Proof: Commit 71e9f1fc says it "converts a library once, in one transaction". With empty storage every UPDATE, DELETE and copying INSERT touches no library row (only the AI settings counter moves), and the tables it drops exist only because `migrations/0000_library.sql` creates them. The final tables, indexes and triggers belong in the single baseline of roadmap item 1; the runner stays.
+- Needs a step first: every Instance must have applied all current migrations, then get its migration records rewritten to the new baseline (roadmap item 1), with a fresh Export that was proven to restore.
+
+### Y51-2 Accepting Digests "by the old rules": 12 Key points of 1,200 characters
+- Kind: removal
+- What / which older thing it serves: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest before #1441, kept so that an old caller or bot is not refused, and so that old stored Digests still read. Today's rule is 5 Key points of 200 characters.
+- Places: `test/library.test.ts:134-145` (the test that names "the old rules", with a `summary`, a line of 201 characters and 12 points); `src/core/contract/digest-schema.ts:9-11` and `:13-16` `KeyPointsSchema`, used by `SuppliedDigestSchema:29`, `ReaderDigestSchema:54` and `src/features/backup/core/restore-digest-cells.ts:27,36`. Today's limits are in `src/core/contract/digest-text.ts:9,13`.
+- Proof: Before 71e9f1fc the same numbers were the real limits (`DIGEST_KEY_POINTS_MAX = 12`, `LONG_TEXT_MAX = 1200`); that commit says "A caller that still sends a `summary` or longer lists is not refused". Today's build stores at most 5 lines of 200 characters in `digests` (`src/features/digest/core/fitted-digest.ts:39,50`), so neither the Reader nor a Restore needs more there. The answer of the agent goes through `ModelDigestSchema`, which has no such limit, and is fitted afterwards, so it is not affected. With today's limits in `KeyPointsSchema`, a longer supplied list gets the normal 400 of the request schema. Loss: an API agent that sends 6 points or one long point today is refused instead of trimmed.
+- Keep: `fittedPoints`, because a model's answer can be too long and because a short post gets no Key points. `summary` has no code of its own: the object schema ignores any unknown key.
+- Needs a step first: 0002 did not shorten stored rows, so cut `key_points` in `digests` and `supplied_digests` to 5 lines of at most 200 characters once. Otherwise an Item with a longer old Digest no longer parses in the Reader, and an Export with one is refused by Restore. Update any agent of his that sends longer lists.
+
+### Y51-3 `authors` of a stored X thread is optional
+- Kind: removal
+- What / which older thing it serves: The `?` and the two defaults served threads without author data, from the time when Reddit threads and X threads shared this type. Only X threads are left.
+- Places: `src/features/item/core/x-author-rows.ts:13` (`authors = []`); `src/features/source/core/stored-thread.ts:20` (`authors?:`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`).
+- Proof: The only maker of a `StoredThread` in `src` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), and it always sets `authors`. `parseXThread:237`, `x-api-stored.ts:40` and `x-verify-thread.ts:20` all go through it. The value lives in memory only and is never read back from storage, so no older form can arrive. The fixture `test/write-order.test.ts:61` sets it too. An empty list stays possible and needs no default.
+- Needs a step first: none
+
+### Y51-4 Column defaults that only `ALTER TABLE ... ADD` on a filled table needed
+- Kind: removal
+- What / which older thing it serves: `digests.from_comments DEFAULT '[]'` and `ai_settings_revision.language DEFAULT 'en'` gave a value to the rows that existed before 0002.
+- Places: `migrations/0002_one_digest.sql:93` and `:206`; `src/core/schema/digest-tables.ts:36-38` (`.default('[]')`); `src/core/schema/ai-settings-tables.ts:55` (`.default(DEFAULT_READING_LANGUAGE)`); `test/restore-worker-fixtures.ts:26` inserts the settings row without a language.
+- Proof: The one insert into `digests` in `src` is `src/core/digest-state/digest-stored.ts:145`, whose values come from the full row type (`src/features/digest/core/digest-writes.ts:16`), so it always names `from_comments`. No code in `src` inserts into `ai_settings_revision`: the only row comes from `migrations/0000_library.sql:1612`, which was written before the column existed. In the single baseline that insert can name `'en'` itself, and both defaults have no user.
+- Keep: the two checks, `NOT NULL`, and `DEFAULT_READING_LANGUAGE`, which `src/core/compose/bot-kinds.ts:16` uses. Fixtures that insert a Digest in raw SQL without the column then have to name it (for example `test/topic-fixtures.ts:18`, `test/tidying.test.ts:133`, `test/x-posts.test.ts:350`).
+- Needs a step first: do it inside the new baseline, and write `'en'` into the baseline's insert of the settings row.
+
+### Y51-5 Theme names `--container-pop` and `--container-help`
+- Kind: removal
+- What / which older thing it serves: The Tailwind names behind `max-w-pop` and `max-w-help`, the classes of an earlier Tooltip.
+- Places: `design/system/theme.css:69,71`
+- Proof: The only use was in `web/src/kit/Tooltip.tsx`; commit 819a82df (28 December) replaced both classes with `max-w-[min(var(--pop-w),...)]` and `max-w-[min(var(--help-w),...)]`. No utility of either name is left in `web`, `design` or `extension`. The block is `@theme inline reference`, so an unused name produces no CSS. The variables `--pop-w` and `--help-w` are still used and stay.
+- Needs a step first: none
+
+### Y51-6 Twenty-two more theme names that no class uses
+- Kind: removal
+- What / which older thing it serves: Names of Tailwind utilities that were added with the new look (5218ebc4) and that no component uses. They serve no older build that I could find; they are only proven unused.
+- Places: `design/system/theme.css`: `--color-ok:12`, `--color-highlight:15`, `--color-topic:16`, `--font-brand:18`, `--font-read:21`, `--font-quote:23`, `--font-day:24`, `--font-points:25`, `--text-title:33`, `--text-brand:37`, `--text-page:38`, `--text-day:40`, `--text-quote:41`, `--text-points:42`, `--leading-display:44`, `--tracking-brand:52`, `--tracking-title:55`, `--tracking-day:56`, `--tracking-quote:57`, `--radius-card:76`, `--shadow-card:79`, `--shadow-pic:80`
+- Proof: A search of `web`, `design`, `extension` and `src` for each utility finds none, a search for interpolated class names in `web/src` finds none, and `git log -G` for each class since 24 December finds no commit that used one. The stylesheets read the source variables directly (`var(--topic)`, `var(--card-r)`), and those stay. Commit b3a62fcb already removed about 35 such names as dead code.
+- Needs a step first: none
+
+### Y51-7 State "refused" of a saved Grok Bot address
+- Kind: unsure
+- What / which older thing it serves: A saved webhook address that today's address rule no longer allows. Only an older build with a looser rule could have stored one.
+- Places: `src/features/ai/core/grok-bot-settings.ts:106` and `:126-130` (the only write of the address); `src/features/ai/core/grok-bot-ready.ts:26,42,46`; `src/features/x/core/x-reader.ts:43` and `src/core/contract/x-read-note.ts:19,52` (`bot-address-refused`); `web/src/base/x-text.ts:53`
+- Proof: `GrokBotInputSchema` already applies `allowedGrokBotUrl` to the address before it is saved, the rule is a pure function of the address, and the connection is in no Export (`test/backup-tables.test.ts:45` lists it as a secret). So today's build cannot store an address that it later refuses. Unsure because the check before use can also count as a refusal of corrupt data, which the brief keeps. In that case only the separate reason and its text would go, and `assertPublicHost` (`src/targets/shared/network-transport.ts:37`) still refuses a host that is not public before sending.
+- Needs a step first: save the bot address once in Settings with today's build.
+
+## Looked old but stays
+- `bot/RELEASE.sha256` beside `bot/SHA256SUMS`: the first is checked by `threadsift.sh update`, the second by the install line of the two skills. Both are current ways to install, and `tools/bot-release.sh` writes both.
+- `CHANGELOG.md` in `bot/RELEASE.sha256`: `bot/update.md` step 5 reads it to tell the owner what changed, in every normal update.
+- `bot/routines/threadsift-webhook.md`: `bot/update.md` step 4 compares the live routine with it.
+- `src/features/ai/core/grok-bot-settings.ts:132-137`, waking fetches that wait for the X API when a bot is saved: with the reader on "auto", a saved bot takes over from the API (`x-settings.ts:28`).
+- `src/features/ai/core/grok-bot-settings.ts:70`, key "unreadable": the sealing key of the Instance can change.
+- `src/features/ai/core/grok-bot-settings.ts:92`, `updatedAt`: also read by `bot-release-wake.ts:36` and `x-reader.ts:52`.
+- `src/features/backup/core/zip-read.ts:221`, second read of an entry: reached by a zip that another tool packed again with a long extra field in its local header.
+- `src/features/x/core/x-passage-writes.ts:42`, photo without a file: a photo that could not be fetched today has no key.
+- `test/item-withdraw-neighbour.test.ts:71`, `olderThreads`, and the thread of generation -1: an Item can hold an earlier thread of today's build until its next Digest.
+- `test/item-withdraw-neighbour.test.ts:30`, `made:codex`: the current mark of a picture that the agent made (`media-removal.ts:8`).
+- `src/core/schema/tidying-tables.ts`, `caller` null and `undone_at`: a run by Threadsift itself against one by an agent, and the last undone runs that the next run reads.
+- `src/core/kernel/guards.ts:11`, optional `: SQLITE_...` ending: the two targets word the same database error differently.
+- `src/targets/worker/handlers.ts:55-58`, a message that does not parse is dropped: refusal of invalid input.
+- `tools/release-changelog.ts:46`, notes of a release candidate from "Unreleased": the current way to release one.
+- `test/library.test.ts:201`, `twitter.com` and `mobile.x.com`: links that people paste today.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip-read.ts: read
+- ~/.cache/threadsift-compat/src/tools/tested-tree.sh: read
+- ~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetch-policies.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts: read
+- ~/.cache/threadsift-compat/src/test/react-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTemplate.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/addresses.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-map.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts: read
+- ~/.cache/threadsift-compat/src/design/system/theme.css: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts: read
+- ~/.cache/threadsift-compat/src/tools/release-changelog.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings-revision.ts: read
+- ~/.cache/threadsift-compat/src/bot/RELEASE.sha256: read
+- ~/.cache/threadsift-compat/src/test/library.test.ts: read
+- ~/.cache/threadsift-compat/src/design/system/font-faces.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/handlers.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListRows.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check.ts: read
+- ~/.cache/threadsift-compat/src/bot/routines/threadsift-webhook.md: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/guards.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-note.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Filters.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/reading-order.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-worker-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/item-withdraw-neighbour.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-blocks.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/x-author-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-settings.ts: read

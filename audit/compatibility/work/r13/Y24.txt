@@ -1,0 +1,144 @@
+# Y24
+
+### Y24-1 Reddit branch of a saved comment in the Reader
+- Kind: removal
+- What / which older thing it serves: The byline `u/name` of a comment whose Item is not from X. Only builds before #1438 (1a54df54, 30 December 2026) saved Reddit comments.
+- Places: `web/src/reader/KeptComment.tsx:103-107` (`source !== "x" ||`, the `cm-author` span, the import of `handleOf` at :6), the now constant `source === "x"` at `:95`, and the `source` prop at `:91-92`, passed down by `web/src/reader/Comments.tsx:28,31,44,47,51,58,67,69,100,113,117,161`; `.cm-author` in `web/src/reader/reader.css:534-539`. Same branch in the note file: `handleOf(source, ...)` at `src/features/item-note/core/item-note.ts:131`.
+- Proof: Comments are stored only beside a `threads` row in one batch (`src/features/item/core/thread-store.ts:86,104`), and that row must be `source = 'x'` (`src/core/schema/thread-tables.ts:33`, `THREAD_SOURCES = ["x"]` in `src/core/contract/item-contract.ts:14`). Migration 0002 deletes every Reddit comment (`migrations/0002_one_digest.sql:153`). So every `comment` node has an X Item. Keep `.cm-head` and `.cm-by` for `comment.byAuthor`, and keep `handleOf` itself: `web/src/store/kept-strip.ts:14,37` uses it for the author of a Reddit Item.
+- Needs a step first: every Instance must have run migration 0002.
+
+### Y24-2 A comment without an author
+- Kind: removal
+- What / which older thing it serves: `comment.author !== null` guards a comment with no author. An X reply always has one; the nullable author fits a deleted Reddit user.
+- Places: `web/src/reader/KeptComment.tsx:95`; `author: z.string().nullable()` of the `comment` node in `src/core/contract/comment-node.ts:15`.
+- Proof: The only maker of `comment` rows is `nodeOf` in `src/features/source/core/thread-parse.ts`, whose `ReplyEntry.author` is a plain `string`, and the X wire schema demands `author: XHandle` (`src/core/contract/x-wire.ts`, `StoredReply`). Only the `more` row has a null author (`src/features/source/core/thread-rows.ts:16-30`), and it becomes a `more` node without that field. The column and `CommentRow.author` therefore stay nullable, and the mapping at `src/core/contract/comment-view.ts:137` needs a non-null read. Restore does not check this column, so an edited zip could hold a null; the read would then have to refuse it.
+- Needs a step first: every Instance must have run migration 0002.
+
+### Y24-3 `source = 'x'` filter on saved comments
+- Kind: removal
+- What / which older thing it serves: The filter kept Reddit comments out of the X check when `thread_comments` held both.
+- Places: `src/features/x/core/x-check-locate.ts:86` (`replies`); the same filter at `src/features/x/core/x-check-ids.ts:12` and `src/features/item/core/thread-removal.ts:40`; the cause, the CHECK that still admits `'reddit'`, at `src/core/schema/thread-tables.ts:63`.
+- Proof: Same as Y24-1: no build writes a comment for another source, so the condition is always true. The filter on `kind = 'comment'` beside it stays, because X threads store a `more` row. Narrow the CHECK to `'x'` in the same change, as 0002 did for `threads`; then the database refuses a Restore row with another source. The `source` column itself carries the foreign key to `items(id, source)` and is not part of this candidate.
+- Needs a step first: every Instance must have run migration 0002, or the narrower CHECK fails on old rows.
+
+### Y24-4 `items.source = 'x'` joins on X post rows
+- Kind: unsure
+- What / which older thing it serves: `passages` and `leftOut` join `items` only to ask for source `x`, although both tables hold only posts of X threads.
+- Places: `src/features/x/core/x-check-locate.ts:113-117` and `:127-132`.
+- Proof: `x_posts` is written only by `postWrites` (`src/features/item/core/x-post-rows.ts:102`, one caller, `thread-store.ts:160`) and `digest_x_posts` only from `x_posts` or from carried ids, so today's build adds no row for another source. `x-check-ids.ts` already reads both tables without the join. Not proven: neither table ties its Item to source `x` in the schema, so an edited Restore zip might add such a row. The join came with 190f4993, and that commit names no older form.
+- Needs a step first: none
+
+### Y24-5 Passkeys after a rollback to a build without them
+- Kind: removal
+- What / which older thing it serves: One doc bullet tells the owner what to do after running a build from before passkeys and then the newer build again.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: Today's build removes every passkey in the same batch as a key change (`src/features/access/core/owner-keys.ts:234`, `removeAllPasskeys`). The bullet describes only the older build (added with 94d0bedd). Line 22, about an old copy of the database file, describes today's build and stays.
+- Needs a step first: none
+
+### Y24-6 Service account key as a second Chrome sign-in
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, with a stored private key, beside the one-hour token from Google. The docs call it "only a fallback".
+- Places: `.github/workflows/extension-stores.yml:69-70` and the condition at `:53`; the same in `.github/workflows/release.yml:339,357-358`; `tools/extension-store-access.ts` (`chromeEmail`, `chromeKey`, the `key` kind of `ChromeSignIn`, the second member of `ChromeSignInSchema`, the JWT part of `chromeAuthorization`, `GoogleTokenSchema`, `GOOGLE_TOKEN_URL`, `CHROME_SCOPES` and the `scope` argument, which only the key path reads); `tools/extension-stores.ts:98-102` (`unusedChrome`); the sentence in `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: The path runs only when `GCP_WORKLOAD_IDENTITY_PROVIDER` is not set. When it is set, a failed Google step fails the job, so the key never takes over. The docs record that the submission of 0.9.1 on 27 December 2026 used the token. After the removal a missing token is still refused by `storeAccess`. This is a dead fallback, not an older form: both ways came together in 51089814.
+- Needs a step first: check that the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set for the repository or the environment `extension-stores` (not visible from the tree). Afterwards delete the two `CHROME_SERVICE_ACCOUNT_*` key secrets and the key in Google Cloud.
+
+### Y24-7 `OWNER_RESET_CODE` in the code marker of the setup page
+- Kind: removal
+- What / which older thing it serves: `CodeText` sets three names in code type, but one of them never occurs in a text it gets.
+- Places: `web/src/access/CodeText.tsx:3`
+- Proof: `CodeText` has two uses, `web/src/access/CodeStep.tsx:57,60`, with `SETUP.codeWhereContainer` and `SETUP.codeWhereWorker` (`web/src/base/access-text.ts:7-9`). They hold only `SETUP_CODE` and `Setup code:`. The reset texts that name `OWNER_RESET_CODE` are drawn without `CodeText`, already so at f9abb515, which rebuilt the reset.
+- Needs a step first: none
+
+### Y24-8 `data-sort` on the app's root
+- Kind: removal
+- What / which older thing it serves: The chosen sort order is written as an attribute on the root, and nothing reads it.
+- Places: `design/system/tokens.css:4` (the comment that lists it), `design/system/settings-table.ts:52`; written by `rootAttributes` (`design/system/settings.ts:75-82`), `web/src/look/use-settings.ts:49-52` and the script from `tools/theme-script.ts:11`.
+- Proof: `git grep data-sort` finds only the two lines above: no CSS rule, script, smoke test or test selects it. The list takes the order from the setting itself (`web/src/library/SortSelect.tsx`). The setting, its key and its options stay. `attribute` has to become optional in the settings table, or the row has to leave the root attributes. No older version is proven as the reason.
+- Needs a step first: none
+
+### Y24-9 Agent token with scopes that "cannot be read"
+- Kind: removal
+- What / which older thing it serves: A token whose stored scopes hold a name this build does not know, such as the former `reddit` or `digest`, is listed as `{"kind":"unreadable"}` with its own text.
+- Places: `src/features/access/http/access-contract.ts:204` (the sentence in the API document); `TokenScopesSchema` and `UNREADABLE_SCOPES` in `src/core/contract/agent-token-contract.ts:11-18`; `src/features/access/core/tokens.ts:43-54`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `scopesNone` in `web/src/base/access-text.ts:200`; `test/token-scopes.test.ts:241-286`.
+- Proof: The API writes scopes only from `ScopeListSchema` (`CreateTokenRequestSchema`, `botTokenScopes`), and an Export does not carry `agent_tokens`. So only another build's scope name or a hand-edited database reaches it. 1a54df54 says of the removed `reddit` scope that a token that holds it stops working, and migration `0007_agent_change.sql:13` leaves a list with any unknown name as it is. The refusal stays: `tokens.ts:222` gives such a token no scope, so each call answers 403. Only the separate state on the wire and its text go; the list can then parse strictly or show no scope.
+- Needs a step first: in Settings, revoke every token that says its scopes can't be read.
+
+### Y24-10 Stored X thread that "cannot be read" during verification
+- Kind: unsure
+- What / which older thing it serves: An X verification whose stored thread or verdicts do not fit today's schema ends quietly as withdrawn. The likely source is a row that another build wrote before an update.
+- Places: `src/features/x/core/x-verify-publish.ts:35`; `src/features/x/core/x-verify-job.ts:59-63`; the `unreadable` kind in `src/core/x-verifications/x-verification-read.ts:27,48`; `test/x-verifications.test.ts:96-111`.
+- Proof: The table is work in flight and is not in an Export (`test/backup-tables.test.ts:60`), so a zip cannot bring such a row. Not proven: that every thread today's build writes also passes `StoredXThreadSchema`. Without the branch a strict parse would throw, and the job would end through `exhausted` (`x-verify-job.ts:77`), which makes the same writes with the note `x-unconfirmed`. `unreadableWrites` stays either way; refused and given-up verifications use it.
+- Needs a step first: let every open X verification finish before the update.
+
+### Y24-11 Reading the migration of a zip before its format
+- Kind: removal
+- What / which older thing it serves: Restore reads the manifest twice, first with a loose schema for `migration` only, so that a zip in an older format is named "made by another release" and not "not in the export format". The test case copies such an older manifest: `format: 3` and `0001_daily_copy.sql`.
+- Places: `test/restore-check-variants.ts:119-129` (`format: 3` at :126, the old migration name at :127); `ReleaseSchema` in `src/features/backup/core/restore-check.ts:24,50`; the advice "Restore it with the release that made it, then update that instance" in `web/src/settings/restore-text.ts` (`other-release`, `OTHER_RELEASE_HELD`).
+- Proof: `ManifestSchema` already demands `format: 4` (`src/features/backup/core/export-format.ts:15,36`). Without the first read an older format is refused as `format`. The comparison of `migration` with the running one stays and moves after the one parse: it refuses a zip of the same format from another migration, and `restore-check-unit.ts:116` needs the code `other-release` for a Restore that is open when the Instance changes. The test case stays too, with any other migration name and without `format`. Once the migrations become one baseline, `0001_daily_copy.sql` names nothing.
+- Needs a step first: none. A zip from an older build is refused before and after; take a new Export from each Instance after the update.
+
+### Y24-12 Bot "ahead" of the Instance
+- Kind: unsure
+- What / which older thing it serves: The state and text for a bot on a newer release than the Instance expects.
+- Places: drawn by `web/src/settings/BotUpdateSection.tsx:53-55`; `stateAhead` in `web/src/settings/bot-update-text.ts`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `test/bot-install.test.ts:57`.
+- Proof: The bot installs the release that its Instance expects, so it gets ahead only when the Instance goes back to an older build, or when the bot was set up from a newer one. With today's build of every part the state is not reached. Not proven: whether a bot that moves between two Instances counts as current use. Without the state, such a bot would fall under `waits`, whose text promises an update that the bot refuses to make. `unreported`, `waits`, `skill-waits` and `refused` stay: a fresh setup and each normal bot update pass through them.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/ai/core/ai-settings.ts:57`, a saved "recommended" choice without a recommendation: the recommendation depends on the CLI found at start, so it can vanish with the same build (`src/targets/node/claude-code.ts:226,260`).
+- `src/features/x/core/x-check-locate.ts:49`, `fetched_at is null`: an X link whose own read failed can be the root of a post that another Item holds and the check sends.
+- `src/features/x/core/x-check-slice.ts:10` `OLD_POST_AGE_MS` and slice `old`: old posts on X, not old data. `row.endedAt ?? 0` only satisfies the type.
+- `src/core/contract/time-units.ts:18` and `x-check-slice.ts:39`, times in the future: a clock that was set back.
+- `src/features/access/core/owner-keys.ts:286-287`, sign-in with a key that has no pending row: the second try after an activation whose answer was lost.
+- `src/features/access/core/owner-keys.ts:197`, a log reset without an activation record: a container restart between reset and activation, or a configured reset code.
+- `revokeTokens` optional in the reset request: the web app always sends it, but no older client is behind the default; it is a documented default of the route.
+- `test/restore-check-variants.ts:137-144` `other-build`: refuses a zip with other columns under the same migration, which two development builds can make.
+- `.github/workflows/extension-stores.yml:35`, no stable tag: true today, before v1.0.0.
+- `docs/architecture/access-owner-login-agent-tokens.md:22`, an old copy of the database file: a backup of today's build.
+- `design/system/tokens.css:21` `--vh` set by a host: `tools/screenshots/measure.ts:29` does it. The `--bp-*` tokens are read by `web/src/app/bands.ts:12`.
+- `smoke/delete-flow.ts:53` `/api/v1`: the current address of the API for agents.
+
+## Files
+- `~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml`: read
+- `~/.cache/threadsift-compat/src/web/src/access/StartStep.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/InternalLink.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-slice.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/time-units.ts`: read
+- `~/.cache/threadsift-compat/src/extension/tsconfig.json`: read
+- `~/.cache/threadsift-compat/src/test/item-opened.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-refused.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-media.json`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/owner-keys.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BotUpdateSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-revoke.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-revision-read.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/ports.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/screen-checks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/service-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/http-server.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/lazy-pages.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/access/CodeText.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-changes.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/credential-states.test.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-many-links.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-hidden-result.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/delete-flow.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/article-media.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/plural.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/tokens.css`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/ports.ts`: read
+- `~/.cache/threadsift-compat/src/test/reading-targets.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-filters.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/KeptComment.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-x-token-form.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-check-variants.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/admission.ts`: read

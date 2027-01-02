@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H01-2 -> T03-3 (the CHECK, the baseline SQL and the snapshot). T03-2 makes it unnecessary if the owner chooses it
+- H02-9 -> T23-1 (`KeptComment.tsx`, every `source` prop in `Comments.tsx`, `.cm-author`, both functions in `item-note.ts`, and the tests). `handleOf` stays there too
+- H02-10 -> T23-2 (author of a shown comment) and T23-5 (`ParsedThread.author`). The extra rule for Restore that the find asks for is not needed: T23-2 writes `author: row.author ?? ""` in `nodeOf` (`src/core/contract/comment-view.ts:137`), so a forged row without an author gives an empty text that the schema accepts, and `XPostByline` already treats an invalid handle as none (`XHandle.safeParse`). The page does not break
+- H03-8 -> T23-1
+- H10-15 -> T23-1 (`.cm-by` and the rest of `.cm-head` stay, as the find says)
+- U3-4 -> T03-3 (the CHECK), T03-1 (the three filters on `threadComments.source`), T23-1 (the web part), T03-4 (the conditions on `items.source` in `passages`, `leftOut` and `markedXReplies` stay: a Restore accepts such rows on an Item of any Source, and without the joins the X check would delete that Item's text or Highlight). So the step that the find puts before the removal in `markedXReplies` falls away. The step of T23-6 stays for its own reason. Its one new place, `src/features/digest/core/digest-model-input.ts:22-24`, is R12-T23-1 below
+- Y13-2 -> T03-3 (the CHECK) and T03-1 (the three filters)
+- Y17-7 -> T23-3
+- Y38-7 -> T03-3 (the CHECK, with its check for old rows) and T03-1 (the three filters). The decision about saved Reddit comments is already made: `migrations/0002_one_digest.sql:153` deletes them. Restore already refuses such rows today
+
+## Changes to known entries
+None.
+
+## New entries
+### R12-T23-1 Reading comments for a Digest only when the Item is from X
+- Verdict: stays
+- Class C, stays (tidying only). Merged from U3-4 (one place). The `[]` branch at `src/features/digest/core/digest-model-input.ts:21-24` (`modelInput`) is not dead: every Digest of an Item that is not from X takes it, and it saves that Digest a database query that would find no row. It is no Reddit leftover either: 4a79c3ab (2026-11-21, #685) let Reddit and X through with `isThreadSource` and kept the other Sources out, and 71e9f1fc (2026-12-30, #1441) already narrowed it to X. Without it the prompt would be the same, at the cost of that query.
+

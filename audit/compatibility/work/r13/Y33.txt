@@ -1,0 +1,93 @@
+# Y33: findings
+
+### Y33-1 Test for a closed bot task of a kind that no longer exists
+- Kind: removal
+- What / which older thing it serves: The test plants an `ai_tasks` row of kind `topic_proposals` (removed with Proposals in f83b25e0, #1435) and checks that a read and an answer get 409, so the bot cleans up. It serves only tasks that an older build sent.
+- Places: `test/bot-task-route.test.ts:128-140`; its import of `readOf` in line 7 has no other use in the file. Same chain, outside this share: the kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` in `bot/skills/threadsift/SKILL.md:61`. Of these, `proposals` is still sent today: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`) renames `tidy` to it, so that word goes only together with the rename.
+- Proof: The work kinds of today are `digest`, `related_pick` and `tidy` (`src/core/compose/bot-kinds.ts:10-19`), plus the X intake, so nothing writes `topic_proposals`. `migrations/0002_one_digest.sql:97` even deletes such rows, so an updated database holds none. The commit body gives the gone kind as the only reason for the test. The code it runs stays: `src/features/ai/core/ai-task-read.ts:30` and `src/features/ai/core/bot-answer.ts:42` judge the state first for every kind, and the 409 for a current kind is covered by lines 101-126 of the same file.
+- Needs a step first: none
+
+### Y33-2 Second comparison in `capturesItem` for Items saved under an older spelling
+- Kind: removal
+- What / which older thing it serves: `|| identity === parseLink(key).normalizedUrl` accepts a captured page whose Item has a `normalized_url` that today's `parseLink` would write differently. Only Items saved before the address rules of 72853412 (#899) have such a key, for example `https://m.youtube.com/watch?v=...`.
+- Places: `src/features/item/core/captured-page.ts:43`, used by `src/features/backup/core/restore-rules.ts:27-38` (Restore) and `src/features/backup/core/export-record-line.ts:38` (Export). The main part of the chain is outside this share: `storedAddressPaths` in `src/core/contract/share-addresses.ts:63-80`, and `matchingAddresses`, `addressesOf`, `storedLink`, `storedAddresses`, `storedAddressesRead` and the `addresses` list of `namingOf` in `src/core/kernel/link-naming.ts:22-114`, with tests in `test/kernel-reads.test.ts:239-278` and `test/item-list-order.test.ts:122-142`.
+- Proof: Every key that today's build gives a new Item comes from `parseLink`, or from `storedLink`, which returns either that or a key already stored. `parseLink` gives its own output back unchanged: `test/link-identity.test.ts:49-60` asserts it, and a run over 986,057 generated addresses (all special hosts, paths, queries, ports, `www.` and trailing dots) found no exception. So the second comparison can be true only when the first one is, unless the key is from an older build. The commit says it: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". After the removal, `identity === key` still refuses a page that belongs to another Item.
+- Needs a step first: Convert the library once: rewrite every `items.normalized_url` that differs from `parseLink(normalized_url).normalizedUrl`, and merge or delete the Items that then share one address. Make a new Export afterwards. Without this, an Export counts a captured page of such an Item as a refused record, a Restore refuses the zip, and a new Paste of the link makes a second Item.
+
+### Y33-3 The state and text "its scopes can't be read" of an agent token
+- Kind: removal
+- What / which older thing it serves: The token list has a special form `{"kind":"unreadable"}` and a text that asks the owner to revoke the token and create a new one. It is for a stored scope list that this build does not know, such as one with the former scope `digest` (renamed to `change` in fc8e5564, #1449).
+- Places: `web/src/base/access-text.ts:200-201` (`scopesNone`), `web/src/settings/TokenRow.tsx:248-249`, `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102`, `src/features/access/core/tokens.ts:54`, the sentence in `src/features/access/http/access-contract.ts:204`, `test/token-scopes.test.ts:255-284` (the list half).
+- Proof: `createToken` is the only writer of `agent_tokens.scopes` in `src/` and always stores a checked list (`tokens.ts:84-94`); e04d64df says the same and adds that neither Export nor Restore carries tokens. So with today's build only damage to the database could lead here. The refusal stays: `verifyToken` reads such a list as no scopes (`tokens.ts:222`), and every call that needs a scope answers 403. The list can use the same `?? []`, so a damaged row does not break the whole page and can still be revoked.
+- Needs a step first: Update each Instance past migration 0007, which rewrites `digest`, and look at Settings, Agent tokens. Revoke every token that shows this text, and every token that shows no scope: 0007 turns `["digest"]` into `[]`.
+
+### Y33-4 Notices `x-unreadable` and `x-kept`
+- Kind: unsure
+- What / which older thing it serves: Two notices for an X Item whose fetch is `unreadable` with no `xNote`. They were written for the reader through the Grok CLI (793c7533, #335), which c8dedb30 (#1002) removed.
+- Places: `web/src/paste/paste-card.ts:106-108`, `web/src/base/x-text.ts:47` and `:67-68`, `src/features/x/core/x-verify-publish.ts:21-28` (`note: WithdrawnNote = null`) and `:35`, `src/features/x/core/x-verify-job.ts:59-63`, `src/features/x/core/x-verify-store.ts:59` (`WithdrawnNote`).
+- Proof: Every other `unreadable` result of an X link carries a note: `x-api-answer.ts:87` and `:99`, `x-api-publish.ts:47`, `x-verify-publish.ts:74`, `:80`, `:114`, `:118`, `x-verify-job.ts:77`. Page reading answers `not-requested` for X (`src/features/fetch/core/page-source-reader.ts:27`) and fetcher plugins never get an X link (`src/core/contract/supplied-page.ts:31-35`). The two calls of `withdrawn` without a note are left, for a stored verification whose thread or verdicts do not fit the schema. Today's build writes that row from typed values, so the known sources are a row of an older build and a damaged one. Unsure because ending such a check is a refusal of corrupt data that should stay, and only its separate wording is in question. If it goes, those two calls can pass `x-unconfirmed`, and the null default, the type `WithdrawnNote` and both notices go. That changes the behaviour slightly: `x-unconfirmed` offers Try again.
+- Needs a step first: Let every X verification finish before the update. Items that already hold `unreadable` without a note need Try again or a one-time change of their note, or `paste-card.ts` would show the general text for `unreadable`.
+
+### Y33-5 Field `source` of a Related Item
+- Kind: unsure
+- What / which older thing it serves: Every entry of `related` in an Item's detail carries `source`. The Reader used it for a label above the link until the redesign 5218ebc4 (#1140) removed that line.
+- Places: `src/core/contract/related-contract.ts:10`, `src/features/item/core/digest-reads.ts:27`.
+- Proof: `web/src/reader/Related.tsx` reads only `id`, `title` and `reason`, and no other web code reads `source` of an entry. Unsure because the field is part of `GET /api/v1/items/{id}` (`src/features/item/http/item-detail-route.ts:31`), the current API for agents, where an agent can use it today. Nothing in the repository shows one that does.
+- Needs a step first: none, if the owner's own scripts and agents do not read it
+
+## Looked old but stays
+- `design/system/settings.ts:30-51` (`storedEntries`, `withKnown`): the browser cache holds only the settings that were chosen (`web/src/look/look-storage.ts:159-168`), so a missing key is normal today. It also rejects broken JSON.
+- `src/features/item/core/captured-page.ts:31-39`, the length checks of `key` and `original`: they refuse a record that would pass the line limit of a Restore.
+- `src/features/backup/core/restore-highlights.ts` (all): places restored Highlights on the restored text, a step of every Restore.
+- `test/restore-limits.test.ts:36-54` ("no later job a number that a restored file already has"): a restored file keeps the job number of its source Instance in its name, so a new Instance can collide with it today.
+- `src/features/x/core/x-check-batch.ts:19-28` (`adoptedJob`): a crash between creating the X job and recording its id leads here.
+- `web/src/access/use-login.ts:11` (`owner-key-changed`): the key can change while a sign-in runs (`src/features/access/core/owner.ts:155`).
+- `web/src/base/access-text.ts:176-181` (`SPENT_RESET_CODE`): a reset code that is still configured after a reset of today.
+- `web/src/paste/paste-card.ts:53-73` (`noteOfCause`), the cases that return null: the switch covers every cause that today's fetches write.
+- `test/link-identity.test.ts:26-47`, `mobile.twitter.com`, `old.reddit.com`, `twitter.com`: addresses that people paste today.
+- `SOURCE_CODE_REVIEW.md`: `tools/extension-package.ts:27` requires it in the source archive, and its versions match `package.json`.
+- `.claude/skills/ub-mode/UPSTREAM.md`: names the source of a copied skill.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/reader/comment-fold.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-escape-dismissal.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-names.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/float.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/tab-result.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/item-polling.ts
+- read: ~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md
+- read: ~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/access-text.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-batch.ts
+- read: ~/.cache/threadsift-compat/src/test/import-list.test.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md
+- read: ~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/store/library-store.ts
+- read: ~/.cache/threadsift-compat/src/test/python-zip.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-cancel.test.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-route.test.ts
+- read: ~/.cache/threadsift-compat/src/test/list-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/use-highlight-panel.ts
+- read: ~/.cache/threadsift-compat/src/smoke/access-flow.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts
+- read: ~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts
+- read: ~/.cache/threadsift-compat/src/test/grok-bot-provider-save.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/navigate-context.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/captured-page.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx
+- read: ~/.cache/threadsift-compat/src/extension/.gitignore
+- read: ~/.cache/threadsift-compat/src/test/restore-limits.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/page-unreadable.ts
+- read: ~/.cache/threadsift-compat/src/test/link-identity.test.ts
+- read: ~/.cache/threadsift-compat/src/test/filter-counts.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts
+- read: ~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts
+- read: ~/.cache/threadsift-compat/src/design/system/settings.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/pictures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/use-login.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts

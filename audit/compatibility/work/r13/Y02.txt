@@ -1,0 +1,138 @@
+# Share Y02
+
+### Y02-1 A Restore that failed after it wrote records ("held" failure)
+- Kind: removal
+- What / which older thing it serves: The state `failed` with `wrote = 1`, which keeps the library closed until Cancel. It serves only a Restore that one build started and another build (another migration or record layout) continued.
+- Places:
+  - In the share: `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`) and the branch at `:183`; `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`, its `refused` branch).
+  - The chain: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`); `src/core/library-hold/restore-hold.ts:20` (the `or (failed and wrote = 1)` half of `HOLDS_LIBRARY`); `web/src/settings/RestoreBlock.tsx:184`; API texts `src/features/backup/http/restore-route-text.ts:49,73` and `src/http/openapi.ts:96`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:38`.
+  - Tests: `test/restore-holding.test.ts` (whole file), `test/restore-object-recovery.test.ts:69-80`, `test/restore-steps.test.ts:98-108`, the `failed, wrote` cases in `test/library-hold.test.ts`, the parameter `wrote` of `holdLibrary` in `test/restore-fixtures.ts:208`.
+- Proof: The only move to `failed` of a running Restore is `refusedUnit` (`restore-check-unit.ts:81-93`). It has two callers. `checkUnit` runs in the phase `check`, before `libraryWritten` (`restore-records.ts:117`, the only writer of `wrote = true`). `verifiedRelease` runs in the later phases and refuses only `other-release` and `other-build`; every other error is rethrown and ends in `paused`. The zip parts are frozen and already passed the same comparison in `check`, so these two codes can appear later only when the Instance's newest migration or `BACKUP_TABLES` changed in between, which is an update. Both tests that reach the state through a real Restore do it by inserting `9999_newer.sql` into `d1_migrations`; the others stage the row. Commit 5de583c0 says it in words: "A Restore that a newer migration ended with `other-release` past the check". The migration guards carry the same clause (`migrations/0002`, `0006`, `0007`, `0008`, line 1).
+- What stays: the column `wrote` (Cancel of a `paused` Restore, `CURRENT_RUN` in `item-file-objects.ts:26`), the refusal inside `check`, and the later phases' need for the `Release` (call `releaseFor` directly). If an update does come in between, `readManifest` still throws; the job then uses up its attempts and the Restore becomes `paused`, which holds the library and can be cancelled.
+- Needs a step first: finish or cancel any open or failed Restore on every Instance before the update. A row that is `failed` with `wrote = 1` would otherwise stop holding the library.
+
+### Y02-2 The advice and the code of their own for a zip of another release
+- Kind: removal, my choice
+- What / which older thing it serves: The refusal codes `other-release` and `other-build` and their texts tell the owner how to keep using an Export of an earlier build ("Restore it with the release that made it, then update that instance").
+- Places: `web/src/settings/restore-text.ts:105-108`; codes at `src/core/contract/restore-contract.ts:130-131`; thrown at `src/features/backup/core/restore-check.ts:51-57` and `restore-check-unit.ts:32-39`. `src/core/schema/restore-tables.ts:49` takes its enum from the same list (TypeScript only, no CHECK on the values).
+- Proof: With only today's build every Export carries the running migration and layout, so neither code can appear. The comparison itself is a refusal of incompatible input and stays; only the special wording and code would go. It could answer `format` ("The zip isn't in the export format") instead.
+- What he loses: after any later migration, an old Export is refused with a general message and not with the reason.
+- Needs a step first: none for an empty `restores` table. Otherwise delete or update rows whose `failure` holds one of the codes, because `RestoreRefusalSchema.parse` (`restore-state.ts`) would throw on them.
+
+### Y02-3 Tidying goes to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the task kind `tidy` to `proposals`, for a Grok Bot whose installed skill is older than Tidying.
+- Places: in the share `test/bot-kinds-apply.test.ts:27` (test name "under the name its installed skill knows") and `:38` (`assert.equal(read.kind, "proposals")`). The chain: `src/features/ai/core/bot-task-kinds.ts:25-27`, `ai-task-read.ts:38`, `bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`.
+- Proof: Nothing in `src` has a kind `proposals` any more; `kindForBot` is the only place that makes the word. The doc gives the reason: "because its installed skill refuses a kind it does not know". Added in d33f7b97, and the roadmap plans to drop it. The rest of the test (apply, `context` null) covers current behaviour and stays, with `tidy` as the expected kind.
+- Needs a step first: release a bot version whose skill lists `tidy`, and update the owner's Bot to it, before the Instance sends `tidy`.
+
+### Y02-4 CSS token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: The wash for a Highlight that the Reader jumps to, from an earlier look of the web app.
+- Places: `design/system/styles/marker.css:24`, `desk.css:24`, `field.css:23`, `gallery.css:23`.
+- Proof: `git grep highlight-flash` on the whole tree finds only these four definitions; no `var(--highlight-flash)` and no string that builds the name. Its former readers (`--color-highlight-flash`, and `READER_WASHES` in a contrast check) are deleted in the history (`git log -G'highlight-flash'`: 5218ebc4, 5a4f4fcb). It is the only token of `marker.css` with no reader.
+- Needs a step first: none
+
+### Y02-5 Lint allowance for `@vite-ignore`, `__PURE__` and `__NO_SIDE_EFFECTS__` comments
+- Kind: removal
+- What / which older thing it serves: The `ignorePattern` of `eslint/no-inline-comments` permits three bundler comments that no file holds.
+- Places: `oxlint.config.ts:82-85` (the rule stays as `"error"`, without the option).
+- Proof: `git grep` for the three words, without the lockfile and `patches/`, finds only this line. The one `/* @vite-ignore */` in the history that I found was deleted by 5a4f4fcb, which also deleted the older form of the allowance. The patch of `drizzle-orm` uses `/* @__PURE__ */`, but that is a patch file and not linted source.
+- Needs a step first: none
+
+### Y02-6 Chrome sign-in with the service account's private key
+- Kind: removal
+- What / which older thing it serves: A second way to sign in to the Chrome Web Store, from before or beside the short-lived token of the Google sign-in step.
+- Places: in the share `.github/workflows/release.yml:357-358` (two secrets), the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` at `:339`, and `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback."). The chain: `.github/workflows/extension-stores.yml:53,69-70`; `tools/extension-store-access.ts:23-24`, the `kind: "key"` half of `ChromeSignIn` and `ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`, the JWT exchange in `chromeAuthorization`, `GOOGLE_TOKEN_URL`, `CHROME_SCOPES`, `GoogleTokenSchema`; `tools/extension-stores.ts:98-102` (`unusedChrome`).
+- Proof: The `google` step runs whenever the variable is set. If it fails, the job fails, so the key is not a fallback for a failed token. The key is used only where the variable is empty, and the doc says that the repository signs in with the token ("The submission of 0.9.1 on 2026-12-27 used the token"). The value of the variable itself is a repository setting that I could not read.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set for both workflows, then delete the two secrets and the key in Google Cloud.
+
+### Y02-7 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: unsure
+- What / which older thing it serves: They let a deploy find a database and a bucket that are not named after the Worker. Until b51bfc0e (#1221) the names were free, in `cloudflare.names.json`.
+- Places: in the share `test/cloudflare-config.test.ts:64-69` and the two stubs at `:73-74` (`old-library`, `old-files`). The chain: `cloudflare.config.ts:20-21`, `docs/guides/self-hosting.md:234`.
+- Proof: Today's deploy always creates `<worker>` and `<worker>-files`, so an install that starts now never needs them. b51bfc0e removed the names file and added the two variables in the same change, with the guide text "If yours have other names". What I could not rule out: an owner who renames the Worker, or who puts a rescued database under another name, needs them with today's build too.
+- Needs a step first: look up the names of the D1 database and the bucket of each Cloudflare Instance. If one differs, move that library (Export, then Restore into an Instance with the standard names) first; without this the deploy binds an empty database.
+
+### Y02-8 Rolling back to an older build: guide and tool option
+- Kind: removal, my choice
+- What / which older thing it serves: Directions for running an older build on a newer schema, and for undoing a migration by a hand-written file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181` (second and third sentence), `:190-192`, `:73` (second sentence), `:118` ("or a rollback after a newer one migrated the database"), "the rollback floor" in `:141`; `tools/checks/migration-dry-run.ts:20,76,88,104` (`--rollback`) and `rolledBack` in `tools/checks/migration-compare.ts:177-210`.
+- Proof: No workflow, script or test calls `--rollback`; only this doc names it (`git grep migration-dry-run`). No rollback file is in the repository. All of it matters only when an older build meets the data of a newer one.
+- What he loses: written steps for a bad update after a migration. The copy of the database file taken before the update, or D1 Time Travel (`:190`), is the one path worth keeping, together with `:183-188` and "Copying a container's database file". The automatic return in `tools/live-deploy.sh` is a reaction to a failed deploy and is not part of this entry.
+- Needs a step first: none
+
+### Y02-9 Directions for migrations that convert stored data
+- Kind: removal, my choice
+- What / which older thing it serves: How to rebuild a filled table in place, and how to try pending migrations on a copy of a real database.
+- Places: `docs/architecture/ci-releases-and-rollback.md:64-69` ("A migration that copies a table") and `:71-77` ("Dry run of a migration"); the tool `tools/checks/migration-dry-run.ts` with `migration-compare.ts`. `:75` (`--seed` "tests the newest file of the migration folder. For an older one, pass `--migrations`") has no use once one baseline is left.
+- Proof: With one baseline and empty storage no migration meets filled tables. The tool is called by no gate, script or test.
+- What he loses: the measured limits of D1 and a check before the first real migration after the baseline. Since the owner converts his own data once, both are still useful until that is done.
+- Needs a step first: do the one conversion of the owner's databases first.
+
+### Y02-10 "A patch release never carries a migration"
+- Kind: removal, my choice
+- What / which older thing it serves: A promise to Instances that follow an image tag such as `1.4`, so that they move between builds without a data change.
+- Places: `docs/architecture/ci-releases-and-rollback.md:146`; the check behind it in `tools/release.ts:44-70` (`patchBaseline`, `migrationChanges` from `tools/release-git.ts`), its callers at `:116` and `:171`, and the plan line at `:130`.
+- Proof: The rule and its check compare a new release with an earlier stable one, so that an existing database is not migrated by a patch. No stable release exists, so the check has nothing to compare today. `patchBaseline` also refuses a patch that does not follow the newest stable release of its minor version; that half orders versions and can stay. The moving tags themselves are the normal way to update and stay.
+- What he loses: a promise to users after v1.0.0.
+- Needs a step first: none
+
+## Looked old but stays
+- `.github/workflows/release.yml:12-15` `extension_version` and `tools/extension-alone.ts`: serve no older build; they are the way to submit the Extension before v1.0.0, and refuse themselves afterwards.
+- `.github/workflows/release.yml:322-327` `superseded`, and the "stay" lines of `tools/release-plan.ts`: a rerun of an older tag, or a patch of an older minor version, is a current race.
+- `.github/workflows/release.yml:190` `if git show-ref … origin/release`: the first stable release has no such branch yet.
+- `ci-releases-and-rollback.md:85-137` "Which build an Instance runs": answers which commit is deployed, needs no older build (only the half sentence in Y02-8).
+- `restore-tables.ts` `phase` default `upload`, `cursor`, `restored`, `dropped` defaults: `restoreCreated` inserts without them.
+- `restore-tables.ts:62` `state = 'cancelled' or …`: a cancelled undo keeps the phase `undoing`.
+- `restore-tables.ts:91-92` both indexes: `copiesOf` reads by key, `objectsOfRun` by run including unpublished rows.
+- `restore-tables.ts:81` `absent`: a zip that lacks a file is current input.
+- `restore-text.ts:109-113` `unknown-table`, `unknown-column`, `missing-column`: refusals of damaged or edited zips.
+- `restore-text.ts:126,130` paused without resume: the parts are released after a day (`unresumablePartsReleased`).
+- `x-read-note.ts` `bot-timed-out`, `bot-failed`: no TypeScript literal writes them, but the SQL in `x-intake-state.ts:9` does.
+- `x-check-refresh.ts` `hasOlderDigest`: a Digest of an earlier generation of the same Item, not of an older build.
+- `use-ai-fields.ts:26` `fallsBack`: the installed Claude Code can change or fail its version check, so a saved `recommended` can lose its recommendation.
+- `use-ai-fields.ts:103` `offered`: a saved Provider whose program is missing in the container.
+- `batch-run.ts:23-27` `sentTwice`: a lost answer today.
+- `test/x-settings.test.ts:27` "from an older screen": a second device on the same build.
+- `test/codex-surface.test.ts:63` "the check before an update": about updating Codex, used by `codex-check.ts`.
+- `oxlint.config.ts:109` exceptions for `PasteCard.tsx` and `Tags.tsx`: both still set `role` on a `div` or `span`.
+- `pnpm-workspace.yaml` overrides: each parent version is still in the lockfile.
+- `index.html:8` PNG icon beside the SVG: for browsers without SVG favicons.
+- `test/cloudflare-config.test.ts:41` "only the newest version is reachable": guards access, not an older build.
+
+## Files
+- ~/.cache/threadsift-compat/src/design/system/styles/marker.css: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-phase.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-rank.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts: read
+- ~/.cache/threadsift-compat/src/test/codex-surface.test.ts: read
+- ~/.cache/threadsift-compat/src/pnpm-workspace.yaml: read
+- ~/.cache/threadsift-compat/src/.github/workflows/release.yml: read
+- ~/.cache/threadsift-compat/src/web/src/reader/focus-heir.ts: read
+- ~/.cache/threadsift-compat/src/index.html: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/restore-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts: read
+- ~/.cache/threadsift-compat/src/smoke/saved-page-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/batch-run.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/log.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-temporary-parts.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx: read
+- ~/.cache/threadsift-compat/src/src/http/head-body.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-desk.css: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/when-on-page.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-task-http.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts: read
+- ~/.cache/threadsift-compat/src/test/cloudflare-config.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts: read
+- ~/.cache/threadsift-compat/src/test/list-filters-and-counts.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-settings.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/code-points.ts: read
+- ~/.cache/threadsift-compat/src/oxlint.config.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/ci-releases-and-rollback.md: read

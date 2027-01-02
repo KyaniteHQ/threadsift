@@ -1,0 +1,109 @@
+# H04: history slice b52a85df (#339) to 91dd3a8f (#427), 13 to 15 November 2026
+
+Paths are in `~/.cache/threadsift-compat/src` at d87f10a4. All proofs are by reading code and history; nothing was run.
+
+### H04-1 `unreadable` state of an agent token's scopes
+- Kind: removal
+- What / which older thing it serves: The token list has a special answer `{"kind":"unreadable"}`, and Settings has a text for it, for a token whose stored scope list this build does not know. It serves tokens made by another build, above all those with the scope `reddit` (added by 8205dd7a #360, which also dropped unknown names "so the next new scope rolls back safely"; removed by 1a54df54 #1438).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `TokenScopes`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102` (`TokenSchema`; `CreatedTokenSchema` at `:104` differs from it only by this union); `src/features/access/core/tokens.ts:43-56` (`scopesOf` with the log `token-scopes-unreadable`, `summaryOf`); `src/features/access/http/access-contract.ts:204` (API text); `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `test/token-scopes.test.ts:242-287`
+- Proof: The only product writer of `agent_tokens.scopes` is the token creation, whose input is the enum `SCOPES` (`access-wire.ts:83-87`; Bot setup uses a fixed list of the same type, `src/features/ai/core/bot-install.ts:85`). No Export or Restore carries the table. So today's build alone never stores a list it cannot read. Migration `0007_agent_change.sql:13` skips on purpose every token that holds a value other than read, add, digest and delete, so a token with `reddit` stays in this state. KEEP the strict parse when a token is used (`tokens.ts:222`, `?? []`): it is the check that refuses a bad list with a 403.
+- Needs a step first: In each Instance, revoke every token that Settings shows with "This token has no access because its scopes can't be read", and make a new one where the Extension or the Bot used it. After the removal such a row would fail the token list or show no scope, depending on how it is written.
+
+### H04-2 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The column held the reading position of an older build. It is always NULL now.
+- Places: `src/core/schema/item-tables.ts:19-20`, `:30-33` (`readingProgressColumn`), `:54`, `:64-67` (`items_read_at_end_check`); `migrations/0000_library.sql:48`, `:55`; `migrations/0002_one_digest.sql:210-212`; `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`
+- Proof: A search of `src` and `web/src` finds no reader and no writer, only the declaration, the exclusion from the Export and the exclusion from the revision trigger. Both CHECKs on it can never fail while it is NULL; `restore-row-rules.test.ts:28-29` says "no code writes the column and no Export holds it". The doc says it stays only because a table CHECK names it and `items` must not be rebuilt by a migration. The same search run on `opened` shows that column is live and stays.
+- Needs a step first: It can go only with the one new baseline. His existing databases then need a one-time conversion that rebuilds `items` without running its cascades, or a move of the data into a fresh database. `docs/architecture/database-and-search.md:38` explains why an ordinary rebuild deletes data.
+
+### H04-3 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK still accepts comments of a Reddit thread, which builds before 1a54df54 (#1438) stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, a literal list because `THREAD_SOURCES` no longer has the value); `migrations/0000_library.sql:744`; second half of `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:40` leaves the value out of its comparison
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sister table already has `source = 'x'` (`thread-tables.ts:33`). Nothing reads the comments of a Reddit post (`docs/architecture/fetchers.md:33`). With the value gone the CHECK still refuses every other Source.
+- Needs a step first: Same baseline step as H04-2. Before it, check that `select count(*) from thread_comments where source = 'reddit'` is 0 in each Instance.
+
+### H04-4 Sweep step that opens owed Digests for the Grok Bot
+- Kind: unsure
+- What / which older thing it serves: Every sweep opens up to 20 Digest jobs for Items without a Digest while the Grok Bot is the Provider. 7b1f9810 (#365) added it for Items that a build before the fix had left without a job, and names "Items an older release left without a job after a rollback".
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:18-54` (`limit` branch of `openingOwedDigests`), `:60-64`; `test/digest-state.test.ts:75-95`
+- Proof: Today each store of a text opens the Digest in the same batch (`digest-opening.ts:61-88`), and each save of a Provider or of the Grok Bot and the end of a Restore open all owed ones (`ai-settings.ts:112`, `grok-bot-settings.ts:140`, `restore-finish.ts:20`). One narrow path of today's build still reaches the step, by reading only: an Item with text is saved with no Provider; a later fetch of it gives up, which sets `items.reason` (`fetch-result.ts:55-66`); the owner then chooses the Grok Bot, and the save skips failed Items (`NOT_FAILED`, `digest-sweep.ts:33`); the retry clears the reason (`fetch-result.ts:36`) and ends with a result that stores no text, such as `status` (`settle.ts:85`). That Item gets its Digest only from this step. With Claude Code or Codex the same Item gets none, so the step is not a general rule of the product.
+- Needs a step first: If it goes: after the last update, save the AI settings once in each Instance, which opens every owed Digest. To keep the narrow case, drop `NOT_FAILED` from the save, or open the Digest when such a retry ends. KEEP `requeuingDigests`, `expireAiTasks` and `openingTidying`.
+
+### H04-5 Bot update asks for an Instance address that is not in the memory
+- Kind: unsure
+- What / which older thing it serves: Step 1 of the update guide asks the owner for the address when no memory holds it. 4cd508a7 (#425) added it because a bot updated from bot-v5 had only a note in that memory.
+- Places: `bot/update.md:3`, from "Then check your memories" to the end of the step
+- Proof: Setup saves the memory (`bot/setup.md:20`), and the skill asks by itself before each link when it is missing (`bot/skills/threadsift/SKILL.md:131`). So a current bot loses only an earlier question. It is not proven dead, because setup can stop at step 7 and tell the owner to say "update threadsift" (`bot/setup.md:14`), before step 9 has saved the memory.
+- Needs a step first: Update his Bot once and save one link in its chat, so that the memory is checked. The change needs a bot release. KEEP the question in `SKILL.md:131`.
+
+### H04-6 The three old API addresses of the bot script
+- Kind: removal
+- What / which older thing it serves: The server answers `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`, only for the installed bot script.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27`; `bot/scripts/threadsift.sh:31-34`, `:37`; the exceptions that protect it in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`
+- Proof: The map exists only to rewrite these paths, and the docs say so. The current address of the agent API is `/api/v1`. The script has used the old paths since f2fc4bc3 (#342) and c4239e49 (#355). The repository's own script still calls them today, so script and server change together.
+- Needs a step first: Release a bot version whose script calls `/api/v1/items`, `/api/v1/items/batch` and `/api/v1/topics`, let his Bot install it and see it reported in Settings. Only then remove the map, or saving links, search, Topics and bookmark sync of the Bot answer 404.
+
+### H04-7 Task kind `tidy` sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed skill refuses a kind it does not know, so the server renames the Tidying to a kind of the removed Proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`); callers `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: The function changes one name, and the doc gives the installed skill as the only reason. The repository's own skill also lacks `tidy` (`bot/skills/threadsift/SKILL.md:61`), so the skill changes first.
+- Needs a step first: Release a skill that knows `tidy`, then update the Bot AND let a chat turn save the staged skill. An updated script alone still runs under the old skill.
+
+### H04-8 Kinds of removed tasks in the bot skill
+- Kind: removal
+- What / which older thing it serves: The skill still lists `topic_overview`, `topic_proposals` and `disagreement_proposals`, and `proposals`, from 45c71e6c (#340), for an Instance that still has Topic pages and Proposals.
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: The kinds a task can have today are the Item work kinds plus `x_intake` (`src/core/contract/job-contract.ts:1-7`, `bot-task-kinds.ts:11-41`). No code in `src` creates the first three. `proposals` reaches the bot only through H04-7. An unknown kind still gets `unsupported-kind` (`SKILL.md:62`).
+- Needs a step first: `proposals` goes together with H04-7. The other three need only the next bot release.
+
+### H04-9 `summary` in the example Digest of the bot skill
+- Kind: removal
+- What / which older thing it serves: The example answer has a `summary`, a field of the earlier Digest form.
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: A Digest sent by a caller or the bot is read by `SuppliedDigestSchema`: title, topic, tags, `keyPoints`, `keptComments` (`src/core/contract/digest-schema.ts:26-31`, `digest-text.ts:38-42`). The schema does not name `summary`, and the parsed value drops it.
+- Needs a step first: none for the data; it ships with the next bot release. `test/bot-skills.test.ts` reads the examples.
+
+### H04-10 Test for a closed bot task of a removed kind
+- Kind: removal
+- What / which older thing it serves: The test writes the kind `topic_proposals` into a closed task and expects 409 "so the bot cleans up", for a task that a build with Proposals had sent.
+- Places: `test/bot-task-route.test.ts:128-141`
+- Proof: No code of today writes that kind into `ai_tasks`. The 409 for an ANSWER to a closed task of a current kind is covered by the test just above it (ends at `:126`). I found no other test that READS a closed task, so keep that read: take only the old kind and the words "of a kind that is gone" out of this test. The product code it passes stays: both routes check whether the task is open before they look at its kind (`ai-task-read.ts:32`, `bot-answer.ts:42`), which current tasks need.
+- Needs a step first: none
+
+### H04-11 Task id as text in a webhook event
+- Kind: unsure
+- What / which older thing it serves: The bot script accepts `taskId` as a JSON string as well as a number. No older sender of a string was found, so this is a possible dead second form.
+- Places: `bot/scripts/threadsift.sh:502` (`isinstance(task, (int, str))`), `:504`
+- Proof: The server sends a number (`src/features/ai/core/bot-task-send.ts:44`, `:61`, `task.id`). But a language model copies the event into the file, so a changed form is conceivable. The hostile events in `test/bot-script-events.test.ts:26-32` use strings and would then be refused one check earlier.
+- Needs a step first: none beyond a bot release
+
+### H04-12 Extension reads required hosts from a manifest that has none
+- Kind: unsure
+- What / which older thing it serves: `requiredOrigins` protects host permissions and content-script hosts of the manifest from being given back. The Extension had a content script for the Settings relay until the Reddit account was removed (added in 8205dd7a #360, removed in 1a54df54 #1438).
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:44`, `:47`
+- Proof: `extension/wxt.config.ts` declares only `optional_host_permissions`, and no entry point is a content script (`capture.ts` is an unlisted script), so the set is empty in the built packages. Not proven dead: the code is older than the relay (12ade1e9 #327), and a development build of WXT may add hosts of its own. I did not build either.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/item/core/stored-x-replies.ts:28-30`, the two ways to find the compared generation: f8a9d5d9 wanted Items saved before the joined author thread to publish, but an X Item without follow-ups takes the second way today.
+- `quoted` with `.default([])` in `src/core/contract/x-wire.ts:125`, `:134`: agents and the bot's model can leave it out. The stored form already requires it (`:96`).
+- `dailyBudget` NULL: c7e750ab used it for tokens older than the budget, but it means "no budget" today, which the owner can choose.
+- `unsupported-reddit` (`src/core/contract/supplied-page.ts:14`, `:34`): 1a54df54 added it for an older Extension, but it refuses a page that any API caller sends for a Reddit link, like `unsupported-x`.
+- `ai_tasks.answer_refusals` and its default: counted and read today (`ai-task-lifecycle.ts:156-177`), and the insert leaves it out.
+- `unreadable` in `src/core/x-verifications/x-verification-read.ts:48`: refuses a broken stored row and ends the Item; it recognises no old form.
+- `isNull(items.digestMarker)` in `digest-sweep.ts:34`: an Item saved with no Provider has no marker, because `keptNotUpdated` marks only an Item that has a Digest.
+- `commentsRead` optional (`digest-schema.ts:53`): a Digest sent by a caller has no such count.
+- `x_settings` without a row: every new install starts so, and it means `auto`.
+- `threads.source` and the foreign key with `items_id_source`: always `x`, but it ties a thread to an X Item.
+- `/app/.data` link in `Containerfile:26`: serves an empty `DATA_DIR` today (7451bfcd).
+- `onInstalled` in `extension/entrypoints/background.ts:14`: also runs after a browser update and retries a permission the browser did not take back.
+- `test/change-scope-migration.test.ts` and `migrations/0007`: part of the migration chain, which another angle covers; they go with the one baseline.
+
+## Covered
+- Read in full: the messages of all 53 commits of `H04.txt` (4,661 lines, no filter).
+- Followed into today's tree, by name, column and text: token budget and scopes; X intake, reader choice, X notes, the check against X, follow-ups, quoted posts, fewer-replies rule; Grok Bot as Provider, Verify, task rows, refusals; owed Digests and markers; comment view and counts, `post_link`; Reddit account, fill and Connect; Export states, tally and backup lists; derived Item status; Note draft; write deadlines; container capture; bot script, skill, setup, update, README; docs checks.
+- Nothing is left in code, tests or current docs (only in changelogs, research and migrations) of: `repairedParent`, `failedRuns`, `postLink`, the column `follow_ups`, the grok CLI reader and its volume folder, the connected Reddit account, `commentsKept` and `commentsTotal` as answer fields, the word `updating` as an answer, the export failure `list-changed`, the kept Note draft in the browser, `smoke/container-capture.ts`.
+- Every value of `X_READ_NOTES` has a writer today (`bot-failed` and `bot-timed-out` in `src/features/x/core/x-intake-state.ts:9`).
+- Partial: `bot/scripts/threadsift.sh` was read whole, but only parts that this slice touched were judged. The list of optional schema fields was seen only in part, because the output was cut, so fields outside this slice are not settled. The migration chain, the rollback guides and the three sentences that the script matches (`refused_with`) were seen and left to their own angles. No test was run and no throwaway database was built.

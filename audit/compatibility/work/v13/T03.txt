@@ -1,0 +1,38 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 03, hunt round 13
+
+Checked at d87f10a4, by reading the code and by comparing each named place with the entries (newest text in k8). Nothing was run.
+
+## Covered
+- H02-17 -> T03-2
+- H05-4 -> T03-2, filters in T03-1
+- H06-9 -> T03-2
+- Q10-5 -> T03-2, filters in T03-1
+- Q5-5 -> T03-2
+- U5-23 -> T03-5 (`test/x-posts.test.ts:201-212`) and T03-4 (`test/x-posts.test.ts:343-367`), both "stays"
+- Y05-6 -> T03-2
+- Y17-3 -> T03-1
+- Y27-3 -> T03-3
+- Y32-5 -> T03-2, filters in T03-1
+
+Why the places that the script marked as new are no change:
+- `src/features/item/core/thread-store.ts:43-66`: the only lines there that use the Source are `:45`, `:52` and `:62`. T03-2 names all three. The rest of `Owner`, `ownerOfItem` and `ownerOf` stays.
+- `src/features/backup/core/backup-tables.ts:36-56`: only `:36` and `:41` hold `"source"`. T03-2 names both.
+- `test/table-rows.ts:50-72`: only `:52` and `:58` hold the column. T03-2 names both. For T03-3 alone nothing changes there, because both rows already say `x`.
+- `test/x-posts.test.ts:201-212` and `:343-367`: see U5-23 below.
+
+Why the open questions are already answered:
+- Is the refusal of a thread on an Item that is not from X needed (H02-17, H05-4, H06-9, Q10-5, Q5-5, Y05-6, Y32-5)? Yes, for an edited zip. T03-2 keeps it with a condition in `parentsPresent` (`src/features/backup/core/restore-rows.ts:50`), so the column is not needed for it. The verdict stays "my choice", because the database itself then no longer refuses such a row.
+- Can the index `items_id_source` go (H05-4, H06-9, Q10-5, Q5-5, Y05-6)? No. T03-2 keeps it, because the count by Source and the X check read it. Q5-5 noticed this use too, but says that the primary key can serve the reads. The measurements in v2 show that the count by Source is about three times slower without the index.
+- Does Y17-3 or Y32-5 need a step before the three filters go? No. T03-1 says why: the build applies the migration that deletes Reddit comments before it serves.
+- Should the two tests of U5-23 go? No. The fact it calls missing is settled by the brief: refusing or surviving corrupt or hostile input stays. Restore accepts such rows today (the tables have a plain foreign key to `items`). The first test guards the split of `HOLDS_POST` and `HOLDS_CONTENT` (`src/features/item/core/holds-content.ts:5-7`). The second guards the joins in `passages` and `leftOut` (`src/features/x/core/x-check-locate.ts:111-132`), without which an article loses its text.
+
+A new search for `items_id_source`, `THREAD_SOURCES`, `ThreadSource`, the two CHECK names and SQL on `threads` and `thread_comments` in `src`, `test`, `tools`, `bot`, `docs` and `web` found no place that T03-1, T03-2 and T03-3 leave out.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

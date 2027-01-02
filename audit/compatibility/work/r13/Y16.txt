@@ -1,0 +1,119 @@
+# Y16
+
+All paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y16-1 Second half of the "one live Export" error pattern
+- Kind: removal
+- What / which older thing it serves: `ONE_LIVE_EXPORT` also matches `UNIQUE constraint failed: exports.`. Origin unknown: it has stood there since the first Export commit 706087d0. No index of today can produce that text.
+- Places: `src/features/backup/core/export-start.ts:10` (`|exports\.`). The same dead half outside this share: `src/features/backup/core/restore-upload.ts:14` (`|restores\.`).
+- Proof: SQLite writes `table.column` only for an index on plain columns. For an index on an expression it writes `index '<name>'`. `exports_one_live` is on the expression `copy_url is null` (`src/core/schema/export-tables.ts:49-51`), and `restores_one_open` is on `1` (`src/core/schema/restore-tables.ts:64-66`). The baseline form of `exports_one_live` was on `(1)`, also an expression (`migrations/0000_library.sql:195`). The only other unique key of `exports` is its autoincrement id, which no insert of the app sets. Checked on a throwaway SQLite 3.54.1 database: a second live row gives `UNIQUE constraint failed: index 'exports_one_live'`; `test/daily-copy-races.test.ts:251` asserts the same. Not checked on a real D1; D1 is SQLite too. Keep `/UNIQUE constraint failed: index 'exports_one_live'/u`.
+- Needs a step first: none
+
+### Y16-2 The stored Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: a Highlight without a place is stored as `gone` or `ambiguous`. Since d912940c (#1400) the API answers `unattached` for both, so the difference is stored, exported and restored, but nothing acts on it.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18,89`; column `src/core/schema/highlight-tables.ts:20`.
+- Proof: the readers ask only "attached or not": `src/features/item/core/highlights.ts:66`, `highlight-save.ts:39`, `highlights-page.ts:87`, `thread-store.ts:34`, `src/features/item-note/core/item-files.ts:86`, `src/features/backup/core/restore-rules.ts:63`. `highlight-anchoring.ts:76-79` only compares the value with itself to notice a concurrent change. The one reader of `gone` is `placeWithdrawn` (`highlight-places.ts:38-40`), which also needs empty `prefix` and `suffix` with `hint > 0`. An `ambiguous` row cannot look like that: `selectorHolds` (`highlight-anchor.ts:92-102`) accepts an empty prefix only at the start of the text, where the hint is 0, and the only later write of prefix and hint (`reanchoredPost`, `highlight-places.ts:129`) sets them together. So `anchorIn` can answer `gone` in both cases. A later attempt to place the Highlight again works as before.
+- Keep: the withdrawn mark itself (status not attached, empty context, hint 1). See "Looked old but stays".
+- Note: `status` then says only what `start is null` says, as the CHECK `highlights_start_when_attached` states. Dropping the whole column is a possible further step, but that is a change of model, not proven burden.
+- Needs a step first: convert stored rows once (`ambiguous` to `gone`), and take a new Export afterwards, because an older zip can hold the value.
+
+### Y16-3 Default for a stored Look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an unknown value in `instance_look` into the default. It serves rows with Styles that were removed (`library`, `broadsheet`, `workbench`, `ink`, `reading-room`).
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`), used at `src/features/access/core/instance-look.ts:12`. Outside this share; found while following `test/look-routes.test.ts`.
+- Proof: f2110d1e (#1145) says it: "An Instance or a browser that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback." 5218ebc4 (#1140) says the same about the earlier Styles. Today's build writes `instance_look` only in `initializedLook` and `writeLook`, both behind the strict `LookValuesSchema`, and a Restore leaves the table alone (`test/look-routes.test.ts:55`). `knownLook` in the same file can read the rows. It leaves an unknown value out.
+- Needs a step first: delete the `instance_look` rows whose key or value is not in `LOOK_SETTINGS` (old keys `font`, `accent`, `density`, `hyphenation`, `justify` can also be there), or choose a Style again and delete the old keys.
+
+### Y16-4 Moving a browser's own Look to the Instance (`/api/settings/look/initialize`)
+- Kind: unsure (leaning to removal)
+- What / which older thing it serves: when the Instance has no value for a Look setting, a browser sends the one in its cache. Before 2c719f20 (#940) the Look lived only in the browser, and this step moved it over.
+- Places: `test/look-routes.test.ts:43-53`. The chain behind it: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `web/src/look/look-api.ts:21-26`, `web/src/look/look-queue.ts:43-49` (`initialized`) and the `missing`/`filled` part of `firstRead`, `look-queue.ts:187-207`.
+- Proof so far: with today's build a browser that opens the Instance for the first time has an empty cache, so the case in the test title does not happen. Each pick goes into the queue before it goes into the cache (`web/src/look/use-settings.ts:119-126`), and the pick waits in `threadsift.look-pending.*` until the Instance takes it. `firstRead` skips a setting with a waiting pick.
+- Why unsure: two cases of today's build still reach it. (a) The owner starts a new database at the same address, and his browser still holds the old cache. (b) The browser could not store the waiting entry, the PATCH failed, and the page was reloaded. Without the step this browser should still show its cached Look, because `firstRead` adopts only values that the Instance has; the other browsers would show the default until the next pick.
+- Needs a step first: open Settings and choose each Look setting once, so the Instance holds all four.
+
+### Y16-5 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: the answers to "start a Restore" and "Restore status" carry the part size, which is one constant that the web app and the server share. The field matters only when the page and the server come from different builds with different sizes.
+- Places: `test/restore-upload.test.ts:66-77`; `src/core/contract/restore-contract.ts:245,281` and the second parameter of `partsOf` at `:283`; `src/features/backup/core/restore-state.ts:133`, `src/features/backup/core/restore-upload.ts:17,45`, `src/features/backup/http/restore-routes.ts:183`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111,113`.
+- Proof: d912940c removed the column `part_bytes` and made the size the constant `RESTORE_PART_BYTES`. It kept the field "because the browser cuts the zip with it", but the browser already uses the constant before any answer arrives: `partsOf(file.size)` at `web/src/settings/restore-upload.ts:69`. The server never uses another size (`partLength`, `restore-contract.ts:287`) and refuses a part of any other length (`restore-upload.ts:69`, `PART_CAP` in `src/http/access.ts:47`).
+- What he loses: someone who scripts an upload reads the size from the docs instead of the answer. The route texts that name `partBytes` (`restore-route-text.ts:93`, `restore-routes.ts:63,99,108`) must then name the number.
+- Needs a step first: none; finish or cancel a running upload, and reload open tabs.
+
+### Y16-6 Names of removed Look settings in a test
+- Kind: removal
+- What / which older thing it serves: the test that a wrong Look choice is refused uses the removed Style `library` and the removed keys `font` and `density`, and its title speaks of what "this release does not have".
+- Places: `test/look-routes.test.ts:27-32`.
+- Proof: 5218ebc4 (#1140) removed these names and made their refusal a documented break (`CHANGELOG.md:10`). The refusal itself is the general rule of `z.strictObject` and `z.enum` in `src/core/contract/look-contract.ts:31-40` and stays. Keep the test with made-up names, and keep its check that a valid Theme beside a wrong key is not stored.
+- Needs a step first: none
+
+### Y16-7 "A patch release never carries a migration"
+- Kind: removal, my choice
+- What / which older thing it serves: no particular build. The release tool refuses a patch release when a migration file changed since the newest stable release, so that a copy can follow a tag such as `1.4` without a change of its database.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:116-122`, the patch text in `:130`, `:164-176` (the second half of `check`); `migrationChanges` and `fetchTag` in `tools/release-git.ts`; `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: no stable release exists (no `v*` tag), so the rule has never applied, and `check` returns before it for every version below 1.0.0 (`tools/release.ts:164`). It protects only copies that move from one release to a later one.
+- What he loses: the promise that following `1.4` never migrates the database, and with it an easy step back within one minor version. The rest of the tool stays: one version in all files, a rising version, the changelog cut.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/item/core/highlight-places.ts:36-48` (`WITHDRAWN_HINT`, `placeWithdrawn`): migration 0002 writes this mark for old Reddit Highlights, but today's build writes it too. When X removes a quoted post, `heldBySource` can answer `start: null` (`src/features/x/core/x-passage-highlights.ts:152`), and `reanchoredPost` stores the mark.
+- `src/features/item/core/thread-removal.ts:17-35` (`latestThreadMoved`): two generations of one thread are a current state, while the Digest still covers the earlier one.
+- `src/core/waiting-links/waiting-rows.ts:221`: a deleted token leaves its id in `waiting_links`, because the column has no foreign key, and `dueAgain` can carry a link past its 25 hours. Both branches are reachable.
+- `src/core/waiting-links/waiting-rows.ts:65`: the `null` day start in `tryBegun` is right, because a try by hand starts a new day.
+- `src/features/backup/core/restore-undo.ts:50-51` (`units`): nobody shows the count, but the cursor must change with each step so that a second run of the same step is refused.
+- `test/restore-rows.test.ts:64` (rows left out of a Restore): a check of invalid input, not support for an old zip.
+- `src/targets/node/codex-protocol.ts:11-31,204-210` (optional `tool_mode` and `display_name`, `additional_tools`, unknown items counted as foreign): the owner installs the Codex CLI himself in any version (`docs/guides/providers.md:67`), so its output varies today.
+- `src/core/contract/highlight-contract.ts:76-80` (`selector-mismatch`): the Reader uses the code to tell this 400 from others (`web/src/data/keeping-api.ts:46`).
+- `web/src/reader/reader-text.ts:93` (`older`): a stored Digest of an earlier text is a current state (`src/core/contract/comment-view.ts:85-92`).
+- `web/src/reader/reader-text.ts:20,77-81` (`READER_STALE`, `commentsReadLabel` with `undefined`): a failed reload, and a supplied Digest, which has no count of read comments.
+- `tools/release.ts:82-87,164` and `FIRST_STABLE`: the first release is still ahead, and the Extension goes to the stores alone until then. It becomes dead with the tag v1.0.0.
+- `tools/release.ts:131` (the bot keeps its own number): the bot has its own releases today.
+- `tools/checks/test-network-guard.ts:12,74` (`refusedHosts` on the function): the setup file can run again in one process.
+- `smoke/document-checks.ts:16` (`/index.html` answers 307): both targets answer it today; the container does it on purpose (`src/targets/node/web-routes.ts:38`).
+- `extension/package.json:9,13` (`--mv3`): selects the Manifest V3 build for Firefox; `tools/extension-package.ts:37` packages with it.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/web/src/frame/page.css`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/style-parts.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-embed-address.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-removal.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-file-places.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-rows.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-list-actions.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/provider-saved.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-upload.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/test-network-guard.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/PagesMenu.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Command.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PasteBox.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/jobs.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTask.tsx`: read
+- `~/.cache/threadsift-compat/src/extension/package.json`: read
+- `~/.cache/threadsift-compat/src/tools/release-publish.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/capture-page.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderNotices.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderBody.tsx`: read
+- `~/.cache/threadsift-compat/src/test/look-routes.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/bot-token-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-items.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/zip-directory.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-undo.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/render.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/document-checks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/opening-reads.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/filled.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts`: read

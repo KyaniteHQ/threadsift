@@ -1,0 +1,129 @@
+# Y49
+
+### Y49-1 The refusal `other-build` and the column lists in the Export manifest
+- Kind: removal
+- What / which older thing it serves: The manifest names the `columns` and `optional` fields of each table only so that Restore can recognise a zip of another build that has the same newest migration. That recognition has its own code and its own texts.
+- Places: `src/features/backup/core/export-format.ts:29-30` (`TableEntrySchema.columns`, `.optional`), `:143-159` (`sameNames`, `tableOfOtherBuild`), `:193` (`...layoutOf(table)`); reader `src/features/backup/core/restore-check-unit.ts:32-39` and the `other-build` half of `:116`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107` and `OTHER_BUILD_HELD`; `test/restore-check-variants.ts:138`; `docs/architecture/export-backup-and-restore.md:36`
+- Proof: `tableOfOtherBuild` is the only reader of the two manifest lists, and one build always writes the lists it compares with. Added by b18827cf ("refuse a zip of another build"). After the removal, `columnsVerdict` (`src/features/backup/core/restore-registry.ts:204-208`) still refuses every record with an unknown or missing column (`unknown-column`, `missing-column`), and `readManifest` still refuses another migration. Two cases are no longer noticed: a table without records, where nothing can go wrong, and a zip of a build that did not write an `optional` field at all. `layoutOf` and `TableLayout` stay only as long as `buildLayout` (Y49-3) does.
+- Needs a step first: none for stored data. `ManifestSchema` is not strict, so a zip that still holds the lists is read.
+
+### Y49-2 `DATABASE_IS_OF_THIS_BUILD`: a Daily copy by a build older than the database
+- Kind: removal
+- What / which older thing it serves: Deploy overlap and rollback. It stops an old Worker or container from starting or completing a Daily copy on a database that a newer build has migrated.
+- Places: `src/features/backup/core/copy-upload.ts:10`, `:48` (last part of `holds`); `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:24`, `:73`; test "is not counted as good, and starts no other, by a build that is older than the database" in `test/daily-copy-races.test.ts`
+- Proof: Both targets apply every migration of their build before they serve (`src/targets/worker/migrate.ts:60`, called at `handlers.ts:32`; `applyMigrations` in `src/targets/node/database.ts:49`). So with one build the condition is always true, and only a newer build makes it false. The rest of `holds` (`thisRun`, state `ready`, `copy_state` `open`) and its `rebuild` stay: a run that changed or was replaced needs them.
+- In the overlap: an old Worker could finish a copy and mark it good although the new build cannot restore it. The owner updates while no Export or Daily copy runs.
+- Needs a step first: none
+
+### Y49-3 `copy_layout` as a hash of the build (`buildLayout`)
+- Kind: removal, my choice
+- What / which older thing it serves: The hash of newest migration, `EXPORT_FORMAT` and table columns makes a copy of an earlier build not count as today's copy, and ends a copy that another build started. It serves every future update, no particular old version.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`), `:129-135` (`TableLayout`, `layoutOf`); `src/features/backup/core/daily-copy-rules.ts:12-18` (`NEWEST_MIGRATION`, `currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:75`, `:80`; `src/core/schema/export-tables.ts:44`; test "is not finished by another build than the one that started it" in `test/daily-copy-races.test.ts`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: Within one build the hash is a constant, so comparing it can fail only for a run of another build or for the value `""`. He loses this: after an update with a new migration, the bucket can hold no copy that the new build restores until the next daily round.
+- Keep: the value `""`, which `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112-117`) writes when a Restore starts, and the check `ne(copyLayout, "")` in `src/features/backup/core/daily-copy-status.ts:44`. Today's build needs that mark, so a plain flag must replace the column. The `inBucket` check at `daily-copy-rules.ts:35` also stays, because the owner can change the bucket.
+- Needs a step first: a schema change, so do it with the new baseline
+
+### Y49-4 `migration: null` in the Export manifest
+- Kind: removal
+- What / which older thing it serves: A dead fallback for a database without any applied migration. Origin: the first Restore (ee2b375f).
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`migration?.name ?? null`); the same null in `src/features/backup/core/restore-check.ts:24` and `:52` (`migration === null ||`), `restore-check-unit.ts:22`, `:28`, `:49`, `:74`, `:98`, `restore-job.ts:34`, `:54`, `:58`
+- Proof: Both targets write a row in `d1_migrations` for each migration before any request or job runs (places in Y49-2), and the first one creates the tables that an Export reads. So `max(name)` is never null, and no Export can write null. Restore refuses a null anyway; afterwards the schema refuses it as `format`.
+- Needs a step first: none
+
+### Y49-5 `xReader.details`
+- Kind: removal
+- What / which older thing it serves: A reader path that nothing can call. I found no older version that it serves.
+- Places: `src/features/x/core/x-source-reader.ts:59`; the interface that demands it, `src/features/source/core/source-reader.ts:21-33` (`details` required beside an optional `read`)
+- Proof: The only call of `details` is `src/features/fetch/core/fetch-read.ts:52`, and line 48 returns first when the reader has `read`. `xReader` always has `read`. If `SourceReader` is a union of "has `details`" and "has `read`", the stub goes.
+- Needs a step first: none
+
+### Y49-6 The `kind` test of a fetch job's bot task
+- Kind: removal
+- What / which older thing it serves: A condition that is always true. I found no older version that it serves.
+- Places: `src/features/ai/core/bot-task-rows.ts:37-41` (`hasRunningTask`, `task.kind === kind`), `:43-47` (`latestTaskTimedOut`, `${aiTasks.kind} = ${kind}`); the only callers, `src/features/x/core/x-intake-state.ts:9`, `:13`
+- Proof: Both functions are called only with the id of a fetch job and with `X_INTAKE_TASK`. The fetch handler starts AI tasks only through `xIntakeKind` (`src/features/x/core/x-source-reader.ts:64`), so a fetch job has no task of another kind. Keep the `executor` filter in `latestTask`, because a Digest job can hold both model and bot tasks after a change of Provider.
+- Needs a step first: none
+
+### Y49-7 Doc line on `kindForBot`
+- Kind: removal
+- What / which older thing it serves: The installed Grok Bot skill, which does not know the kind `tidy`.
+- Places: `docs/architecture/ai-tasks-and-providers.md:36`; code `src/features/ai/core/bot-task-kinds.ts:25-27`, used at `ai-task-read.ts:38` and `bot-task-send.ts:62`
+- Proof: The line itself gives the installed skill as the only reason. Roadmap item 3 plans to teach the skill `tidy` and drop the function.
+- Needs a step first: release the skill that knows `tidy` and update the owner's Grok Bot
+
+### Y49-8 Doc words "because that would be the removed Pins"
+- Kind: removal
+- What / which older thing it serves: The reason names a feature that no longer exists.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence
+- Proof: `migrations/0002_one_digest.sql:123` drops the table `pins`, and no code in `src/`, `web/` or `extension/` and no other doc names the feature. (The words `pin`, `pins` in `test/bot-script-contract.test.ts:137-160` are a made-up sample script.) The fact before it (an old name can come back, and the next Tidying joins it) is current and stays.
+- Needs a step first: none
+
+### Y49-9 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: A second way into the share route, with the fields in the query. Nothing of today's build creates such an address.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`); `src/features/paste/http/share-fields.ts:10-12`; `src/features/paste/http/share-trust.ts:9` (`method === "POST"`); `test/openapi.test.ts:124`; `smoke/document-checks.ts:17`
+- Proof: `web/public/manifest.webmanifest:22-27` declares `POST`, and did so from the first version (9bc35fc5), so no installed app of an older build sends GET. That commit lists GET on purpose among the arrivals that write nothing and only fill the paste box. Not established: whether anything outside sends it, such as a link the owner made himself, or a sign-in page in front of the Instance that returns to `/share` by GET. Without the route such a visit gets a refusal in place of the library.
+- Needs a step first: the owner says whether he uses such a link
+
+## Looked old but stays
+- `src/features/backup/core/export-format.ts:15` `EXPORT_FORMAT = 4`: only refuses a mismatch and starts no conversion. Its use inside `buildLayout` goes with Y49-3.
+- `src/features/backup/core/export-format.ts:110-117` `storedFileOf`, `pass > EXPORT_CHANGE_PASSES`: today's change passes write these folders, and the limit handles a forged one.
+- `src/features/backup/core/export-format.ts:28-30` the word `optional` in `BACKUP_TABLES`: the open-work fields are left out of a record when an Item has no open work. Only the copy in the manifest is burden (Y49-1).
+- `src/features/backup/core/restore-lines.ts:17-21` `withoutPrototype`: hostile input.
+- `src/core/contract/file-keys.ts:60-63`, `:100-104`, `:191-201` temporary names: a container that dies during a write leaves such a file today.
+- `src/core/contract/file-keys.ts:18-23` the two roots `items` and `objects`: a fetch writes the first, a Restore the second.
+- `src/core/contract/file-keys.ts:145-147` `isSweptKey`: an alias of `itemFileOf(key) !== null`, which is style only. The filter keeps the sweep off names that the app did not write.
+- `src/features/ai/core/bot-task-rows.ts:60` `task.jobId === null`: the task of Verify has no job.
+- `src/features/ai/core/bot-task-rows.ts:101-103` `replacedBotWrites`: a change of the bot's address or key.
+- `src/features/catalog/core/tidy-kind.ts:117` `digest ?? 0`, `title ?? ""`, `topicId ?? 0`: Items without a Digest or Topic.
+- `src/features/catalog/core/tidy-kind.ts:180-184` more task rows than attempts: an answer that went stale under a change of the reading language.
+- `src/features/source/core/source-reader.ts:33-34` `closing`, `gaveUpNote`: used by the GitHub reader and the X reader.
+- `web/src/store/known-items.ts:17-23` `newerCopy`: answers that arrive out of order.
+- `test/hostile-text.ts:27-33`, `test/export-restore-fixtures.ts:17` Obsidian syntax: the Obsidian copy is gone, but the notes in the Export zip still escape this syntax (`docs/architecture/export-backup-and-restore.md:7`).
+- `tools/git-hooks/install-hooks.sh:8-25` `ours`: replaces the hook after each change of the hook script.
+- `.codex/config.toml:2` `IMPECCABLE_*`: the repository's copy of the skill is gone (5a4f4fcb), but AGENTS.md still asks for the installed one, which is outside this repository. I could not check that it still reads all four names.
+- `README.md:5` "v1 is not released": true today; roadmap item 5 removes it.
+
+## Files
+- `~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed-cut.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-settle.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-run.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/known-items.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/scope-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/saved-dates.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-passage-race.ts`: read
+- `~/.cache/threadsift-compat/src/test/fitted-digest.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/name-identity.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsBody.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-marker.css`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/install-hooks.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts`: read
+- `~/.cache/threadsift-compat/src/README.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts`: read
+- `~/.cache/threadsift-compat/src/test/hostile-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasting-tab.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/encoding.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/arabic.json`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-3-sepia.svg`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/.codex/config.toml`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ChangeOwnerKeyForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SearchField.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-search.ts`: read

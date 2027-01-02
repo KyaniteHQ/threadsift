@@ -1,0 +1,113 @@
+# H01
+
+### H01-1 Migration chain 0000 to 0008 instead of one baseline
+- Kind: removal
+- What / which older thing it serves: Eight steps after `0000_library.sql` rebuild, convert and empty tables of older databases. They drop Reddit accounts, OpenRouter settings, proposals, Topic pages and Vault data, rewrite the token scope `digest` to `change`, and close open Exports and jobs.
+- Places: `migrations/0001_daily_copy.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta/`; conversions in `migrations/0002_one_digest.sql:1-161`, `migrations/0004_waiting_links.sql:1-5`, `migrations/0006_tidy.sql:1-7`, `migrations/0007_agent_change.sql:1-13`, `migrations/0008_highlight_note.sql:1-7`; tests `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary`)
+- Proof: An empty database has no row for any of these `UPDATE`/`DELETE`/copy statements, and only the final schema matters to today's build. I applied all nine files to an empty database: they run, and the result is one fixed schema. The four tests build a library from before a given step and check its conversion. The runner (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts:22-46`) stays. `tools/checks/migration-dry-run.ts` is a general tool for the next migration; its `--seed` mode needs at least two migration files to mean anything.
+- Needs a step first: every Instance of the owner must have applied 0008. Then rewrite its `d1_migrations` rows to name the new baseline, or the runner would try to create existing tables. Make a fresh Export afterwards, because an Export names its newest migration (`src/features/backup/core/export-format.ts:161`).
+
+### H01-2 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Comment rows of Reddit threads, from the time Threadsift read Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `migrations/0000_library.sql:744`, `migrations/meta/*_snapshot.json`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so the column type allows no other value, and the parent table already has `threads_source_check` = 'x' (`migrations/0002_one_digest.sql:170`). The Reddit reader returns `content: null` and never a thread (`src/features/reddit/core/oembed-details.ts:53`). `0002_one_digest.sql:153` deleted the old rows. Afterwards the CHECK itself refuses `reddit`.
+- Needs a step first: none for the rows (0002 deleted them). The CHECK changes with the baseline of H01-1 or with a table rebuild.
+
+### H01-3 "Unreadable" scopes of an agent token
+- Kind: removal
+- What / which older thing it serves: A token row whose stored scopes are not a list of today's scope words, such as the earlier scope `digest` or a scope of another build. The token is listed with a special shape and a repair text, and works as a token with no scope.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/core/contract/access-wire.ts:102-104` (`TokenSchema` and `CreatedTokenSchema` become one), `src/features/access/core/tokens.ts:43-54,65-67,222` (`scopesOf`, `createdOf`, `?? []`, the report `token-scopes-unreadable`), `src/features/access/http/access-contract.ts:204` (API text), `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201` (`scopesNone`), `test/token-scopes.test.ts:255-286`
+- Proof: The only writer of the column is `createToken` (`tokens.ts:84,94`), which stores `JSON.stringify` of scopes that `ScopeListSchema` checked (`access-wire.ts:85`). No Restore code names the table `agent_tokens`. So today's build can never read a value that fails. Afterwards a strict parse throws on a damaged value.
+- Needs a step first: every Instance has applied `0007_agent_change.sql:13`, which rewrites `digest` to `change`. Check the token list in Settings for "its scopes can't be read" and revoke such a token.
+
+### H01-4 Default for an unknown stored look value
+- Kind: removal
+- What / which older thing it serves: A row of `instance_look` that holds a Style, Theme or width of another build, for example a Style that was removed. It is shown as the default.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch `parsed.success ? … : LOOK_SETTINGS[key].default`), caller `src/features/access/core/instance-look.ts:11-13`
+- Proof: Both write routes take only `LookValuesSchema`, a strict object of today's option ids (`look-contract.ts:40`, `src/features/access/http/look-routes.ts:31,41`); `test/look-routes.test.ts:27-38` proves that an unknown Style answers 400 and stores nothing. A missing row is a separate branch (`stored === undefined`) and stays. Afterwards a strict parse refuses an unknown value.
+- Needs a step first: on each Instance, pick the look once in Settings or delete rows of `instance_look` whose key or value is not in `LOOK_SETTINGS`.
+
+### H01-5 Per-setting rescue of a cached look in the browser
+- Kind: removal, my choice
+- What / which older thing it serves: The browser entry `threadsift.settings` and the waiting choices `threadsift.look-pending.*`, when they hold an option id or key that only another build had. The unknown one is skipped and the others are kept.
+- Places: `web/src/look/look-storage.ts:24-32` (`cachedValues`, the `safeParse` per key), `web/src/look/look-storage.ts:87-93` (`choiceNamed`), `design/system/settings.ts:40-51` (`withKnown`, `parseStored`), the inline script in `tools/theme-script.ts:21`
+- Proof: Today's build writes only ids of its own table into these entries (`cacheChoices`, `storeChoice`). Only a browser that used another build can hold an unknown id. A missing key is a current case (first visit, or a cache with only some keys), and so is an unreadable entry, so the fallback to the default stays for those.
+- Needs a step first: none. What he loses: after a later removal of an option, a browser that still caches it needs one clear of its site data, or the whole cached look falls back to the defaults, depending on how the strict parse is written.
+
+### H01-6 Reading an AI task of an unknown kind or with an unreadable context
+- Kind: removal
+- What / which older thing it serves: An open Grok Bot task that another build created, with a kind that is gone or a context of another form. The read answers `unsupported-task`.
+- Places: `src/features/ai/core/ai-task-read.ts:22,32-34` (`unsupported`), `src/features/ai/http/ai-task-routes.ts:28,70-71`, `src/features/ai/core/bot-task-answering.ts:25,59,83-87` (`describe` returning null, `context: unreadable`), `src/features/ai/core/bot-task-kind.ts:89-93`, `src/features/ai/core/bot-task-kinds.ts:21-23` (`isWorkKind` on a free string), `test/bot-task-route.test.ts:128-140` (kind `topic_proposals`)
+- Proof: `describerOf` covers every kind that today's build sends: the work kinds, `x_intake`, and the sample for any other purpose. Each context is the `JSON.stringify` of the value that the same schema reads (`bot-task-kind.ts:34`). So `described === null` needs a task from another build. `unsupported` in `src/features/ai/core/bot-answer.ts:46` and `src/features/x/core/x-intake-answer.ts:100` stays: a bot can send an answer to the wrong one of the two routes. The closed-task test row only proves 409 for a kind that is gone, and 409 comes before the kind is looked at.
+- Needs a step first: deploy when no Grok Bot task is open, or let the open ones run past their deadline.
+
+### H01-7 Kinds that are gone in the bot's skill, and the Tidying sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: The installed older skill, which refuses a kind it does not know. The skill also still lists three kinds that Threadsift no longer has.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), callers `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`); `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`; the exception sentence on `BOT_ADDRESSES` in `AGENTS.md:46`
+- Proof: Today's work kinds are `digest`, `related_pick` and `tidy`. `0002_one_digest.sql:97` deleted the tasks of the other kinds, and nothing in `src/` creates one. The docs name the installed skill as the only reason for `kindForBot`. This is a lead of roadmap item 3; the rest of that chain is outside this slice.
+- Needs a step first: release a bot whose skill names `tidy`, and check that the installed bot runs it before `kindForBot` goes.
+
+### H01-8 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: The earlier Worker build, which pointed both names at their Node files with an alias (added in `2effa494`, last in `77519df1`).
+- Places: `package.json:36,51`, `pnpm-lock.yaml:220,265`, `docs/architecture/fetchers.md:21` (says that the Worker build still does this)
+- Proof: `3e2dc7b1` removed the alias with the old build. Today no source, config or tool file names either package; `git grep` finds only `package.json`, the lockfile and that doc line. `defuddle` brings its own `turndown` as an optional dependency, which brings `domino` (`pnpm-lock.yaml:6059,7638-7640`).
+- Needs a step first: none. After the removal run the Worker test that reads an article, because pnpm must still install the optional dependency. I did not run it.
+
+### H01-9 Guards for the deleted prototype
+- Kind: removal, my choice
+- What / which older thing it serves: `design/prototype`, which `d320395e` deleted (34 files). Only untracked copies of its saves in a checkout can still match.
+- Places: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22` (`PRIVATE_FILES`), `test/dev-server-files.test.ts:18`, the first sentence under "Data and private values" in `AGENTS.md:88`
+- Proof: No tracked file lies under `design/prototype`, and no code, tool or doc reads it. The lines protect data files that no part of today's repository makes or uses. What he loses: git, the image build and the dev server no longer hide those files if they are still there.
+- Needs a step first: move or delete `design/prototype/data.json` and `design/prototype/img/` in every checkout. They are real saves and must never reach a commit.
+
+### H01-10 Design checker exception for a rule that moved
+- Kind: removal
+- What / which older thing it serves: The `.md blockquote` rule when it was still in `design/system/components.css`.
+- Places: `.impeccable/config.json`, the `side-tab` entry with `"files": ["design/system/components.css"]`
+- Proof: `design/system/` holds no `blockquote` rule and no left border today; `5218ebc4` took it out. The rule is now in `web/src/reader/post-text.css:70`, which the entry does not name. So the entry waives nothing that exists.
+- Needs a step first: none
+
+### H01-11 CSS that only the earlier Styles and forms needed
+- Kind: removal
+- What / which older thing it serves: `--highlight-flash`, the colour of a flash that is no longer drawn, and `.field-area`, a form class that no component sets any more.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24` (`--highlight-flash`); `web/src/frame/page-parts.css:57,70` (`.field-area` inside `:is(…)`)
+- Proof: `git grep` finds the variable only at its four definitions, and the class only in those two selectors. The last use of the variable went with `b3a62fcb`, the last element with the class with `623d12bd`. `.field` in the same selectors stays.
+- Needs a step first: none
+
+### H01-12 Default of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: Digest rows that existed before the column was added. SQLite needs a default to add a `NOT NULL` column to a table that holds rows.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`.default(sql\`'[]'\`)`), its `ALTER TABLE` in `migrations/0002_one_digest.sql`
+- Proof: The insert of a Digest (`src/core/digest-state/digest-stored.ts:145`) gets its row from `src/features/digest/core/digest-writes.ts:22-35`, which always sets `fromComments`, and a supplied Digest sets `[]` itself (`digest-publish.ts:108`). Nothing of today's build relies on the default.
+- Needs a step first: none for the data. Change it together with the baseline of H01-1. Two test seeds then have to name the column: `test/digest-placed.test.ts:28` and `test/tidy-opening.test.ts:33`.
+
+## Looked old but stays
+- Item failure reasons `timeout` and `network`: `src/features/item/core/settle.ts:87-93` writes them when a retryable fetch fails and the Item holds no content.
+- `0002`-era words in `EXPORT_FAILURES` such as `replaced`: written today by `src/core/export-runs/export-state.ts:63` and `src/features/backup/core/export-job.ts:97`.
+- Comment kind `more`: written for an X thread with missing replies (`src/features/source/core/thread-parse.ts:82`).
+- `thread_comments.score`: the likes of an X reply (`src/features/x/core/x-thread.ts:126`), used to order comments.
+- `ai_tasks.status`: the HTTP status of a refused webhook to the Grok Bot (`src/features/ai/core/bot-task-send.ts:45`).
+- Source `reddit`: a Reddit link is saved with its title, and the owner can paste its text (`src/features/item/core/pasted-text.ts:91`).
+- Fetch result `redirect-stopped`: the default name for a stopped redirect (`loggedFailureOf` in `src/core/kernel/fetch-guard.ts`).
+- Following a `<meta>` refresh (`src/core/kernel/meta-refresh.ts`): for today's short links of outside services.
+- `autoComplete="username"` in `web/src/kit/OwnerKeyField.tsx:29`: today's password managers need it.
+- Redirect of `/index.html` (`src/targets/node/web-routes.ts:38`): an address of today's build, not of an earlier one.
+- `.output` in `.dockerignore` and `extension/.gitignore`: today's build folder of the Extension.
+- `.wrangler` in `.gitignore` and `.dockerignore`, and the `WRANGLER_*` variables in `tools/`: the Cloudflare tools of today still contain and read these names.
+- `.pre-commit-config.yaml` in `.gitignore` and `.dockerignore`: `devenv.nix` still uses `git-hooks.hooks`, which makes the file.
+- `.amp/` in `.gitignore`, `.agents/setup`, `.agents/resume`: today's Amp setup (`docs/architecture/development-environment.md:74`).
+- `.git-blame-ignore-revs`: names a commit of this history; it serves reading the history, not an older build.
+- The rollback in `tools/live-deploy.sh`: it puts back the previous Worker after a failed deploy and refuses when a migration is newer. This is a general release mechanism, not support for one particular build.
+- `turndown` inside `defuddle`: today's article reader uses it; only the direct entries in `package.json` are left over (H01-8).
+
+## Covered
+- All 67 commits of the slice, `7286e058` (2026-11-04) to `f51f3c36` (2026-11-07), each with its full message. For each breaking change, rename, replacement and removal in them I looked for the old side in today's tree at `d87f10a4`.
+- Database: I applied all nine migrations to an empty in-memory database without an error, and read the final tables, indexes and triggers against the schema modules.
+- Read in full: the schema modules, the job, Digest state and fetch modules, settling, publishing and search of an Item, the source and Reddit readers, the look contract, sessions, and the repository's root configuration.
+- Partial: I did not read these in full, only searched them for the names and words of the slice: the web app, the Extension, the Grok Bot files, backup and Restore, `src/core/contract`, the Node and Worker targets, the tests and the docs. An old side there that shares no name with the commit messages could be missing. About half of `src/core/kernel` was read.
+- CSS: a script compared every class and custom property with the code. It matches parts of words, so a dead class whose name is part of another word would not show.
+- Seen but not settled, because their commits are outside this slice: the checks of a daily copy for "another build" (`test/daily-copy-races.test.ts:187,205`).
+- No test was run, no copy of the tree was made, and nothing outside this folder was changed. No search ended with an error; some long outputs were cut and read only in part.

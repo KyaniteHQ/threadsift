@@ -1,0 +1,134 @@
+# H07: commits a155b0fb (25 Nov 2026) to 531c9039 (27 Nov 2026)
+
+### H07-1 Items stored under an older YouTube address
+- Kind: removal
+- What: looks for Items whose `normalized_url` was written before 72853412 (1 December) gave every YouTube spelling one address. It picks the exact key first, else the oldest Item stored under another spelling.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:48` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, the `addresses` list of `Naming` (`:14`, `:101`), `:130` `firstStored`. Callers: `src/features/paste/core/links-held.ts:21`, `save-link.ts:98` and `:242`, `page-save.ts:68` with its second `storedLinkRefusal` on the stored key (`:71`), `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63` and `:95`. Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122` ("hold the next Item that an address names ..."). Doc: `docs/architecture/speed.md:35`.
+- Proof: the message of 72853412 says "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Today a saved Item's key comes from `parseLink` (`save-link.ts:242`, `page-save.ts:68`), which writes the one address, and `normalized_url` is unique. So `storedLink(db, a)` equals `parseLink(a)`, and each lookup becomes an equality on `normalized_url`. I ran `parseLink` twice on 9 YouTube spellings: 8 gave the same key again. The ninth is a malformed query (`m.youtube.com/watch?t=1&??v=abc`), which changes at the second pass; after the removal such a link only names its own key. The short-link half (`aliasedItemsRead`, `kind: "alias"`) is current and stays.
+- Needs a step first: yes. In each Instance, find the Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, and rewrite the key. Where two Items then share one key, the owner must choose or merge them, so that no Note or Highlight is lost.
+
+### H07-2 Second `parseLink` on a stored key
+- Kind: removal
+- What: `spellingOf` and `capturesItem` normalise the stored `normalized_url` again before they compare it, so that a key in an older spelling still matches.
+- Places: `src/core/contract/link-place.ts:14` (`=== parseLink(normalizedUrl).normalizedUrl` becomes `=== normalizedUrl`); `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`).
+- Proof: same reason as H07-1. A key that today's build writes is already the output of `parseLink`. The half in `link-place.ts` came with 72853412, the half in `captured-page.ts` with f62944a4. `capturesItem` is used by the Restore rules (`src/features/backup/core/restore-rules.ts:12`): after the change a zip whose key is not in today's form is refused for its captured page.
+- Needs a step first: the key conversion of H07-1, then a fresh Export.
+
+### H07-3 Letters and letter case in a comment id
+- Kind: removal
+- What: `CommentId` takes letters and lower-cases them, for Reddit's base-36 comment ids. The stored thread has only X replies now.
+- Places: `src/core/contract/comment-id.ts:5-9` (`[A-Za-z\d]`, `.toLowerCase()`); users `src/core/contract/digest-schema.ts:19` and `:25`, `highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`. `StatusIdSchema` in `src/core/contract/x-wire.ts:11` is the form that is left.
+- Proof: c41ba5df added the lower-casing "because Reddit's base-36 ids ignore case" and says "X reply ids are digits, so they keep their value". `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the `threads` CHECK allows only that. The one other stored id is `more_<n>` (`src/features/source/core/thread-rows.ts:18`), which `CommentId` refuses already. An id with letters can match no stored reply; digits-only refuses it earlier, with 400 instead of a miss.
+- Needs a step first: check that no stored Highlight or Digest names a comment id with letters (a Highlight on a former Reddit comment). Delete or convert those first.
+
+### H07-4 The number 29 as the limit of an id
+- Kind: unsure
+- What: `COMMENT_ID_MAX = 29` is the old limit of 32 less the three characters of Reddit's `t1_`.
+- Places: `src/core/contract/comment-id.ts:3`; `src/core/contract/x-wire.ts:9` `X_STATUS_ID_MAX`.
+- Proof: de5a7793 says "`COMMENT_ID_MAX` stays 29, the bound every stored id had before (32 less the prefix)". A limit on sent ids is still needed; only the value and the shared constant come from the old form. With H07-3 one constant beside `StatusIdSchema` is enough.
+- Needs a step first: none
+
+### H07-5 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What: the CHECK still allows comments of a Reddit thread, which no build stores now.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` (`listed(["reddit", "x"])`, typed by hand instead of `THREAD_SOURCES`); its copy in the migrations and the snapshot; the half sentence "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`.
+- Proof: `threads_source_check` in the same file (`:33`) allows only `x`, and the column type is `THREAD_SOURCES`. The doc gives the cost of a table rebuild as the only reason. The single baseline removes that reason.
+- Needs a step first: part of the baseline change. No `thread_comments` row with source `reddit` may be left.
+
+### H07-6 Column `items.reading_progress`
+- Kind: removal
+- What: the reading position of an older build. Always null today.
+- Places: `src/core/schema/item-tables.ts:18-19` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30` `readingProgressColumn`, `:54`, `:65` `items_read_at_end_check`; `src/features/item/core/item-revision-triggers.ts:8` `READING_COLUMNS` (only `opened` stays); `src/features/backup/core/backup-item-table.ts:31` `leftOut`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`.
+- Proof: no writer in `src`; the migration 0002 sets every value to null (`migrations/0002_one_digest.sql:212`). The test says "no code writes the column and no Export holds it". The doc says that it stays only because a table CHECK names it and `items` is never rebuilt. A search over `src`, `web`, `tools` and `test` finds only the places above and one old-row test.
+- Needs a step first: part of the baseline change. The existing databases need the column gone without the cascade that a dropped `items` table runs, so copy into a database made from the new baseline.
+
+### H07-7 Chain of migrations 0000 to 0008 with their tests
+- Kind: removal
+- What: nine files, of which 0002, 0004, 0006 and 0007 also convert or close rows of an older build.
+- Places: `migrations/0001_daily_copy.sql` to `0008_highlight_note.sql`, `migrations/meta`; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, and the parts of `test/migration-fixtures.ts` that only they use.
+- Proof: an empty database needs only the final schema. Item 1 of the roadmap plans the baseline. Of this slice, the table names, `thread_comments_id` and the two date indexes of de5a7793 belong in the baseline, because current queries and rules use them.
+- Needs a step first: every Instance is on 0008, a fresh Export restores, then its migration records are rewritten.
+
+### H07-8 Opening statements of a migration that guard running work
+- Kind: removal, my choice
+- What: the rule that each migration refuses during a Restore, ends open Exports with their jobs and empties `library_changes`. It protects work that an older build started.
+- Places: `docs/architecture/database-and-search.md`, section Migrations, first bullet; `docs/architecture/export-backup-and-restore.md:38`; the statements at the top of `migrations/0002_one_digest.sql`, `0004_waiting_links.sql`, `0006_tidy.sql`, `0008_highlight_note.sql`; the cases in `test/migration-fixtures.ts:68-72`.
+- Proof: on empty storage no migration meets a Restore or an Export. What he loses: a later migration no longer refuses by itself when he updates in the middle of a Restore, so he must finish or cancel it first. The `guards` table and its codes stay, because every guarded write uses them.
+- Needs a step first: none
+
+### H07-9 Release check again before each later unit of a Restore
+- Kind: unsure
+- What: repeats the migration and layout check after the check phase, for a deploy that lands in the middle of a Restore.
+- Places: `src/features/backup/core/restore-phase.ts:14` `afterRelease`, used for five phases (`:38-48`); `src/features/backup/core/restore-check-unit.ts:106` `verifiedRelease`; `test/restore-steps.test.ts:106`; `test/restore-holding.test.ts:10`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: a155b0fb (#757) gives the reason: "so a Restore that a deploy moved to a newer migration still ends as other-release before the unit writes". With one build the answer cannot change after the check phase. `tables`, `files` and `finish` still need the directory and manifest that the call returns; `search` and `highlights` ignore them (`:44`, `:46`), so there the call is only this check. Against a removal: it refuses a mismatch and recognises no old form. The first check of the zip (`other-release`, `other-build`) stays in any case.
+- Needs a step first: finish or cancel every Restore before an update.
+
+### H07-10 Three old addresses for the bot script
+- Kind: removal
+- What: answers `/api/items`, `/api/items/batch` and `/api/topics` from `/api/v1`, for the installed bot script.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath` and the `getPath` option; the exception sentences in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`; `bot/scripts/threadsift.sh` `route_of` (the templates of `check`, `topics`, `search`, `save`, `bookmarks-send`); `roadmap.md:27`.
+- Proof: both docs call it the one exception for an older copy. The script in the repository still calls the old addresses, so today's bot does need them until the script changes in the same step.
+- Needs a step first: move the script to `/api/v1`, release the bot and update the owner's Grok Bot.
+
+### H07-11 A Tidying sent to the bot as `proposals`
+- Kind: removal
+- What: renames the task kind `tidy` to the name of the removed Proposals, because the installed skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`; callers `ai-task-read.ts:38`, `bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`; `roadmap.md:27`.
+- Proof: the doc gives the installed skill as the only reason. Nothing else reads the name.
+- Needs a step first: teach the skill `tidy`, release the bot and update the owner's Grok Bot.
+
+### H07-12 Rules for the files of the deleted design prototype
+- Kind: removal
+- What: ignore rules, dev server refusals, a test input and agent rules for `design/prototype/`, whose tracked files d320395e deleted on 24 December.
+- Places: `.gitignore:1-2`; `.dockerignore:3`; `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`; `AGENTS.md:88` (first sentence, except that fetched content stays out of git); "the prototype's data" in `docs/architecture/development-environment.md:65`.
+- Proof: `git ls-files design` lists only `design/system`, and no script writes or reads the two paths.
+- Needs a step first: yes. The two paths can still hold the owner's real saves in his checkout. Delete or move them first, or git starts to show them and the dev server serves them.
+
+### H07-13 "Deploying beside the previous release"
+- Kind: removal
+- What: a doc section about the minutes in which the old Worker serves the migrated database.
+- Places: `docs/architecture/database-and-search.md:44-46`.
+- Proof: it describes the deploy overlap only and ends with "Until v1.0.0 a migration need not avoid that". If it goes, the old Worker's writes can still fail for those minutes; the owner stops using the Instance during a deploy.
+- Needs a step first: none
+
+### H07-14 Sentence about the removed Pins
+- Kind: removal
+- What: explains a missing table by a feature that is gone.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34` ("There is no table of old names, because that would be the removed Pins").
+- Proof: a search for Pins finds no other use in `src`, `web`, `docs` or `GLOSSARY.md`. The two sentences before it describe current behaviour and stay.
+- Needs a step first: none
+
+### H07-15 Impeccable variables for Codex
+- Kind: unsure
+- What: four `IMPECCABLE_*` variables in the Codex shell environment, from the time when the repository held its own copy of the skill and a Codex link to it.
+- Places: `.codex/config.toml:1-2`.
+- Proof: 7073d7dc set them for the repository's copy and its Codex hooks. 5a4f4fcb deleted the link `.agents/skills/impeccable`, and the repository has no Codex hook now. The same variables in `.claude/settings.json` are current, because the plugin is enabled there. Whether the owner's Codex has Impeccable installed for itself cannot be seen from the repository.
+- Needs a step first: check whether his Codex has an Impeccable plugin or skill.
+
+## Looked old but stays
+
+- `needsResolving`, `item_aliases`, `holdsNoRival`, `recordAlias`: current short links and share links. The repair of an alias that ended at a Reddit share link (#779) is gone.
+- `ALIAS_RULE` in `restore-rules.ts:70`: only refuses an alias row that no build writes.
+- `readAgainOnce`: a refresh that replaces a file between two reads is a race of today's build.
+- `withoutImageAttempts`: today's image names hold the attempt number.
+- `guards_write`, `guards_restore`, `guards_outcome`: each names the guard that refused.
+- `threads.source` and `thread_comments.source`: one value, but the foreign key on `items(id, source)` keeps threads on X Items.
+- `thread_comments_id`, `highlights_created_at`, `notes_updated_at`: uniqueness of a reply, and the date order of the Highlights page.
+- `thread_comments.score`: holds the likes of an X reply and orders the thread.
+- `refreshed` in the share address: written by the `/share` route of today's build.
+- `originFetch`, `readPrefix`: Cloudflare's 530 error page, a current platform answer.
+- `global_fetch_strictly_public`, `esnext.typedarrays`: current platform settings. `enable_request_signal` is gone.
+- `bot/SHA256SUMS` beside `bot/RELEASE.sha256`: the bootstrap line of today's setup skill checks the first, the Instance's update the second.
+- `THREADSIFT_X_API_ORIGIN`: the Worker tests and the test Instance set it.
+- Sign-in state `unknown` of the CLIs: a probe that fails or ends by a signal happens today.
+- `x-docs` MCP server and the denied `submit_feedback`: current agent tools.
+- `minimumReleaseAgeExclude` in the CI doc: describes the normal way to take a young security fix.
+
+## Covered
+
+- The full messages of all 66 commits of the slice (300 KB, read in 5 parts, no filter).
+- Checked in today's tree, with nothing left: the `t1_` prefix rule (`SentCommentId`, `ModelCommentId`), both forms of the stored reading places, the raw-socket HTTP/1.1 client, the Worker build cost tools and their ignore rules, the X API probe, the Provider comparison, the Vault mirror, MCP, Proposals, `samePages` and `usePagedRead`, `digestField` and `listedSummary`, `redditSession` and the Reddit wait reason, `enable_request_signal`, `property-information`, the Quarto kit.
+- A search of today's tree for every code-like name in the 66 messages (393 still exist). I followed the ones tied to an old form, not all 393 one by one.
+- A list of exported names that only one product file uses (35). It showed no leftover of this slice.
+- Partial: the two dependency commits (#613, #614) were read as messages only. The brand and design commits were checked by name search, not by reading every CSS rule. The places of H07-7, H07-8, H07-10 and H07-11 were found on the way and are not followed to every test.
+- No test was run and no copy of the tree was made. One small script ran `parseLink` on 9 addresses.

@@ -1,0 +1,105 @@
+# Y54
+
+### Y54-1 Test name for a token request without scopes
+- Kind: removal
+- What / which older thing it serves: the `?.` and `?? "no scopes in its request"` in a test name serve the time when `POST /api/tokens` accepted a request without `scopes`.
+- Places: `test/token-scopes.test.ts:163`
+- Proof: `TOKENS` (`test/token-scopes.test.ts:56-71`) types `scopes` as a required `Array<string>` and every row sets it. The row without scopes and the `scopes?` type went with d912940c ("start from one baseline and drop support for older builds"); only this expression stayed. `CreateTokenRequestSchema` requires `scopes` (`src/core/contract/access-wire.ts:83-87`). What remains is `scopes.join(" and ")`.
+- Needs a step first: none
+
+### Y54-2 Screenshot selector for a class that is gone
+- Kind: removal
+- What / which older thing it serves: `.cm-text` in `savedText` names the comment text class of the design kit (added with the kit in f83eee00).
+- Places: `tools/screenshots/measure.ts:42`
+- Proof: this line is the only hit for `cm-text` in the whole tree. The web app's comments use `.cm`, `.cm-row`, `.cm-head`, `.cm-stub`, `.cm-hidden`, `.cm-toggle` (`web/src/reader/Comments.tsx:25-114`), so the selector matches no element. `.prose` and `blockquote` stay.
+- Needs a step first: none
+
+### Y54-3 Column-set filter in the backup table test that always gives an empty list
+- Kind: removal
+- What / which older thing it serves: `columnProblems` filters `optional` so that optional names which are real columns count as listed. That served optional names that were columns, such as `pending_digest` (49a5577f).
+- Places: `test/backup-tables.test.ts:97-106` (`listed`), the imports at `:10-14`, and the word "optional" in the message at `:112`
+- Proof: `BackupTable.optional` is `ReadonlyArray<OpenWorkField>` (`src/features/backup/core/backup-table-types.ts:13`, narrowed in 7cef8164). `OPEN_WORK_FIELDS` holds exactly the three names that the filter takes out (`src/core/contract/open-work.ts:11-15`), and only `items` sets `optional` (`src/features/backup/core/backup-item-table.ts:32`). So the filter passes nothing on, and `listed` equals `columns.concat(leftOut)`. `optional` itself stays: an Export writes these fields today for Items with open work. `named` (`:96`) still needs it for the duplicate check.
+- Needs a step first: none
+
+### Y54-4 Unread fields in the Related pick test helper
+- Kind: removal
+- What / which older thing it serves: `input_revision`, `item_id` and `id` of the task, and `id`, `kind` and `attempts` of the job, served tests that were deleted in 28bc8046.
+- Places: `test/related-pick-tasks.ts:10,11,14,20` (`TaskSchema`), `:38,39,41,52` (`JobSchema`)
+- Proof: the callers read only `task.state` and `task.refusal` (`test/related-jobs.test.ts:65-68`) and the job's `state` (`test/related-jobs.test.ts:12`, `test/related-picks.test.ts:105-106`). The other uses compare the whole list with `[]` (`test/related-jobs.test.ts:43,90`). At c5a5c3d5, `task.input_revision` was still read in `test/related-candidates.test.ts:136`, a test that no longer exists. `order by id` in the SQL stays and needs no selected `id`.
+- Needs a step first: none
+
+### Y54-5 Insert of a `jobs` counter that always exists
+- Kind: removal
+- What / which older thing it serves: for `jobs`, `raised` also inserts a `sqlite_sequence` row when none exists, and its `when` parameter exists only for that case. No older version found; it is a dead second path.
+- Places: `src/features/backup/core/restore-sequences.ts:17,29` (`when`), `:47-51` (`jobKeyWrites`)
+- Proof: `jobKeyWrites` runs only in `finishUnit` (`src/features/backup/core/restore-finish.ts:34`), which is a unit of a `restore` job. `startRestore` opens that job as a row of `jobs` (`src/features/backup/core/restore-start.ts`, `openingRestoreJob`), whose id is AUTOINCREMENT, so SQLite has written the `jobs` row of `sqlite_sequence` by then. Nothing in `src` deletes from that table. Only the `update` half can act for `jobs`. Keep the `update` (`test/restore-limits.test.ts`, "gives no later job a number that a restored file already has in its name"). Keep the insert for `sequenceWrites`: a table with no restored row has no counter yet.
+- Needs a step first: none
+
+### Y54-6 X check lease: handling of a database without an identity
+- Kind: removal
+- What / which older thing it serves: the claim also asks that a `database_identity` row exists, and the work is skipped when none was read. No older version found; it is a dead path since it was added (c3acc90f).
+- Places: `src/features/x/core/x-check-lease.ts:60` (`and exists (select 1 from databaseIdentity)`), `:68` (`library === undefined ? null`), the import at `:12`
+- Proof: the baseline inserts the row (`migrations/0000_library.sql:1616`), a CHECK keeps it to one row, and the code only updates it (`libraryRenamed`, `src/core/library-hold/library-identity.ts`). No code deletes it. Every other reader treats a missing row as a broken database and throws (`libraryName` in the same file, `UninitializedDatabase` in `src/features/access/core/owner.ts:102`). After the removal, `libraryName(...)` gives the value and rejects a broken database. Call it inside the `try`, so that the lease is still released.
+- Needs a step first: none
+
+### Y54-7 Unreadable scopes of an agent token
+- Kind: unsure
+- What / which older thing it serves: a stored scope list that today's build does not know, such as one that names a scope of another build, is listed as `{"kind":"unreadable"}` with its own text in Settings.
+- Places: `src/core/contract/agent-token-contract.ts:11-18`, `src/features/access/core/tokens.ts:43-56`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200` (`scopesNone`), `test/token-scopes.test.ts:6,241-286`
+- Proof: today's build writes only lists that `ScopeListSchema` accepts, and `agent_tokens` is in no Export, so from empty storage only a changed or damaged row reaches it. Against a removal: 84605e5b added it as protection from corrupt values, because one such row made the whole token list answer 500 and no token could be revoked. Refusing the value has to stay. Only the separate state and its text are in question; then the token would list no scopes.
+- Needs a step first: if removed, the owner runs migration `0007_agent_change.sql` on every Instance first, because it renames the stored scope `digest` to `change`
+
+### Y54-8 Second Chrome sign-in with the service account's private key
+- Kind: unsure
+- What / which older thing it serves: when no short-lived Google token is given, the store tool signs in with a stored private key. 51089814 added it as the fallback in case the store refused the token.
+- Places: `tools/extension-store-access.ts:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24`, `:30-32` (`ChromeSignIn`), `:52`, `:68-74`, `:77`, `:177-200`; `tools/extension-stores.ts:98-102` (`unusedChrome`); `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: both workflows get the token whenever `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, and the doc says that the submission of 0.9.1 used it. `ChromeSignInSchema` tries the token first, so a store that refuses the token never leads to the key. The key path still runs when the variable is not set and the two secrets are, which cannot be seen from the repository.
+- Needs a step first: the owner checks that the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, then deletes the two `CHROME_SERVICE_ACCOUNT_*` key secrets
+
+## Looked old but stays
+- `src/features/backup/core/restore-sequences.ts:42` `Math.min(counter, RESTORE_SEQUENCE_WRITE_LIMIT)`: not a second copy of the check in `restore-check.ts:78`; that one refuses above 2^48, this one caps at 2^47, so new ids keep room.
+- `src/features/backup/core/restore-sequences.ts:48` `EMBEDDED_JOB_ID` beside `mappedJobId`: one reads the keys that rows name, the other the files of this Restore. I did not prove either one covers the other.
+- `src/features/backup/core/zip.ts` ZIP64 parts: a current Export can pass 65,535 entries or 4 GiB.
+- `src/features/paste/core/thread-requirements.ts` `only-without-content`: the policy for a token without the `delete` scope (`src/features/paste/http/save-route.ts:81`).
+- `src/features/ai/core/bot-task-answering.ts:59` "context: unreadable": `ai_tasks.context` can be null, and callers pass `""` then; it refuses, it converts nothing.
+- `src/features/access/core/access-refusal.ts`: every code is raised today; `setup-*` and `reset-*` through templates in `owner.ts:115` and `owner-keys.ts:161`.
+- `src/core/contract/search-contract.ts`: every part kind has a current entry in `PART_FACTS` (`src/features/item/core/search-part-facts.ts`).
+- `src/features/item/http/item-routes.ts:44` `/api/items/{id}/status`: the web app reads it (`web/src/store/api.ts:37`).
+- `web/src/kit/use-activation.ts` `patient`: true for a reset with a Cloudflare secret, false elsewhere.
+- `tools/check-worker-build.ts:22-25` `WRANGLER_*` beside `cf`: `cf deploy` also gets a `WRANGLER_*` variable in `tools/live-deploy.sh:56`; I did not check each variable in the installed `cf`.
+- `tools/checks/writes/source-writes.ts:75-79` `tx`, `store`, `execute`: no code in `src` uses a database under the names `tx` or `store`, but they came with the check itself (4f09c6d6) and only widen what it looks at.
+- `tools/screenshots/measure.ts:40` `[role='tab']`, `[role='switch']`: no such element now or in the history of `web`; a general list of controls.
+- `.gitattributes`: matches the one snapshot today and the snapshot of a new baseline.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/capture.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/OwnerKeySection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-send.ts`: read
+- `~/.cache/threadsift-compat/src/test/backup-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/settings.json`: read
+- `~/.cache/threadsift-compat/src/test/related-pick-tasks.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-scopes.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderBar.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/measure.ts`: read
+- `~/.cache/threadsift-compat/src/test/clock-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-activation.ts`: read
+- `~/.cache/threadsift-compat/src/tools/check-worker-build.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/zip.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts`: read
+- `~/.cache/threadsift-compat/src/.gitattributes`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-derived-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/restore-check-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-access.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/local-answers.case.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-sequences.ts`: read

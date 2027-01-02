@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 1, new unsure: 0, new stays: 0
+
+## Covered
+- H06-12 -> T19-13 (same lines of `src/core/contract/fetch-results.ts`, same commit a399794a; no CHECK on the column, no reader of the order)
+- Y14-6 -> T19-13 (same as H06-12)
+- Q11-14 -> T19-3 (the same text of `bot/update.md:3`; the skill asks again at the next link, `bot/skills/threadsift/SKILL.md:131`)
+- Q11-15 -> T19-4 (the same half sentence, `bot/update.md:12`)
+- Q13-7 -> T19-7 (it deletes `tools/bot-release.sh:107,109,125` and already judges that the `mkdir` at `:187` and the `-f` at `:247` stay)
+- Q4-5 -> T19-10 (the rule in the doc goes, the comparison of sentences stays). The place outside, `test/token-scopes.test.ts:210`, checks today's answer with its sentence and `scope`. It needs no change, and T19-10 already names that test file as a guard. Reading `scope` instead would need new code and a new field in the answer of `PUT /api/bot/install`, so nothing would go away.
+- Y22-5 -> T19-9 (unsure, same missing fact). Of the events with a text id, only those at `test/bot-script-events.test.ts:27-28,31-32` would be refused for the wrong reason, and T19-9 lists them. In the others the id itself is the bad part.
+
+## Changes to known entries
+### CHANGE R2-T27-1
+- From: U4-33
+- Add places:
+  - `DESIGN.md:174` (The Own Width Rule): delete ", so a preview can draw the phone form in a wide window". The sentence then ends at "never a media query for width." The rest of the line stays.
+  - `.impeccable/design.json:432` (`body` of "The Own Width Rule"): delete the same words, so that the side file keeps the text of `DESIGN.md`
+- Why it belongs here: these words name the same vanished thing as the comment on `--vh`, something outside the app that draws the app in a part of the window. Whoever deletes by the entry alone leaves this second statement about it in two files.
+- Proof:
+  - The reason came with the design prototype: c26d4c76 (2026-11-04) has it in the comment on the breakpoints in `design/system/tokens.css` ("a preview can draw the phone form inside a wide window"). 3ef5cbb0 (2026-11-04) copied it into `DESIGN.md`, and 3f025dee (#1155, 2026-12-24) gave it today's wording. The prototype's `Main.dc.html` drew one or two copies of the app in panes, and its components carried preview sizes for the design tool. d320395e (#1160, 2026-12-24) deleted it.
+  - Nothing of today draws `.app` narrower than its window. The app has one root (`web/src/app/App.tsx:45`), and the only frame in `web/` holds official posts inside the app (`web/src/reader/OfficialBox.tsx:57`). The screenshot tools size the browser window itself (`tools/sample-instance/rig.ts:61`, `tools/screenshots/shoot.ts:146,176`).
+  - The one thing called a preview that shows the app, the social preview, opens a real window 420px wide and puts a picture of it on the card (`APP_WINDOW` in `tools/social-preview/build.ts`). The card page itself uses no `data-bp`.
+- Must keep working: the rule itself, `data-bp`, the `--bp-*` tokens, `web/src/app/bands.ts` and the container queries all stay, because the whole layout reads them. Only text changes, and no test or tool reads these words.
+- Step first: none
+
+## New entries
+None.
+

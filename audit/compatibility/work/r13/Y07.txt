@@ -1,0 +1,140 @@
+# Finder 13, share Y07
+
+### Y07-1 The state `refused` of a saved Grok Bot
+- Kind: removal
+- What / which older thing it serves: every read of the saved Grok Bot judges its address again with the rule that the save already applied. It can only fail for an address that a build with a looser rule stored.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` (check), `:1` (import), `:43-47` `unreadyAsSave` (becomes the identity; its caller is `src/features/ai/core/bot-provider.ts:20,39`), `:38-40` (then only `not-configured` takes the last branch); `src/core/contract/grok-bot-contract.ts:158` (`"refused"` in `GROK_BOT_UNREADY`); `src/features/x/core/x-reader.ts:43`; the X note `bot-address-refused` in `src/core/contract/x-read-note.ts:19,52` and `web/src/base/x-text.ts:53`; `BOT_STATES.refused` in `web/src/base/x-text.ts:30`.
+- Proof: `grok_bot_settings` has one writer of values, `saveGrokBot` (`src/features/ai/core/grok-bot-settings.ts:128`). `GrokBotInputSchema` refuses the input with the same `allowedGrokBotUrl` (`grok-bot-contract.ts:46`), and the stored value is the normalised `href` of that input. `isRefusedHost` is called there without the Instance's own addresses, so the verdict depends on the text alone and cannot change between save and read. The table is in no Export, and the key is sealed to the address, so an edited address gives `unreadable` first. `bot-address-refused` has no other source than `x-reader.ts:43`.
+- Keep: `refused` in `GROK_BOT_RESULTS` and `GrokBotTaskResultSchema` and its text `resultRefused`. `postToGrokBot` still answers it when the host name resolves to a private address (`NetworkFailure`), and `bot-task-send.ts:88` uses it.
+- Needs a step first: save the Grok Bot address once more in Settings on the last build that has the check (or see that Test passes). Items that hold `x_note = 'bot-address-refused'` must be read again or have the note cleared before the enum value goes; query `select id from items where x_note = 'bot-address-refused'`.
+
+### Y07-2 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE ... ADD` of a NOT NULL column needs a default for the Digests that existed before the column.
+- Places: `src/core/schema/digest-tables.ts:38`; `migrations/0002_one_digest.sql:206`
+- Proof: the column came with 71e9f1fc. The one INSERT of the app is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), fed by `digestStored` (`src/features/digest/core/digest-publish.ts:74-85`), whose `...lines` always holds `fromComments` (`fittedDigest`). A Restore writes the column too, because `backup-tables.ts:90` lists it. Only test seeds that leave the column out use the default.
+- Tests to change: seeds without the column, e.g. `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`, `test/topic-fixtures.ts:18`, `test/x-posts.test.ts:350`, and perhaps the Drizzle inserts at `test/digest-state.test.ts:49` and `test/guarded-delete-writes.test.ts:73`.
+- Needs a step first: goes with the new single baseline; the owner's rows already hold a value once migration 0002 ran.
+
+### Y07-3 CHECK of `from_comments` hidden in a column type
+- Kind: removal
+- What / which older thing it serves: the `customType` puts the CHECK inside the column definition, the only place where `ALTER TABLE ... ADD` accepts one. A table that one baseline creates can hold it as a normal table CHECK, as `digests_key_points_check` beside it does.
+- Places: `src/core/schema/digest-tables.ts:17-25` (the `dataType` with the constraint text), `:36`. Same form, same origin proven by migration: `src/core/schema/export-tables.ts:20-23` (`migrations/0001_daily_copy.sql:4`) and `src/core/schema/ai-settings-tables.ts:46` (`migrations/0002_one_digest.sql:93`). Same form, origin not checked: `src/core/schema/item-tables.ts:22,30`, `src/core/schema/job-tables.ts:30`.
+- Proof: `migrations/0002_one_digest.sql:206` adds the column with the inline constraint, while the original `CREATE TABLE digests` (baseline, 0000) holds its CHECK at table level. No code reads the constraint's position.
+- Keep: the CHECK itself, and the parsing in `fromDriver` (`FromCommentsSchema`), which guards what the app reads.
+- Needs a step first: only together with the new single baseline, and his databases have to get the same schema.
+
+### Y07-4 Restore checks the release again in every phase after the check
+- Kind: removal
+- What / which older thing it serves: a Restore that one build started and another build goes on with after an update.
+- Places: in the share `test/restore-steps.test.ts:99-108` (whole test) and, in the test at `:85-97`, line `:90` and the words "and after an update". Code: `verifiedRelease` in `src/features/backup/core/restore-check-unit.ts:102-120`, `afterRelease` in `src/features/backup/core/restore-phase.ts:14-23` (becomes a plain read of the release), the key `migration` of the cached release in `restore-check-unit.ts:49-68`. Also `test/restore-object-recovery.test.ts:70-81`, `test/restore-holding.test.ts:10-45` (uses `other-release` as its example of a late failure) and the words "and checks this again before each unit" in `docs/architecture/export-backup-and-restore.md`.
+- Proof: the phase `check` already compared the same zip with the migration and the columns (`checkUnit` -> `environment` -> `readRelease`). The parts are frozen at Start, and with one build neither `d1_migrations` nor the column list changes, so the later comparison always passes. The tests reach it only by inserting `9999_newer.sql` by hand. The migrations that rewrite library rows already refuse to run beside an unfinished Restore (`migrations/0002_one_digest.sql:1`, 0006, 0007, 0008).
+- Keep: the comparison in the phase `check`, which refuses a zip of another build, and reading the release in later phases, which need the directory and the manifest. An interrupted upload is still refused by `restore-source.ts`.
+- Needs a step first: finish or cancel every Restore before an update. Without the check, a Restore that is open during an update would go on with the new build's tables.
+
+### Y07-5 Migration dry run
+- Kind: removal, my choice
+- What / which older thing it serves: a hand tool that tries the pending migrations, and a rollback file, on a copy of an older database. It serves no particular build but every future conversion.
+- Places: `tools/checks/migration-dry-run.ts` (whole file; `--rollback` at `:76,88,104`, the folder `earlier-migrations` for `--seed` at `:36-59`), `tools/checks/migration-compare.ts` (whole file, no other importer), `docs/architecture/ci-releases-and-rollback.md` from the heading "Dry run of a migration" (`:71-77`)
+- Proof: nothing in `package.json`, `tools/checks/check.ts`, `.github` or a test runs it; only that doc names it. With one baseline, `--seed` has no earlier migration to apply. `--rollback` exists only to go back to an older build.
+- What he loses: the comparison of rows and schema before and after a migration. The migration runner (`openDatabase` and the one of the Worker) does not use these files.
+- Needs a step first: use it for his own one-time conversion to the new baseline, then delete it.
+
+### Y07-6 Second `chmod` and `mkdir` in the bot's setup
+- Kind: removal
+- What / which older thing it serves: step 4 sets rights and makes folders that the bootstrap line of older bot releases did not fully set.
+- Places: `bot/setup.md:7-10` (the code block, "Then:" at the end of `:6`, and the sentence that the bootstrap line "already wrote" `VERSION`)
+- Proof: both current lines run with `umask 077`, `chmod 700 ~/threadsift` and `chmod 700` on the script (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`), and an update does the same for the script (`released` in `bot/scripts/threadsift.sh`). `plain_dirs` (`threadsift.sh:133-139`) makes `tmp`, `tasks` and `state` before every command but `mark`, which needs none, and step 5 runs `check` first. The block dates from f2fc4bc3 (bot setup of 13 November); the bootstrap lines took their present form in 1fe0492b.
+- Needs a step first: the change belongs in a new bot release. His own bot is already set up.
+
+### Y07-7 Bot script without `flock`
+- Kind: removal
+- What / which older thing it serves: a bot computer without `flock`, which only a bot installed before the bootstrap line took the install lock can have. Found while checking `bot/setup.md:6`; the code is outside the share.
+- Places: `bot/scripts/threadsift.sh:270-275` (the branch and the file `state/told-no-flock`) and `:338`
+- Proof: both bootstrap lines run `flock -w 30 9` under `set -e`, so without `flock` nothing gets installed; `bot/setup.md:6` stops as well. `skill-saved` (`:431`) calls it without any fallback. The branch came with eb28253e (29 November), before the line used the lock (1fe0492b, 7 December). No test names it.
+- After the removal: `flock` missing ends the command with an error, as in `skill-saved` and the bookmark commands (`:573`).
+- Needs a step first: `command -v flock` on his bot's computer.
+
+### Y07-8 `timeout` missing in the bot script
+- Kind: unsure
+- What / which older thing it serves: `again` skips the update when the bot's computer has no `timeout`; setup has refused such a computer since d64a5542.
+- Places: `bot/scripts/threadsift.sh:399`
+- Proof: `bot/setup.md:6` stops without `timeout`. But the same commit added both, and the bootstrap line does not need `timeout`, so a bot whose setup stopped there can still run single commands.
+- Needs a step first: `command -v timeout` on his bot's computer.
+
+### Y07-9 Setup saves the skill `threadsift` itself
+- Kind: unsure
+- What / which older thing it serves: a bot added from a template before bot-v19, which carried the full skill and went to `setup.md` without the setup skill.
+- Places: `bot/setup.md:14`, from "When it is not saved, run" to "is saved and enabled for this Bot.", and "or to say "update threadsift"" after it
+- Proof so far: today's setup skill saves the skill, reads it back and stops unless it is saved and enabled, before it follows `setup.md` (`bot/skills/threadsift-setup/SKILL.md`, steps 5 to 7). The other way in is the skill `threadsift` itself, which is then saved. Not proven dead: all of the owner's Bots share the library, so another Bot or the owner can remove the skill between the two. The plain check "saved and enabled, or stop" would cover that.
+- Needs a step first: none for his data; it needs a new bot release.
+
+### Y07-10 Date of a good daily copy falls back to its start
+- Kind: removal
+- What / which older thing it serves: a dead fallback, not linked to an older build.
+- Places: `src/features/backup/core/daily-copy-status.ts:56` (`good.finishedAt ?? good.createdAt`)
+- Proof: `copy_state = 'good'` is set only by `copyStored` (`src/core/export-runs/export-state.ts:136`), for a run that is `ready` (`src/features/backup/core/copy-upload.ts:48`). `exportAdvanced` sets `ready` and `finishedAt` in one statement (`export-state.ts:95`), and nothing clears `finished_at`. `exports` is in no Export. The `??` only satisfies the nullable column type, so the removal needs another way to tell the type.
+- Needs a step first: none
+
+## Looked old but stays
+- `daily-copy-status.ts:44` `copyLayout <> ''`: the start of a Restore empties the field (`copiesNoLongerCurrent`), so copies of the library before it do not count. The comparison with the hash of the build (`daily-copy-rules.ts:35`, outside the share) is a separate question.
+- `daily-copy-status.ts:24` `replaced: null`: today's upload ends a copy this way (`copy-upload.ts:49`, `export-job.ts:97`).
+- `web/src/base/address.ts:89,104` unknown setting to `/settings`, trailing slashes removed: typed and cut-off addresses; no old address is named.
+- `web/src/base/address.ts:95` `refreshed`: today's `/share` sends it (`share-routes.ts`).
+- `grok-bot-ready.ts:24,38` `unreadable`, and `test/github-settings.test.ts:88-119`: a changed or lost `THREADSIFT_SECRET_KEY` of the same build.
+- `bot/setup.md:12` deletes `alerted-not-configured`: the skill writes that file today when the address or token is missing.
+- `bot/setup.md:14` "The template carries no routine": describes today's template and tells the bot to create both.
+- `verify-model.ts:43` `levels`: a command line program that refuses an effort sends it (`slotted-cli.ts:121`), and `use-ai-form.ts:38` shows it.
+- `item-route-wire.ts:22-28` `library`: agents send it back with a correction. `url` in `SavedItemResponseSchema`: the Extension reads it.
+- `digest-tables.ts:39` `comments_read` nullable: a Digest that the caller supplied has no count (`digest-publish.ts:112`).
+- `restore-source.ts:79` `listsTooManyEntries`: refuses a zip over the limit of this install at Start.
+- `x-api-stored.ts:14` `status: "x-api"`: tells the read apart from a concluded fetch (`x-api-publish.ts:26`, `x-source-reader.ts:43`).
+- `src/targets/worker/index.ts:4` lazy import: keeps the Worker under Cloudflare's startup limit (77519df1).
+- `setup-devenv/action.yml` inputs `cache-pnpm` and `unprivileged-userns`: both are set by workflows today.
+- `.claude/skills/layout-check/SKILL.md:51` "build the old code too": compares a change with its base.
+- `tools/checks/writes/comparison-findings.ts:20`: operators that no code uses now still guard new code.
+
+## Files
+- `~/.cache/threadsift-compat/src/bot/setup.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/zod-reasons.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/address.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/schema-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/catalog-key.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsColumns.tsx`: read
+- `~/.cache/threadsift-compat/src/test/restore-steps.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ready.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/index.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/tools/checks/migration-dry-run.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-link-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/sync-crypto.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StyleGroup.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/comparison-findings.ts`: read
+- `~/.cache/threadsift-compat/src/test/github-settings.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/index.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-room.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx`: read
+- `~/.cache/threadsift-compat/src/test/model-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-route-wire.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-1.svg`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx`: read
+- `~/.cache/threadsift-compat/src/test/search-marks.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/faces/cutive.css`: read
+- `~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/check-stored-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-source.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-cleanup.test.ts`: read
+- `~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-part-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete-session.test.ts`: read

@@ -1,0 +1,123 @@
+# Y29
+
+### Y29-1 Address check on the saved Grok Bot row (`refused` as an unready reason)
+- Kind: removal
+- What / which older thing it serves: `connectionOf` checks the saved webhook address against the address rule again on every read. Only a row that an older build saved under a looser rule can fail it.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26`; `"refused"` in `GROK_BOT_UNREADY` (`src/core/contract/grok-bot-contract.ts`, near line 155); the `refused` arm of `unreadyAsSave` (`src/features/ai/core/grok-bot-ready.ts:43-47`) and the same case inside `unreadyAsProvider` (`:35-41`); `X_BOT_STATES` through `GROK_BOT_UNREADY` (`src/core/contract/x-settings-contract.ts:12`) with the matching state text that `web/src/settings/XReaderChoice.tsx:33` shows (`BOT_STATES`)
+- Proof: The only writer of `grok_bot_settings` is `saveGrokBot`, called only from `src/features/ai/http/grok-bot-routes.ts:136` with a body that `GrokBotInputSchema` already checked with the same `allowedGrokBotUrl`. The table is not named in `src/features/backup`, so a Restore does not write it. An address changed directly in the database does not reach the check: the key is sealed to the address (`openedGrokBot`), so it reads as `unreadable` one line earlier. The rule's helpers in `addresses.ts` did change after the first save feature (11fba7c4).
+- Keep: the result `refused` itself, with `RESULT_TEXT.refused` and `resultRefused` (`web/src/grok-bot/grok-bot-text.ts:46,72`). `postToGrokBot` passes on the network layer's own refusal reason, and `bot-task-send.ts:88` uses it too.
+- Needs a step first: open Grok Bot in Settings on each Instance and press Test. If it says that Threadsift won't send to this address, save a public HTTPS address with its key.
+
+### Y29-2 Version tag `v2.` in front of every sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: `v2` told the address-bound seal apart from the earlier `v1` seal. Every value written today has the same tag.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-42` (`partsOf`), `:64`; tests `test/grok-bot.test.ts:34` (`startsWith("v2.")`), `test/github-answers.test.ts:335`
+- Proof: 5edeb461 added `LEGACY_SEAL_TAG = "v1"` beside `BOUND_SEAL_TAG = "v2"`; d912940c dropped the v1 reader and left one tag. Without the tag, AES-GCM with the purpose as additional data still refuses a v1 value, a value of another purpose and a corrupt value, and `open` answers null. The check on the number of parts stays. What he loses: a ready marker for a later change of the seal format.
+- Needs a step first: every stored secret starts with `v2.`. Strip that prefix once from `grok_bot_settings.sealed_key`, `github_settings.sealed_token`, the `sealed_token` column in `src/core/schema/x-api-tables.ts:20` and any other sealed column, or enter the secrets again after the update.
+
+### Y29-3 Data conversion in migration 0004
+- Kind: removal
+- What / which older thing it serves: Three statements fail the Exports of the build before this migration, empty its change log and close its export jobs. The rest of the file is a step of the migration chain.
+- Places: `migrations/0004_waiting_links.sql:1`, `:3`, `:5` (conversion); `:7-30` (table `waiting_links`, its index and three triggers) belong in the one baseline
+- Proof: On an empty database `exports`, `library_changes` and `jobs` hold no row when migrations run, so the three statements change nothing. The table, index and triggers serve the current list of waiting links and stay as schema.
+- Needs a step first: the baseline step of roadmap item 1: update every Instance to the last migration, then rewrite its migration records, and take a fresh Export that restores.
+
+### Y29-4 `none` for a bot tag without `RELEASE.sha256`
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` answers `none` when the tagged commit has no `bot/RELEASE.sha256`. Only the tags bot-v1 to bot-v13 lack it.
+- Places: `tools/bot-release.sh:56`
+- Proof: All three callers (`:202`, `:242`, `:252`) pass the commit of the tag that `SKILL.md` pins, now bot-v24, and releases only count up. The file exists at every tag from bot-v14 on. The line came with the file itself in d64a5542, when the newest tag was still bot-v13. If the file were missing, `git show` would give the hash of empty input, which never equals the manifest hash, so the callers still refuse.
+- Needs a step first: none
+
+### Y29-5 Hidden error for a bot tag without the setup skill
+- Kind: removal
+- What / which older thing it serves: `2> /dev/null` in `setup_skill_at` hides git's message for a tag that has no setup skill. Only tags before bot-v19 have none.
+- Places: `tools/bot-release.sh:134` (only the redirection; the function stays)
+- Proof: The only caller is `setup_skill_unchanged_since`, with the commit of the pinned tag (`:206`, `:243`). The first tag with the file is bot-v19, and the redirection came with that release (1fe0492b). `sums_at` (`:142`) reads the same commit without hiding errors.
+- Needs a step first: none
+
+### Y29-6 First-run handling of `expected-bot-release.ts`
+- Kind: removal
+- What / which older thing it serves: The script copies the module into the work folder if it exists and creates its folder in three places, as if the module might not exist yet. Dead code from the time the module was introduced or moved.
+- Places: `tools/bot-release.sh:109` (the whole line), `:125` and `:187` (`mkdir -p`)
+- Proof: After `building`, both modes call `expected_written` (`:212`, `:227`), which overwrites the copy before anything reads it. `:107` has already created the folder that `:187` creates. The folder of `:125` is the tracked `src/features/ai/core`, which holds many other files. The check in `:247` that the module exists stays.
+- Needs a step first: none
+
+### Y29-7 Exception "not built" in the check of doc references
+- Kind: removal
+- What / which older thing it serves: Lines of a doc that contain "not built" may name paths that do not exist. It served the earlier docs that listed planned work.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152`
+- Proof: No tracked `.md` file contains "not built" in any case today, so the condition is always false. The doc lines that used it were there until the docs were cut in 3f025dee (#1155); the check came in 6b807cb8. What he loses: a doc line can no longer name a planned file this way.
+- Needs a step first: none
+
+### Y29-8 `summary` in the bot skill's example Digest, which the test does not notice
+- Kind: removal
+- What / which older thing it serves: The skill still teaches the bot to send a Summary, a field of the Digest before 71e9f1fc. The Instance drops it.
+- Places: `bot/skills/threadsift/SKILL.md:121`; `test/bot-skills-examples.ts:44` and `:60` compare with the already parsed Digest, so the extra field passes unseen; `:76` sends it along
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`, and a plain `z.object` strips it. `test/library.test.ts:134` names it as the old rules. Roadmap item 3 plans the removal from the skill. Afterwards the test can compare with the raw `jsonFence("digest")`, so a field that the Instance does not know fails.
+- Needs a step first: it changes a released bot file, so it needs a new bot release, and his Bot has to install it.
+
+### Y29-9 `left-out` for a changed file whose key or size is not valid
+- Kind: unsure
+- What / which older thing it serves: While it writes the changes made during an Export, `storedRead` silently skips a file whose key is not an Item file key or that is over the size limit. It may serve keys or sizes of earlier builds.
+- Places: `src/features/backup/core/export-items.ts:189`, `:199`, `:205-207`; its reader `src/features/backup/core/export-change-files.ts:147-149`
+- Proof: Today's writers build each key from `POST_TEXT_STEM` or `IMAGE_STEM` (`src/core/jobs/job-rows.ts:35-36`, `src/features/item/core/made-picture.ts:72`), and a downloaded image is checked against the same `IMAGE_MAX_BYTES` (`image-download.ts:82`). The second half of `:199` (`parseFileKey(key) === null`) adds only a limit on the name's length. Not proven: that no stored post text can pass `ITEM_REQUEST_BYTES`, and whether the skip is meant for a file changed on disk. The main pass treats a file of the wrong size as missing instead (`readEach`, `:45-64`).
+- Needs a step first: if removed, check that every `media.file_key` and `items.post_text_key` has today's form.
+
+## Looked old but stays
+- `src/core/stored-files/item-file-objects.ts:34-37` (`resolvedFile` answers the plain key): a file saved after a Restore lives at its own key, and so does every file when no Restore wrote.
+- `src/core/stored-files/item-file-objects.ts:207` (`mappedJobId`): a restored file name holds a job id, and a new job must not get the same one.
+- `src/features/backup/core/restore-unit.ts:44,51` (elapsed time below 0): c9f74409 says that the clock in workerd is `Date.now()`, which can go back.
+- `src/features/backup/http/export-routes.ts:82` (`refusedRecords`, `refusedItems`): today's data can reach it, for example a Highlight whose row is over D1's limit, or a GitHub description with no cap when it is fetched.
+- `src/features/backup/http/export-routes.ts:82` (`record-refused`): an Item with a waiting page can have a link over the byte limit or a record that is too large.
+- `src/core/contract/reader-text.ts:41` (invalid date in `xStamp`): the stored time is any integer, so a forged zip could otherwise break the Reader.
+- `web/src/look/look-storage.ts:24-32,88-93` (unknown keys and values are dropped): it refuses corrupt browser storage and recognises no earlier form.
+- `web/src/look/look-storage.ts:16` (`threadsift.look-pending.`): choices that wait for the server, also from a second tab.
+- `src/core/contract/shared-link.ts:20-31` (link looked up in url, text and title): all three are fields of today's `share_target`, and apps fill them differently.
+- `src/core/digest-state/digest-source.ts:11` (`post_text` and `post_text_key`): both are current places of the text, and an Item has at most one of them.
+- `tools/bot-release.sh:8` (`SHA256SUMS` beside `RELEASE.sha256`): the line in `SKILL.md` pins the first, and the second holds the hash of `SKILL.md`, so one file cannot do both.
+- `tools/checks/doc-refs.ts:8` (`UPSTREAM`): three tracked files have that name.
+
+## Files
+- ~/.cache/threadsift-compat/src/smoke/live-reads.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-read-http.ts: read
+- ~/.cache/threadsift-compat/src/smoke/passkey-flow.ts: read
+- ~/.cache/threadsift-compat/src/src/core/stored-files/item-file-objects.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/note-markdown.ts: read
+- ~/.cache/threadsift-compat/src/src/http/document-path.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts: read
+- ~/.cache/threadsift-compat/src/tools/social-preview/card.css: read
+- ~/.cache/threadsift-compat/src/web/src/access/door.css: read
+- ~/.cache/threadsift-compat/src/.node-version: read
+- ~/.cache/threadsift-compat/src/web/src/app/App.tsx: read
+- ~/.cache/threadsift-compat/src/tools/bot-release.sh: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-storage.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/Marked.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-author-pictures.test.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-skills-examples.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-5.svg: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/crypto.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-unit.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/early-reads.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0004_waiting_links.sql: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/syntax.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-items.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/export-routes.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts: read
+- ~/.cache/threadsift-compat/src/smoke/many-links-flow.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-stand-in.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-row.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/doc-refs.ts: read
+- ~/.cache/threadsift-compat/src/design/system/system.css: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-comments.ts: read

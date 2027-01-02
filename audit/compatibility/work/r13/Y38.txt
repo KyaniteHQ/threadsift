@@ -1,0 +1,117 @@
+# Share Y38
+
+### Y38-1 The browser fills missing look choices on the Instance ("initialize")
+- Kind: removal
+- What / which older thing it serves: Before #940 (2c719f20, 4 Dec 2026) the look lived only in each browser. This path copies such a browser-only look to the Instance when the Instance has no row for it.
+- Places: `web/src/look/look-queue.ts:9,43-49` (`initialized`), `:192-204` (`missing`, `filled`, `found` in `firstRead`; only `readLook` and the `unchanged()` filter stay); `web/src/look/look-api.ts` (`initializeLook`); `src/features/access/http/look-routes.ts` (POST `/api/settings/look/initialize`); `src/features/access/core/instance-look.ts:23` (`initializedLook`); `test/look-routes.test.ts:43-53`
+- Proof: #940 wrote in its docs: "The previous build keeps appearance in the browser ... Once the new build serves requests, a signed-in browser can supply choices for missing rows." In today's build every pick first becomes a pending choice (`storeChoice`) that `sendWaiting` sends with PATCH and repeats at the next start, so a failed save does not need this path. The look controls exist only on library screens (`Screen.tsx`, `isLibraryScreen`), so no pick is made while signed out. A cached value without a row on the Instance therefore comes from an older build or from another database at the same address.
+- What he loses: one rare rescue. If the browser refuses to store the pending choice, still stores the cache, and the PATCH also fails, a later visit no longer sends that first choice. The setting already says "not saved" in that case. `start` in `guardFirstRead` stays, because `unchanged()` uses it.
+- Needs a step first: open each Instance once, signed in, on today's build in the browser whose look he wants to keep (or pick the look again), so the rows exist.
+
+### Y38-2 An obsolete stored look option reads as the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored option that is not valid any more into the default. Only rows of older builds hold such values, for example the Styles `library`, `broadsheet`, `workbench`, `ink` and `reading-room`.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, outside the share; reached from `look-queue.ts:192`); `src/features/access/core/instance-look.ts:12` (`lookOf`). `knownLook` can take its place.
+- Proof: both writes validate with the strict `LookValuesSchema`, so today's build stores only current options. `instance_look` is not in the Export, so Restore brings none. #940 documented the case as "An obsolete option reads as the default". Afterwards `knownLook` drops an unknown value, and the browser shows its own default.
+- Needs a step first: pick Style and Theme once on each Instance, and delete rows of `instance_look` with a key or value that `LOOK_SETTINGS` does not have.
+
+### Y38-3 `authors` of a stored thread is optional
+- Kind: removal (the `?` and the `?? []`, not the field)
+- What / which older thing it serves: `authors` was optional while threads also came from paths that had no author pictures. Those paths are gone.
+- Places: `src/features/source/core/stored-thread.ts:20`; `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`)
+- Proof: in `src` the only producer of a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-189`), and it always sets `authors`. Its callers are `parseXThread`, `x-api-stored.ts:40` and `x-verify-thread.ts:20`. #1438 (1a54df54) removed the Reddit thread. Fixtures such as `test/write-order.test.ts:58` may need the field.
+- Needs a step first: none
+
+### Y38-4 `author: null` of a parsed thread
+- Kind: removal (only the `| null`)
+- What / which older thing it serves: a Reddit post could have a deleted author. Reddit threads are no longer parsed since #1438.
+- Places: `src/features/source/core/thread-parse.ts:10` (`ParsedThread.author`)
+- Proof: the only producer is `parseThread` (`x-thread.ts:131`), which sets `post.author`, a required `XHandle` (`src/core/contract/x-wire.ts:89`). #1438 already narrowed `Writer.author` in the same file from `string | null` to `string` and left this one. `title` and `postText` can still be null for an X post. `items.author` stays nullable for other Sources.
+- Needs a step first: none
+
+### Y38-5 `savedAt` of the Item on the Highlights page
+- Kind: removal
+- What / which older thing it serves: the web page showed the saved time beside each entry until #1140 (5218ebc4) removed `<SavedTime savedAt={item.savedAt}>` from `HighlightEntry.tsx`. The field is still read from the database and sent.
+- Places: `src/core/contract/highlights-page-contract.ts:19`; `src/features/item/core/highlights-page.ts:143,162`; the words "saved date" in `src/features/item/http/highlights-page-route.ts:26`; `test/highlights-page.test.ts:97-98`; `test/highlights-paging.test.ts:27`
+- Proof: nothing under `web/src/highlights` reads `savedAt`; it uses `id`, `source`, `title`, `topicColor` and `image`. Entries are ordered and paged by `date`. The Extension and the bot do not call `/api/highlights`. An agent token with the scope `read` can call it, but the fixed API for agents is `/api/v1`, which does not hold this route.
+- Needs a step first: none (only if he has an own script that reads `item.savedAt` from `/api/highlights`: change it)
+
+### Y38-6 The `supplied` page in the fetcher plug-in test
+- Kind: removal
+- What / which older thing it serves: test cases that sent a `page` of the Extension beside a plug-in. #1162 (28bc8046) removed them and left the parameter.
+- Places: `test/fetcher-plugins.test.ts:12` (import `Json`), `:15-17` (`Supplied`), `:31-32,34-35` (`supplied` of `paste` and `pasted`)
+- Proof: all three calls of `pasted` (lines 43, 59, 67) pass only an address, and `paste` is called only by `pasted`. `supplied` is always `{}`.
+- Needs a step first: none
+
+### Y38-7 `reddit` as a source of stored comments
+- Kind: removal
+- What / which older thing it serves: the CHECK on `thread_comments` accepts comments of Reddit threads that builds before #1438 saved.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, outside the share; found from `thread-parse.ts`); `migrations/0000_library.sql:744`; the filters `threadComments.source = 'x'` in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12` and `x-check-locate.ts:86` become always true
+- Proof: `THREAD_SOURCES` is `["x"]`, the table `threads` already allows only `x` (line 33), and every thread parser left is for X. The text of #1438 says: "An older version saved the text and comments of some Reddit threads. They stay readable."
+- Needs a step first: decide about the saved Reddit comments, and delete the rows `thread_comments.source = 'reddit'` (Highlights and Digests can point at them) before the baseline with the narrower CHECK. An Export with such rows cannot be restored afterwards.
+
+### Y38-8 Unique index `items_id_source` and the constant `source` of threads
+- Kind: unsure
+- What / which older thing it serves: `items.id` is already the primary key, so the index exists only as the target of the foreign keys (`item_id`, `source`) of `threads` and `thread_comments`. They told Reddit and X threads apart.
+- Places: `src/core/schema/item-tables.ts:72`; `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/features/item/core/thread-store.ts:90,108`
+- Proof: after Y38-7 `source` has one value in both tables, and a foreign key on `item_id` alone would keep the cascade. Against removal: the pair still makes the database refuse a thread on an Item that is not from X. I found no current write that relies on this, but did not prove that none does.
+- Needs a step first: Y38-7
+
+## Looked old but stays
+- `src/features/ai/core/bot-task-start.ts:44` `wakeOwner` / `release-wake`: runs only when the Bot reports an older release, but it is today's normal way to update the Bot. Roadmap item 3 plans a ping in its place.
+- `src/features/backup/core/restore-rewrites.ts:55` `["key-refused"]`: Try again after a refused key leaves the marker while the new Digest job is open. An Export taken then must restore as `interrupted`, or saving a Provider starts the Digest by itself (49a5577f).
+- `src/features/backup/core/restore-rewrites.ts:23` `PENDING_PAGE_FIELD`: a page from the Extension whose fetch is still open during the Export.
+- `src/features/item-note/core/item-files.ts:102-112` `unstorable`: handles a file key that Restore accepts but the file store refuses because its name is too long. Only a crafted Export has one (`test/missing-text-fixtures.ts:21`), so it is handling of hostile input.
+- `src/features/source/core/thread-parse.ts:19,39` optional `authorId`: X API answers have it, threads from the Bot and supplied threads do not.
+- `src/core/schema/export-tables.ts:52` index `exports_state`: many queries filter on `state`, and the unique index covers only `running` and `ready`. I did not check the query plans.
+- `src/core/schema/export-tables.ts:32-38` defaults: `openedRun` inserts without these columns.
+- `web/src/look/look-queue.ts:212` queue without `navigator.locks`: browsers offer Web Locks only in a secure context, so a container opened over plain HTTP needs it.
+- `web/src/look/look-queue.ts:248-255` choices that wait at the start: a save that failed or was cut off in today's build.
+- `src/core/contract/passkey-wire.ts:16` three algorithms: current authenticators differ.
+- `src/http/policy-check.ts:11` `"ALL"`: a check that refuses a scope on a route for every method.
+- `src/core/contract/highlight-anchor.ts:85-89` `hint` and `ambiguous`: the same words twice in a refreshed text.
+- `src/features/paste/core/batch-paste.ts:74` `existing: "keep"`: a single Paste uses `"refresh"`.
+- `extension/lib/config.ts:35` `redirect`: `address-check.ts:71` sends `"manual"`, a save uses the default.
+- `.github/actions/setup-pnpm/action.yml:4` `cache`: two workflow jobs set it to `"false"`.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-answer.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rewrites.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/RestoreBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/SelectionActions.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/config.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json`: read
+- `~/.cache/threadsift-compat/src/test/note-orders.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-query.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-hidden.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupSteps.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/media-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/policy-check.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/note-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SequencedAnnouncement.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-attention.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts`: read
+- `~/.cache/threadsift-compat/src/.github/actions/setup-pnpm/action.yml`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/pre-commit.sh`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/passkey-wire.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-list.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-tokens.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item-note/core/item-files.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/thread-parse.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-tidying.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-queue.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-api-form.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/module-unavailable.ts`: read

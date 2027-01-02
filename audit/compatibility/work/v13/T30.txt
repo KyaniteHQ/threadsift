@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q12-21 -> T30-4 (executors `http` and `caller`), T01-1 and T07-3 (`test/restore-check-variants.ts:119-130`: `format: 3`, label, migration name), T28-6 (`test/extension-refusals.test.ts:57-63`, the case is deleted), T23-6 (`test/pasted-text.test.ts:256-259,275`), T30-17 (`test/x-thread-storage.test.ts:20`, optional wording)
+- U5-6 -> T30-12 (`test/instance.ts:324-328`)
+- U5-7 -> T30-12 (`smoke/screen-checks.ts:3,35-38`)
+- U5-8 -> T30-12 (all helpers except the following), R1-T22-1 (`smoke/library-header.ts`), T30-15 (`tools/checks/host-reach.ts:13`), T11-1 (`test/digest-state.test.ts:46`, the whole helper goes), R5-T11-9 (`test/job-claims.test.ts:57`, stays). The three places that the comment calls unknown are in T30-12 under nearby lines: `test/token-budget-fixtures.ts:30-31`, `test/x-api-fixtures.ts:18,33,59`, `test/x-lease-apply.ts:47-49`
+- U5-9 -> R5-T10-132 (`test/claim-fixtures.ts`), R5-T08-16 (`test/job-fixtures.ts:86`), T30-12 (`test/list-fixtures.ts`, `test/restore-cancel.test.ts`). Already judged as staying, no new fact: R5-T08-15 (`heldOnce`), R5-T10-131 and R5-T30-9 (`unmoved`), R6-T30-4 and the k6 change to T30-12 (`test/item-writers-neighbour.test.ts:56,58`, `test/short-link-alias.test.ts:77`), the k6 change to T30-12 in T22 (`tabAt`)
+- Y04-1 -> T30-3. `unreadyAsProvider` (`src/features/ai/core/grok-bot-ready.ts:35-41`) needs no edit: it never names `refused`
+- Y20-7 -> T28-6 (it also deletes the `page` case, because `test/reddit-link.test.ts:40-46` covers that refusal)
+- Y29-1 -> T30-3 (same remark on `unreadyAsProvider`)
+- Y34-6 -> T30-12 (`test/item-writers-neighbour.test.ts:42,48,189,196,209`)
+- Y51-7 -> T30-3. The doubt is settled there: a changed address makes the sealed key unreadable before the check (`src/features/ai/core/grok-bot-ready.ts:24`). `src/features/ai/core/grok-bot-settings.ts:106` only normalises the address on Save and stays
+- Y54-4 -> T30-12 (`test/related-pick-tasks.ts:10-52`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

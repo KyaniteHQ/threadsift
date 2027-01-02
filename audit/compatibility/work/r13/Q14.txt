@@ -1,0 +1,202 @@
+# Q14: dead second paths (main at d87f10a4)
+
+### Q14-1 Lookup of stored addresses in an older spelling
+- Kind: removal
+- What / which older thing it serves: a Paste, a page save and the token budget also search for YouTube addresses stored in a spelling that an older normaliser left (mobile host, extra query keys) and reuse the lowest Item id.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts` `storedAddressesRead` :22, `storedAddresses` :36, `matchingAddresses` :47, `addressesOf` :85, `storedLink` :94, the `addresses` list of `Naming` :14 and `namingOf` :101, `firstStored`; callers `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:95`; tests `test/kernel-reads.test.ts:251,257`
+- Proof: commit 72853412 (#899) says "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact". Every key is now written by `parseLink`, and `parseLink(parseLink(a).normalizedUrl)` gives the same key (run on 15 addresses: watch, mobile, short, playlist, shorts, live, embed, handle, music, GitHub, Spotify, Vimeo), so a stored key always equals today's key and the exact match finds it. What stays is an exact lookup by `normalized_url`; the alias branch of `Naming` stays.
+- Needs a step first: rewrite `items.normalized_url` to `parseLink`'s form for rows where it differs, and decide for two Items that become the same address which one stays (Digest, Note and Highlights hang on them). Check `item_aliases` and `waiting_links` for the same.
+
+### Q14-2 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: the CHECK accepts `'reddit'`, from the time when Reddit comments were stored.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `migrations/0000_library.sql:744,759,760`
+- Proof: the column's type is `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`), only X threads are written, and the CHECK of `threads` beside it (:33) already takes only `x`. `migrations/0002_one_digest.sql:153` deleted the Reddit rows.
+- Needs a step first: none after migration 0002 has run; it changes a table CHECK, so do it with the single baseline.
+
+### Q14-3 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading position of an Item, a feature that is gone. The column is always null.
+- Places: `src/core/schema/item-tables.ts:30` `readingProgressColumn`, :54, and the CHECK `items_read_at_end_check` :64; the constants `READING_PROGRESS_MIN`/`MAX`; `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `docs/architecture/database-and-search.md:38`
+- Proof: no code reads or writes `readingProgress` outside the schema. `migrations/0002_one_digest.sql:212` set every value to null, and the doc says the column "stays, always null", only because `items` must never be rebuilt by a migration. The CHECK can then never refuse anything. A new baseline has no rebuild.
+- Needs a step first: the library must move into a database made from the new baseline, not through a rebuild of `items`.
+
+### Q14-4 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: the default filled Digest rows that existed when migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:38`; `migrations/0002_one_digest.sql:206`
+- Proof: the only insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and `digestWrites` (`src/features/digest/core/digest-writes.ts`) always gives `fromComments`. Restore lists the column as required. SQLite needs a default only for `ALTER TABLE … ADD … NOT NULL`.
+- Needs a step first: none; do it with the single baseline.
+
+### Q14-5 Agent token whose scopes cannot be read
+- Kind: removal
+- What / which older thing it serves: a token stored with a scope that no longer exists (such as `reddit`) is listed as `{"kind":"unreadable"}` and holds no right.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` `TokenScopesSchema`, `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:43-54` `scopesOf` and `verifyToken`; `src/features/access/http/access-contract.ts:204`; web `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, text `scopesNone` `web/src/base/access-text.ts:200`; log event `token-scopes-unreadable`; `test/token-scopes.test.ts:255`
+- Proof: `createToken` writes the JSON of scopes that the request schema has checked, nothing else writes the column, and tokens are in no Export. Commit 1a54df54 (#1438) states the old case: "The `reddit` scope of an agent token is no longer read, so a token that holds it stops working". Afterwards a plain `ScopeListSchema` parse refuses such a row with an error.
+- Needs a step first: revoke tokens that Settings shows as unreadable, or Settings and calls with that token fail.
+
+### Q14-6 Stored Look value that is not an option of today
+- Kind: removal
+- What / which older thing it serves: a shared Look value in `instance_look` that this build does not know (a removed Style, or one that a newer build wrote) is answered as the default.
+- Places: `src/core/contract/look-contract.ts:55` `storedLook` (the `parsed.success ? … : default` branch); `src/features/access/core/instance-look.ts:12`
+- Proof: both writes go through `LookValuesSchema`, a strict object of today's options (`src/features/access/http/look-routes.ts`). Commit 2c719f20 (#940) gives the reason: "preserve shared choices from newer clients during initialization". Styles were removed in f2110d1e (#1145).
+- Needs a step first: delete rows of `instance_look` whose value is not one of today's options.
+
+### Q14-7 X verification that cannot be read
+- Kind: removal
+- What / which older thing it serves: a row of `x_verifications` whose `thread` or `judged` JSON no longer fits the schema is withdrawn.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-49` kind `unreadable`; `src/features/x/core/x-verify-job.ts:59`; `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts:96`
+- Proof: only `src/core/x-verifications/x-verification-rows.ts` writes the row, from values of the same types, and the table is in no Export. So only a change of the stored form between two builds gives this case. `unreadableWrites` itself stays: the exhausted job uses it. So does the kind `missing` (the Item can go away meanwhile).
+- Needs a step first: let all open `x_verify` jobs end before the update, or empty `x_verifications`.
+
+### Q14-8 Grok Bot task whose stored context, kind or result this build cannot read
+- Kind: removal
+- What / which older thing it serves: a task that an older build opened, with a kind that is gone or a context of another form, is refused, closed or failed by name.
+- Places: `src/features/ai/core/bot-task-answering.ts:57` ("context: unreadable") and `describe` :83-87; `src/features/ai/core/bot-task-kind.ts:24` `currentOf` (`sql\`0\``) and :90; `src/features/ai/core/ai-task-read.ts:34` `unsupported`; `src/features/ai/core/bot-task-send.ts:88` (`body === null`); `src/features/ai/core/bot-task-apply.ts:19` ("no longer fits its task"); `isWorkKind` returning null for reads in `src/features/ai/core/bot-task-kinds.ts:32`
+- Proof: the context is `JSON.stringify` of a typed value (`startOf`, `bot-task-kind.ts`), the result is stored only after `parse` accepted it against the schema made from the same context, and a task's kind comes from the registry. None of them can fail within one build. One part stays: `unsupported` in `src/features/ai/core/bot-answer.ts:46`, because a bot can send an `x_intake` answer to the result address.
+- Needs a step first: update while no Grok Bot task is running (a task lives at most until its deadline).
+
+### Q14-9 Saved Grok Bot address that is no longer allowed
+- Kind: removal, my choice
+- What / which older thing it serves: each use of the saved Grok Bot address checks it again and answers `refused` when the rule has become stricter since it was saved.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26`, and the `refused` cases of `unreadyAsSave` :46 and `unreadyAsProvider`; `GrokBotUnreadyReason` in `src/core/contract/grok-bot-contract.ts`; X note `bot-address-refused` (`src/core/contract/x-read-note.ts:19,52`, `src/features/x/core/x-reader.ts:43`, `web/src/base/x-text.ts:30,53`)
+- Proof: `GrokBotInputSchema` (`grok-bot-contract.ts:46`) applies the same `allowedGrokBotUrl` before the only insert, the key is sealed to that address, and the table is in no Export. The send result `refused` stays: the network guard gives it for a host that resolves to a private address.
+- What he loses: when he makes the address rule stricter later, an address saved before is used until he saves it again. The network guard still refuses private addresses.
+- Needs a step first: none when the saved address passes the rule; else save it again.
+
+### Q14-10 Import cursor under a free name
+- Kind: removal, my choice
+- What / which older thing it serves: `import` in `POST /api/v1/items/batch` and `GET /api/imports/{name}` keep a caller's position. Older bot releases synced bookmarks with it; the bot now uses the separate bookmark window.
+- Places: `src/core/contract/import-contract.ts:12-41` (`ImportNameSchema`, `StoredCursorSchema`, `ImportWriteSchema`), `ImportStateSchema`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts:266-301`; `src/features/paste/http/import-route.ts`; the text and the `import` field error of `src/features/paste/http/batch-routes.ts`; table `imports` `src/core/schema/import-tables.ts:7`, `src/features/backup/core/backup-tables.ts:151`
+- Proof: the web app, the Extension, `bot/scripts/threadsift.sh` (it sends only `links` and uses `/api/imports/x-bookmarks-marker`, a route and table of its own) and `skills/threadsift-api` send no `import` and read no named cursor. a6bbff8a (#911) moved the bot to the window. The GET route is not under `/api/v1`, so the served API document does not even show how to read the cursor back. Only an own script of his could use it.
+- What he loses: a script that uses `import` gets no cursor stored. The route, table and window of `x-bookmarks-marker` stay.
+- Needs a step first: check that no script of his sends `import`. An Export of the old form holds the table `imports`, so take a new Export afterwards.
+
+### Q14-11 Bot script: work without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: a bot computer set up before the setup check asked for both programs.
+- Places: `bot/scripts/threadsift.sh:270-275` (`task_locked`, with the file `state/told-no-flock`), :338 (`pruned_task`), :399 (`again`)
+- Proof: `bot/setup.md:6` stops the setup when `flock` or `timeout` is missing. The install commands in `bot/skills/threadsift-setup/SKILL.md:17` and `bot/skills/threadsift/SKILL.md:188` call `flock` themselves, and bookmarks and updates refuse without it. `bot/CHANGELOG.md:57` records that the check for `flock` came later (eb28253e, #885). Without these lines the command fails with "command not found".
+- Needs a step first: check once that the bot's computer has both (`command -v flock timeout`), then ship it in a bot release.
+
+### Q14-12 Bot script: bookmark window in another form
+- Kind: removal
+- What / which older thing it serves: `start` ignores a stored bookmark window that is not pages of post ids and begins from nothing.
+- Places: `bot/scripts/threadsift.sh:187-189` (`if len(pages) <= page_limit and all(valid_page…)`)
+- Proof: the Instance stores only what `BookmarkWindowSchema` accepts (`src/core/contract/import-contract.ts:43-55`: at most 20 pages of 100 ids of 30 digits), the same limits as the script's, and Restore checks the cells too. The general import route refuses this name. So the condition is always true.
+- Needs a step first: none; it ships with a bot release.
+
+### Q14-13 Extension: origins that the manifest requires
+- Kind: removal
+- What / which older thing it serves: when the Extension gives back host access, it spares hosts that its manifest lists under `host_permissions` or `content_scripts`. The manifest has neither.
+- Places: `extension/lib/access.ts:12-23` `ManifestSchema`, `requiredOrigins`, and its use :48-51
+- Proof: `extension/wxt.config.ts` writes only `optional_host_permissions`, and no entrypoint is a content script (`capture.ts` is an unlisted script), so the set is always empty in every build. Commit 12ade1e9 (#327) wrote it for "a host the manifest requires", and `extension/wxt.config.ts` had only optional hosts at that commit and at 1a54df54 (#1438), which took out the Reddit fill.
+- Needs a step first: `tools/extension-chrome-save.ts:52` writes `host_permissions` into its test copy of the Extension. After the removal, that copy's reconcile can log a refused `permissions.remove` for the page's host; run that check, and give the access another way if it fails.
+
+### Q14-14 Dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: both were direct dependencies so that the alias in `wrangler.jsonc` could point them at their Node builds.
+- Places: `package.json:36,51`, `pnpm-lock.yaml`; the sentence `docs/architecture/fetchers.md:21`
+- Proof: no file of the repository imports them or names them in a build setting. 3e2dc7b1 (#1219) deleted the alias when the Cloudflare Vite plugin took over the build. Defuddle brings `turndown` as its own optional dependency, and `turndown` brings `domino`, in the same versions (`pnpm-lock.yaml:6059,7638`), so both stay installed.
+- Needs a step first: none. Afterwards check the built Worker with the test that reads an article to Markdown (`pnpm test:worker`), because the old alias fault showed only there. I did not run a Worker build.
+
+### Q14-15 Module preload polyfill in the web build
+- Kind: removal
+- What / which older thing it serves: Vite adds a script that fetches `<link rel="modulepreload">` for browsers that do not know it.
+- Places: `vite.web.config.ts` `build` (no `modulePreload` setting, so Vite's default `polyfill: true` holds)
+- Proof: in the installed Vite the default is `modulePreload: true` with the polyfill, and the HTML step imports `vite/modulepreload-polyfill` into the entry. `modulepreload` has worked in all Baseline browsers since September 2023 (Safari 17, Firefox 115, Chrome 66), so it has been Widely available since March 2026. `modulePreload: { polyfill: false }` drops it; the preload links stay.
+- Needs a step first: none
+
+### Q14-16 `-webkit-mask-image` beside `mask-image`
+- Kind: removal
+- What / which older thing it serves: Chrome before 120.
+- Places: `web/src/reader/post-text.css:145`, `web/src/reader/reader.css:568`
+- Proof: each line stands directly above the same value as `mask-image`, which every Baseline browser has known without a prefix since December 2023, so Widely available since June 2026.
+- Needs a step first: none
+
+### Q14-17 Token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour that each of the four Styles defines and nothing uses.
+- Places: `design/system/styles/gallery.css:23`, `marker.css:24`, `desk.css:24`, `field.css:23`
+- Proof: there is no `var(--highlight-flash)` and no other mention in CSS, TypeScript, tools or docs. Its last use went in b3a62fcb (#1416) or before.
+- Needs a step first: none
+
+### Q14-18 Class `.field-area`
+- Kind: removal
+- What / which older thing it serves: the style of a multi-line field that no component draws.
+- Places: `web/src/frame/page-parts.css:57,70` (only this part of the two selector lists)
+- Proof: the name is in no TypeScript or HTML file. The last change that touched it is 623d12bd (#1443). It is the only one of 332 classes without a user.
+- Needs a step first: none
+
+### Q14-19 Tailwind theme names and a variant that no class uses
+- Kind: removal, my choice
+- What / which older thing it serves: 29 names and the variant `narrow` are on offer to class names, and no class uses them.
+- Places: `design/system/theme.css`: `--color-` acc, ok, highlight, topic; `--font-` brand, read, quote, day, points; `--text-` title, display, brand, page, day, quote, points; `--leading-` display, title, read, code; `--tracking-` brand, display, title, day, quote; `--container-` pop, help; `--radius-card`; `--shadow-card`, `--shadow-pic`; `@custom-variant narrow` :84
+- Proof: a search of every class name in `web/`, `design/`, `extension/` and `tools/ui-notes` for the utilities these names make (`text-title`, `font-quote`, `max-w-pop` …), and of all CSS for the names, finds none. The block is `@theme inline reference`, so they add nothing to the built CSS. The tokens behind them (`--t-title`, `--f-quote` …) are used and stay.
+- What he loses: a later component must add the name before it can use the class.
+- Needs a step first: none
+
+### Q14-20 Words "removed" and "from a bot" in two comment texts
+- Kind: removal
+- What / which older thing it serves: comments that Reddit had removed and comments of AutoModerator.
+- Places: `src/core/contract/reader-text.ts:12` `STUB_TEXTS.dropped`; `web/src/reader/reader-text.ts:96` `ALL_REMOVED`
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts`) now drops only an empty body and a short agreement. 1a54df54 (#1438) took out `[deleted]`, `[removed]` and the list of bot accounts. Keep "empty or only a short agreement".
+- Needs a step first: none
+
+### Q14-21 Exported types without a user
+- Kind: removal
+- What / which older thing it serves: nothing; their last users are gone.
+- Places: `src/core/contract/import-contract.ts:72` `ImportState`; `src/core/contract/item-route-wire.ts:52` `ItemList`; `src/core/contract/highlights-page-wire.ts:29` `HighlightsPage` (the type only)
+- Proof: an index of all symbols made with the TypeScript API (source, web, Extension, tests, tools) has no reference to them. The schemas beside them are used.
+- Needs a step first: none
+
+### Q14-22 Test helpers without a user
+- Kind: removal
+- What / which older thing it serves: tests that were cut.
+- Places: `test/instance.ts:324` `signedInInstance`; `smoke/screen-checks.ts:35` `jumpToComments` (and its import of `COMMENTS_TITLE` when nothing else there uses it)
+- Proof: the same index finds no reference. `jumpToComments` in `tools/readme-images` is a property and the one in `web/src/reader` is another function. 344f84bf (#1161) cut the smoke tests. `preparedInstance` and `openReaderMenu`, which they call, have other users.
+- Needs a step first: none
+
+### Q14-23 `GET /share`
+- Kind: removal, my choice
+- What / which older thing it serves: a share that arrives as a GET saves nothing and opens the library with the link in the paste box. No client of today sends one.
+- Places: `src/features/paste/http/share-routes.ts:80` (`"GET"`); `src/features/paste/http/share-fields.ts` (the branch for a method other than POST); the method check in `src/features/paste/http/share-trust.ts`; `test/openapi.test.ts:124`, `smoke/document-checks.ts:17`
+- Proof: `share_target` in `web/public/manifest.webmanifest` has used POST since its first commit 9bc35fc5 (#84), and nothing in `web/`, `extension/`, `bot/`, `skills/` or the docs opens `/share` with GET. That commit counts a GET only among the untrusted arrivals. The POST route and its untrusted answer stay.
+- What he loses: an address such as `/share?url=…` that he opens by hand or from a shortcut of his own no longer fills the paste box.
+- Needs a step first: none
+
+## Looked old but stays
+- `BOT_ADDRESSES` (`src/http/app.ts:15`) and `kindForBot`: today's own bot script and skill still need them; both go with the bot's redesign (AGENTS.md, roadmap).
+- `"locks" in navigator` (`web/src/look/look-queue.ts:212`, `web/src/data/entered-library.ts:41`): every browser has Web Locks, but only on HTTPS or localhost, and the app itself listens on plain HTTP.
+- `@supports (field-sizing: content)`, `(text-box: …)`, `(position-area: …)`, `-webkit-box-decoration-break`, the progress-bar and search-cancel prefixes, `-webkit-box` with `-webkit-line-clamp`: not Widely available without them. The Extension also supports Firefox from version 140.
+- Cause `older` of unfiltered comments (`src/core/contract/comment-view.ts:89`): reached while an Item whose new thread got no Digest is fetched again, because an open fetch hides the failure marker.
+- `copyLayout = ""` (`src/core/export-runs/export-state.ts:112`): marks daily copies of a library that a Restore replaced.
+- `supportsSonnet56` and a missing `recommendation` (`src/targets/node/claude-code.ts`): the owner installs the CLI himself, so its version is outside input.
+- Seal tag `v2` (`src/core/kernel/sealed-secret.ts:7`): it only refuses what is not sealed this way.
+- `unreadable` for GitHub, X API and Grok Bot keys: reached today when the sealing key of the Instance changes.
+- `knownLook`: after the strict schema it only drops absent keys for the types; in the web app it also reads the browser's own storage.
+- `optional` columns of backup tables: `items` uses them for open work (`src/features/backup/core/backup-item-table.ts:32`).
+- Comment kind `more`, `eligible`, `score`: X threads fill them.
+- `threads.source` and `items_id_source`: one value only, but the foreign key keeps a thread on an X Item.
+- Bot state `ahead` and the script's `older`: reached when the Instance goes back to an earlier release.
+- `whole` in the bot script: a fresh setup has no changelog and no routine texts until the first `update`.
+- Obsolete date forms in `retry-after.ts`, `image/jpg`, lazy-image attributes, embed addresses: outside input.
+- pnpm `overrides`, the Drizzle patch, `mountUiNotes`, `libraryChangeTriggers`, `itemRevisionTriggers`: all still have a target or a caller.
+
+## Covered
+Complete lists, each entry settled:
+- All exported and top-level symbols of source, web, Extension, tests, smoke and tools (symbol index with the TypeScript API, 1,768 files). 54 exports are used only inside their own file; only the word `export` is too much there, so they are not listed.
+- All dependencies of both `package.json` files, overrides, patches, files in `web/public`, and every file in `tools/`.
+- All 332 CSS classes, all custom properties, keyframes, attribute selectors, theme names and variants.
+- Members of the constant text and option objects, by name.
+- Enum and literal values of `src/core/contract` and the unions in the other folders: each has a place that makes it, except those above.
+- All `catch` places, all feature checks and vendor prefixes, every stored value that is parsed with a way out for failure, all CHECKs and defaults of the schema, all columns that no query names, all API routes against the clients of this repository.
+- Conditions that the types already decide: one Oxlint run with `typescript/no-unnecessary-condition` on `src`, `web/src`, `extension`, `design` and `tools` gave 15 places. None is an old path: nearly all are a value that changes while a call waits, or a wrong library type. `src/http/served-document.ts:108` (`methods?.`) and `web/src/reader/highlight-marks.ts:104` (the second `?.`) are needless but only style.
+
+Partial:
+- Read in full: `src/core` and `bot/scripts/threadsift.sh`. `src/features`, `src/targets`, `extension` and `web/src` were read only in part and otherwise covered through the lists above. A branch that the types allow and only the logic excludes can still be missing there.
+- `catch` places were judged from the list; not each one was traced to every error it can meet.
+- Of `tools/`, `test/` and `.github/workflows/` only symbols, file use and feature checks were gone through, not each branch. Tests and fixtures of the old migrations were left to the migration angles.
+- Optional parameters and properties were checked by name, not by type.
+- No test and no build was run. Baseline dates are from my own knowledge, not looked up.
+- The search for unused members of text objects was first too slow and was stopped; a faster version finished.

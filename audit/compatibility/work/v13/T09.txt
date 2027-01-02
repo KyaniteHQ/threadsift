@@ -1,0 +1,26 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked by reading the code at d87f10a4 and by searching for `copy_layout`, `copyLayout`, `currentLayout`, `buildLayout`, `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_MIGRATION`, `runWithCopyCheck` and `copiesNoLongerCurrent`. No test was run. The search found no place that the known entries lack.
+
+## Covered
+- H11-7 -> T09-2
+- H12-19 -> T09-2
+- Q2-8 -> T09-2. Its conversion ("any other value becomes yes") is wrong, and the entry already has the right one: every copy gets the mark 0. With "yes", a copy of the earlier build would hold back a new one for up to a day.
+- Q5-1 -> T01-1 (the migration files, their tests, the two triggers and the seeds); the rules at `docs/architecture/database-and-search.md:34-38` are in T06-3 (lines 34 and 36-39; line 35 is a current rule), and their parts on single columns in the T02 and T03 entries
+- U3-14 -> T09-2 (the hash) and T09-1 (`DATABASE_IS_OF_THIS_BUILD`)
+- U5-16 -> T09-2 and T09-1. Its reason for the empty value is wrong: the start of a Restore writes it (`src/features/backup/core/restore-start-clearing.ts:20`), not the removal of an X post. The entry says so already.
+- U6-22 -> T09-2 and T09-1
+- Y09-4 -> T09-1. Its "first step: none" is weaker than the entry, whose steps for a later Cloudflare deploy with a migration stand.
+- Y21-3 -> T09-2 and T09-1; `src/features/backup/core/export-job.ts:93-98` (`copyIsCurrent`) stays for the bucket, as T09-2 and T09-3 say
+- Y27-5 -> T09-1; `test/daily-copy.test.ts:36-46` is in T09-2
+- Y49-3 -> T09-2
+- Y50-5 -> T09-2
+
+The places that the script marked as unknown, `src/features/backup/core/daily-copy-rules.ts:30-41` and `test/daily-copy-races.test.ts:187-215`, are only wider ranges: the first is `runWithCopyCheck`, where T09-2 changes line 35, and the second is the two tests that T09-2 (`:187-203`) and T09-1 (`:205-218`) delete.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

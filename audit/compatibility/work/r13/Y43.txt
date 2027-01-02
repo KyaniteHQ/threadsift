@@ -1,0 +1,96 @@
+# Finder Y43
+
+### Y43-1 Second spellings of a stored YouTube address
+- Kind: removal
+- What / which older thing it serves: Every lookup of an Item by address also searches for Items stored under another YouTube spelling (`m.youtube.com/watch?...`, extra query parts). Only builds before 72853412 (1 December 2026, #899) stored such addresses.
+- Places: `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:12-14` and `:106-113` (`addresses` of `Naming`), `:130-132` `firstStored`. Callers that then need only `parseLink` and an exact match: `src/features/paste/core/links-held.ts:21-41`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`. Kept alive by `test/kernel-reads.test.ts:238-277`, `test/item-list-order.test.ts:122-146`, `docs/architecture/speed.md:35`.
+- Proof: `parseLink` (`src/core/contract/links.ts:224-226`) gives every new link its one current address through `youtubeAddress`, so today's build stores only that. The docs text added by 72853412 says what the search is for: "Otherwise they use the oldest Item by id whose stored spelling normalizes to that address", and its message says "When only older spellings exist, reuse the lowest matching Item id". I ran `parseLink` twice on 324,000 generated YouTube addresses: the second result differed from the first only when the address held a doubled question mark (`watch??v=abc`), a malformed link. Without the search, the only loss for today's build is that two different malformed spellings of that kind can become two Items. The tests reach the code only by inserting `m.youtube.com` rows by hand.
+- Keep: `youtubeAddress`, `videoId` with its `m.youtube.com` branch, and `YOUTUBE_HOSTS`, because people paste such links today. Short links (`aliasedItemsRead`, the `alias` form of `Naming`) also stay.
+- Needs a step first: yes. In each Instance, find the Items whose `normalized_url` is on a YouTube host and differs from `parseLink(normalized_url).normalizedUrl`. Give each its current address; where an Item already holds that address, merge or delete one by hand. Otherwise a later Paste adds a duplicate and the `url` filter misses the Item.
+
+### Y43-2 Reading an import cursor back, and its guarded write
+- Kind: removal
+- What / which older thing it serves: `GET /api/imports/{name}` and the `previous` + `previousUpdatedAt` form of `import` served the Import page of the web app, which 623d12bd (30 December 2026, #1443) removed.
+- Places: `src/core/contract/import-contract.ts:25-30` `GuardedImportSchema`, `:38` the union, `:64,72` `ImportStateSchema`/`ImportState`; `src/features/paste/http/import-route.ts:14-39`; `src/features/paste/core/import-cursor.ts:18-22` `readImport`, `:30-45` the guarded update; `src/features/paste/http/batch-routes.ts:41` (the sentence on `previous` and `previousUpdatedAt`); `test/batch.test.ts`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`.
+- Proof: The guard came with 681bacbc (#869) and 418af93a (#876), both about late batches of "the Import screen". 623d12bd deleted `web/src/import/import-api.ts`, the caller of this route, and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot". The bot does not use it: the only batch it sends is built at `bot/scripts/threadsift.sh:237` and holds only `links`, and its cursor is the bookmark window, a table and route of its own (`bookmark-window-route.ts`). The Extension and `skills/threadsift-api/SKILL.md` do not use it either. An agent cannot learn of the route, because `servedDocument` (`src/http/served-document.ts:84-89`) lists only `/api/v1/`, yet `previousUpdatedAt` can be read only there.
+- Needs a step first: none for data. Check that no script of your own calls `GET /api/imports/<name>`. Decide together with Y43-3, because without the route a stored cursor is visible only in the answer of the next batch.
+
+### Y43-3 The rest of the import cursor (`import` of a batch, table `imports`)
+- Kind: unsure
+- What / which older thing it serves: The optional `import: {name, cursor}` of `POST /api/v1/items/batch`, the `import` of its answer and the table `imports`. The last client in this repository was the same removed Import page.
+- Places: `src/core/contract/import-contract.ts:5,7,11-23,32-38,68,70`; `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/core/batch-paste.ts` (`saveImport`, the `cursor` parameter, `pasteLinksThenSaveCursor`); `src/features/paste/core/paste-refusal.ts:36`; `src/features/paste/http/batch-routes.ts:41,46,54,62`; `src/core/schema/import-tables.ts:7`; `src/features/backup/core/backup-tables.ts:151`; `migrations/0000_library.sql:289,1163-1173`.
+- Proof: No part of today's build sends `import` or reads it from the answer (see Y43-2), and the reason given for keeping it, the Grok Bot, is wrong. What speaks for it: the served API document describes it to agents, so an agent of the owner may use it, and fc8e5564 (#1449) rewrote that text instead of dropping it. If it goes, the reserved name `x-bookmarks-marker` in `ImportNameSchema` (`:17-19`) goes too; the strict bookmark window route keeps its own check. The bookmark window itself stays.
+- Needs a step first: check that no agent or script of yours sends `import`. Dropping the table changes the schema and the Export, so do it in the one baseline; the stored cursors are lost.
+
+### Y43-4 Lint exception for a quote rule that left the file
+- Kind: removal
+- What / which older thing it serves: The `side-tab` exception for `design/system/components.css`, "the .md blockquote rule". That rule left the file with the older look.
+- Places: `.impeccable/config.json:14-20`
+- Proof: `design/system/components.css` holds no `blockquote` and no left or inline-start border. Commit 5218ebc4 (24 December 2026, #1140) removed `.md blockquote { ... border-inline-start ... }` there and put the quote styles in the web app, now `web/src/reader/post-text.css`, which the exception does not name. I did not run the detector.
+- Needs a step first: none
+
+### Y43-5 Test of migration 0008
+- Kind: removal
+- What / which older thing it serves: It builds a library as it was before migration `0008` and checks its conversion, including an Export and Restores that an older build left open.
+- Places: `test/highlight-note-migration.test.ts:1-64`; its helpers `olderLibrary`, `converted`, `OPEN_RESTORES` and `assertRefusedWhole` in `test/migration-fixtures.ts` are shared with three other migration tests.
+- Proof: With empty storage the migrations run on empty tables, so nothing reaches the converted rows. The test goes with the chain of migrations (roadmap item 1).
+- Needs a step first: bring every own database to the last migration, then move it to the single baseline.
+
+### Y43-6 Two accepted condition names of an upsert in the write check
+- Kind: unsure
+- What / which older thing it serves: The check accepts `where` and `targetWhere` of `onConflictDoUpdate` beside `setWhere`. `where` is the deprecated Drizzle name for the same condition.
+- Places: `tools/checks/writes/tested-findings.ts:247` in `conditionsOf`
+- Proof: Every conditional upsert in `src` uses `setWhere` (`scheduled-run.ts:41`, `waiting-rows.ts:159`, `x-check-state.ts:113`), and the sibling check `write-findings.ts:311,330` knows only that name. But the installed Drizzle still accepts both others, so new code could use them; the list was written in one commit (36a07dc2), not for an older Threadsift.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/import-contract.ts:9,46-62` the path `x-bookmarks-marker` and the field `cursor` of the bookmark window: odd names, but today's bot script sends and reads them.
+- `src/core/contract/import-contract.ts:56` `previousUpdatedAt: null`: the first bookmark run, when no window exists.
+- `src/http/served-document.ts:121-128` removal of regex flags: the installed `zod-to-openapi` still appends them to a pattern.
+- `src/features/backup/core/export-run.ts:34-36,119` checks for a ready Export without a count or a slice: they refuse a corrupt row and narrow the type.
+- `src/features/backup/core/export-run.ts:75-77` states `removing` and `expired`: today's Delete, daily copy and expiry set them.
+- `src/features/backup/core/restore-files.ts:90` `parseFileKey` on a missing file: a file name that is too long in an altered zip passes the row check but has no valid key.
+- `src/features/ai/core/bot-provider.ts:23-28` waking the waits on leaving Grok Bot: a current change of Provider.
+- `src/features/x/core/x-api-plan.ts:57,236` `postedAt: null`: X's answer may lack the date.
+- `src/targets/shared/settings.ts:13-14` the two origin settings: the tests of today point them away from the real services.
+- `test/grok-bot-provider-verify.test.ts:77-86` a failed task that was never sent: the deadline can pass before the send ends.
+- `web/src/data/session-state.ts:43-57,80-89` `dropped` and `adopt`: another tab or a Restore changes the library while an answer is under way.
+- `src/features/item/core/publish-sequence.ts:52,60` carrying a Digest to the next generation: a refresh today whose text did not change.
+- `.impeccable/config.json:21-27` the `cream-palette` exception: Sepia is a current Theme.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/import-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/post-text-files.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-section-in-view.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsList.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-load-more-focus.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-picture-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/served-document.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-plan.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/settings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/nothing.ts`: read
+- `~/.cache/threadsift-compat/src/test/passage-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/MarkdownTree.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/paging.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderMine.tsx`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/publish-sequence.ts`: read
+- `~/.cache/threadsift-compat/src/.impeccable/config.json`: read
+- `~/.cache/threadsift-compat/src/web/src/base/loaded.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/session-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/waiting-sweep.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx`: read

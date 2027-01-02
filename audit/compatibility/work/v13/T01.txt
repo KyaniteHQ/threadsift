@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4, by comparing each named place with the newest text of the entries and by opening the code, SQL, tests and docs for the columns, the default, the seeds, the fixtures and the roadmap lines. Nothing was run for this file. T01-4 is now part of T02-1, T01-5 of T02-4, T23-8 of T03-3, and T15-1 and T15-2 of T14-4.
+
+## Covered
+- H02-3 -> T01-1
+- H03-3 -> T02-1 (T01-4). Its range `src/core/schema/item-tables.ts:19-35` also spans `digestMarkerColumn` at `:22-28`, which is in use and stays (T01-6). The entry names the right lines: `:19-20`, `:30-33`, `:54`, `:64-67`. A search for `reading_progress` and `readingProgress` finds no place that the entry lacks.
+- H07-7 -> T01-1
+- H11-4 -> T01-1; the zeros in `sqlite_sequence` -> T01-3
+- Q1-7 -> T01-3
+- Q10-2 -> T01-1 (the four conversion tests and `test/migration-fixtures.ts`, whole files; only these tests import it)
+- U5-19 -> T02-1 (T01-4) for the column, its two CHECKs, `NOT_COMPARED` with its filter, and `tools/checks/writes/derived-rows.ts:320`; T03-3 (T23-8) for `src/core/schema/thread-tables.ts:63` and the optional `"reddit"` at `test/restore-row-rules.test.ts:40`. If T03-2 is done, both groups at `:39-40` go instead.
+- Y05-8 -> T02-4 (T01-5)
+- Y27-4 -> T02-4 (T01-5). The entry lists all eight tests that stay and leave the value out.
+- Y39-7 -> T01-1 (`roadmap.md:7-14`, which includes `:12`); T14-1, T14-4 and T15-3 (the sentences of `roadmap.md:27`). The four faults of the script and the sentence on `search.close` stay.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

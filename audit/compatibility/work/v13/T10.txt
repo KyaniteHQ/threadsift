@@ -1,0 +1,37 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H12-18 -> T10-8 (my choice, delete now; the k8 text lists every place of the find, also `test/restore-fixtures.ts:37,43`, `test/restore-upload.test.ts:66,75-77` and `web/src/settings/restore-upload.ts:79,85`. A search for `partBytes`, `RESTORE_PART_BYTES` and `partsOf` over the repository found no further place)
+- Y11-3 -> T10-8
+- Y16-5 -> T10-8
+- Y46-2 -> T10-8
+- Y11-4 -> T10-19 (stays, with its change in v2 about the column `restores.parts`). The find brings no new fact: `createRestore` refuses a wrong count before the upload begins (`src/features/backup/core/restore-upload.ts:26`), and the entry already names this refusal and the column. `src/features/backup/http/restore-routes.ts:45` is only the import of the text `WRONG_PARTS`, which stays with the refusal
+
+## Changes to known entries
+None.
+
+## New entries
+### R12-T10-1 The mark `kind: "cli"` of a resolved connection
+- Verdict: stays (class C, tidying only). Merged from: Q10-21. Places: `src/core/contract/ai-contract.ts:93`, `src/targets/node/slotted-cli.ts:95`, `src/targets/node/codex-cli.ts:200`, `test/cli-sign-in.test.ts:115`.
+- Reason: `CliSelection` (`src/core/contract/ai-contract.ts:98-100`) is either a connection or a refusal, and `kind` tells them apart at `src/features/ai/core/ai-settings.ts:64`, `src/features/ai/core/ai-tasks.ts:120`, `src/targets/node/codex-cli.ts:93` and `test/codex-surface.test.ts:25`. Nobody compares with `"cli"`, but without the field those four checks need another test in their place. The old reason, telling a CLI from an HTTP Provider, ended with 6a584e54 (#1439, 2026-12-30); this one is current.
+
+### R12-T10-2 Reopening Digests when the address or key of the Grok Bot is saved
+- Class: B (claimed)
+- Verdict: stays
+- Merged from: Y36-4
+- What it is, and which older thing it serves: a save of the Grok Bot's settings also runs `requeuingDigests` with `grokBotChosen()`. a18fc5a9 (#1326, 2026-12-27) added the call; the find says it has had no work since fdecfec6 (#1447, 2026-12-30) moved the failures of a Provider to the daily retry. It serves no older build, and it still has work.
+- Places: nothing to change
+  - `src/features/ai/core/grok-bot-settings.ts:140` (`saveGrokBot`), with its import at `:7`: stays
+  - `src/core/digest-state/digest-sweep.ts:74` (`requeuingDigests`, parameter `provider`): stays. Only this call fills it, and it keeps a save of the bot from opening Digests while Claude Code or Codex is the Provider
+- Proof: a case of today that only a save in the settings repairs, on an empty database:
+  1. An Item has a Digest, and its text changes while no Provider is set. Its marker becomes `provider-unset` (`src/core/digest-state/digest-opening.ts:84`).
+  2. A later read gives up, so the Item has a `reason`. The owner chooses the Grok Bot; `requeuingDigests` skips the Item (`NOT_FAILED`, `src/core/digest-state/digest-sweep.ts:33`).
+  3. The link is read again and ends with `not-found`. `reason` is null again, the marker stays.
+  4. The sweep of every tick takes only Items without a marker (`digest-sweep.ts:34,63`), and the daily retry does not know `provider-unset` (`PROVIDER_FAILURES`, `src/core/contract/digest-failure.ts:22-26`). Neither opens the Digest.
+  5. The owner saves another bot key. This call opens the Digest job.
+- How it was run: in a copy, with a throwaway test. The saves went through the API. The two reads were not real reads: the writes of `gaveUpFetch`, `itemFetchedAgain` and `settle` were applied directly, and the fetch job was closed by SQL. After step 4 (both sweeps called) there were 0 open Digest jobs, after step 5 there was 1. With the call removed there were still 0 after step 5.
+- What you tried to remove it: choosing the Provider runs the same query, but at that moment the Item counts as failed. Saving the Provider again in the AI settings should open the Digest too (`src/features/ai/core/ai-settings.ts:112`; read, not run), but that is another action of the owner. `test/provider-change-reopens.test.ts` passes without the call, so no test there holds this case.
+- Must keep working, and how to check it: the case above. T16-9 (the sweep that opens 20 owed Digests) is the neighbour: it covers the Item without a marker, not this one. If the end of a read ever opens the owed Digest for every Provider, look at both again.
+- Step first: none
+- Rough lines that go: 0
+

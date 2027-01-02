@@ -1,0 +1,27 @@
+# Y55
+
+The share holds one file, and no line of it is a candidate. Both candidates below are outside the share. They turned up while comparing its `ai_tasks` fixture row with those of other tests.
+
+### Y55-1 Test row with the executor of the removed HTTP Providers
+- Kind: removal
+- What / which older thing it serves: a fixture stores an AI task with `executor = 'http'`, the value that builds with HTTP Providers wrote. Only the value goes; the test stays.
+- Places: `test/write-order.test.ts:31` (in "deletes the AI task of a Digest when X reports the post gone")
+- Proof: today's `TextHolder` in `src/features/ai/core/ai-task-writes.ts:20-22` allows only `grok-bot` and `cli`, and `insertTask` is the only caller of `openedAiTask`. `'http'` came from `AiConnection["kind"]` until commit 6a584e54 (#1439) replaced that with `"cli"`. The test needs only a task with the Item's `item_id`, because `digestWithdrawn` deletes by Item (`src/core/digest-state/digest-withdraw.ts`, `deletedTasks`). Use `'cli'`. The same row stores `inputs = 'the post'`; a `cli` task is always written with empty inputs (`TEXT_DROPPED`), so use `''`.
+- Needs a step first: none
+
+### Y55-2 Test row with the executor of supplied Digests from before the baseline
+- Kind: removal
+- What / which older thing it serves: a fixture stores an AI task with `executor = 'caller'`, which older builds wrote when a caller supplied the Digest. Only the value goes; the test stays.
+- Places: `test/x-withdraw-order.test.ts:54` (`LINKED`)
+- Proof: the same two-value type as in Y55-1 excludes it, and no source file names a `caller` executor now. `src/features/digest/core/digest-publish.ts:27,110` still had `executor: "caller"` in the parent of commit d912940c (#1400). No production condition compares the executor with anything but `grok-bot`, so `'cli'` takes the same paths. The same row stores `inputs = '{}'`; a `cli` task has `''`.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/digest-withdrawn-wait.test.ts` (whole test): a Digest waits up to an hour for the Grok Bot (`BOT_TASK_DEADLINE_MS`), and the Daily check can remove a quoted post or kept reply meanwhile. In a throwaway copy both cases passed, and both failed once `wokenBotWaits` was removed from `digestWithdrawn`.
+- `test/digest-withdrawn-wait.test.ts:38-47` (hand-written `jobs` and `ai_tasks` rows): a shortcut to a state that today's build reaches. `queued` with `wait_reason = 'grok-bot'`, and a sent, `running` task with purpose `work`, are all current values.
+- `test/digest-withdrawn-wait.test.ts:37` (`generation + 1`): makes the stored Digest outdated, as a new fetch does today; it is not an old data form.
+- `src/core/digest-state/digest-opening.ts:79` (`wokenBotWaits` in `digestAfterFetch`): has no effect after `digestWithdrawn`, which has already deleted the tasks, but an ordinary fetch uses the same function and needs it.
+- `test/digest-state.test.ts:169` (`executor = 'cli'`): current value for Claude Code and Codex.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/digest-withdrawn-wait.test.ts`: read

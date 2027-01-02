@@ -1,0 +1,189 @@
+# H03: History, 81 commits of 10–13 Nov 2026
+
+### H03-1 Migration chain 0000–0008
+- Kind: removal
+- What / which older thing it serves: Nine files that build old tables (proposals, pins, topic_pages, log_entries, vault_settings, mirror_*, reddit_*, openrouter_*, catalog_version, merge_runs and more), drop them again and convert old rows. They serve databases made before 31 Dec 2026; one baseline replaces them.
+- Places: `migrations/0000_library.sql` … `migrations/0008_highlight_note.sql`, `migrations/meta/_journal.json`; conversions mainly in `0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql` (scope `digest` → `change`); plan in `roadmap.md:7`; advice that names a file: `docs/architecture/database-and-search.md:34`
+- Proof: With empty storage every conversion statement meets zero rows, and the dropped tables have no reader in `src`. Only the final schema is needed. The runners (`src/targets/node/database.ts:50`, `src/targets/worker/migrate.ts:22`) stay for future migrations.
+- Needs a step first: bring every Instance to migration 0008 with today's build, replace the rows of its `d1_migrations` by the baseline's name, and make a fresh Export and restore it as a test. Every earlier Export is then refused (`other-release`). A name that sorts after `0008…` matters if old rows stay, because `NEWEST_APPLIED` is `max(name)` (`src/features/backup/core/export-format.ts:161`).
+
+### H03-2 Tests and fixtures of old migrations
+- Kind: removal
+- What / which older thing it serves: Tests that fill an older library and check its conversion.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (`olderLibrary`, `converted`, `assertRefusedWhole`, `OPEN_RESTORES`, `FAILED_RESTORE`); the last test of `test/daily-copy-races.test.ts:221` (applies 0000, then 0001)
+- Proof: Each applies a numbered file to an older schema; without the chain there is nothing to apply. `migration-fixtures.ts` is imported only by the first four. In the `daily-copy-races` test only the conversion part goes: its checks of `exports_one_live` and `exports_copy_check` prove today's schema and should run on the baseline.
+- Needs a step first: together with H03-1
+
+### H03-3 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position in percent of an earlier reader. No code writes it, so it is always null.
+- Places: `src/core/schema/item-tables.ts:19-35,54,65-66` (`READING_PROGRESS_MIN/MAX`, `readingProgressColumn`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28-29`; `docs/architecture/database-and-search.md:38`
+- Proof: A search of `src` finds no insert or update of it, and the Export leaves it out. The doc says that it stays only because a table CHECK names it and `items` must not be rebuilt; a baseline has no such limit. `opened` holds the current state.
+- Needs a step first: together with H03-1. The owner's real `items` table still has the column, so he needs a new database filled by a Restore, or its schema differs from the baseline.
+
+### H03-4 `thread_comments` still allows Reddit
+- Kind: removal
+- What / which older thing it serves: The CHECK lists `reddit` and `x`, for stored Reddit comments, which are gone.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); the end of `docs/architecture/database-and-search.md:38`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads_source_check` allows only `x`, and 0002 deletes the Reddit rows. Afterwards the CHECK itself refuses a Reddit row.
+- Needs a step first: together with H03-1
+
+### H03-5 `source = 'x'` filters on thread comments
+- Kind: removal
+- What / which older thing it serves: Conditions that kept Reddit comments out of the work on X replies.
+- Places: `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`)
+- Proof: Every writer has the type `ThreadSource`, which is only `x`, so the condition is always true. The `kind = 'comment'` condition beside it is needed. Filters on `items.source` or `highlights` are needed too.
+- Needs a step first: none (0002 deletes the Reddit rows, and the app applies it before it serves anything)
+
+### H03-6 A `more` row under a parent
+- Kind: removal
+- What / which older thing it serves: Reddit's "more replies" nodes hung below a comment (cc67dbce, #109).
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`)
+- Proof: The only writer, `moreNode` (`src/features/source/core/thread-rows.ts:16`), always sets `parentId: null` and `depth: 0`, and is called once at the end of an X thread. The test can be `row.kind === "more"` alone. The kind `more` itself stays.
+- Needs a step first: none
+
+### H03-7 A saved comment without an author
+- Kind: removal
+- What / which older thing it serves: A comment of a deleted Reddit account had no author.
+- Places: `src/core/contract/comment-node.ts:15` (`author` nullable for kind `comment`); `web/src/reader/KeptComment.tsx:95`; the empty handle in `src/features/item-note/core/item-note.ts:131-134`; fixtures with `author: null` in `test/comment-view.test.ts:127` and `test/item-note-format.test.ts`
+- Proof: `ReplyEntry.author` is a `string` (`src/features/source/core/thread-parse.ts:38`), and `nodeOf` there is the only writer of `comment` rows; the X reader skips a post without a handle (`src/features/x/core/x-api-map.ts:161`). The column and `CommentRow.author` stay nullable for `more` rows, and so do the null cases of `content-withdraw.ts:60` and `repliesToggleLabel`, which also see `more` rows or stubs.
+- Needs a step first: none
+
+### H03-8 Comment display for a source other than X
+- Kind: removal
+- What / which older thing it serves: The name line of a Reddit comment (`u/name`) in the reader.
+- Places: `web/src/reader/KeptComment.tsx:95,103-107` (`source !== "x"`, `cm-author`), the `source` prop there and in `web/src/reader/Comments.tsx:28-161`; `web/src/reader/reader.css:534` (`.cm-author`); the `source` parameter of `commentLines` in `src/features/item-note/core/item-note.ts`
+- Proof: Only X Items can have a thread (`threads_source_check`, `ThreadSource`), so `source` is always `x` here. `handleOf` in `src/core/contract/reader-text.ts:29` stays whole: `web/src/store/kept-strip.ts` uses it for the author of a Reddit Item.
+- Needs a step first: none
+
+### H03-9 Reddit words in two comment texts
+- Kind: removal
+- What / which older thing it serves: "removed" and "from a bot" name drop rules for Reddit comments.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`), `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`)
+- Proof: The only rule that makes a comment ineligible today is `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4`): empty, or only a short agreement. Shorten the sentences; the stub and the note stay.
+- Needs a step first: none
+
+### H03-10 Extension reads required hosts from its manifest
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` protects fixed hosts and content scripts when spare permissions are returned; it came with the Reddit fill (12ade1e9, #327).
+- Places: `extension/lib/access.ts:12-24,48-52` (`ManifestSchema`, `requiredOrigins`, `required`)
+- Proof: `extension/wxt.config.ts:50-51` declares only `permissions` and `optional_host_permissions`, and the page capture is an unlisted script. So both manifest fields are absent and the set is always empty. `extension/package.json` has no dev script that would add hosts.
+- Needs a step first: none
+
+### H03-11 Extension returns spare hosts when it is updated
+- Kind: removal, my choice
+- What / which older thing it serves: `onInstalled` runs `reconcileAccess`, so that an Extension updated from a version with more hosts (Reddit) gives them back (1a54df54, #1438).
+- Places: `extension/entrypoints/background.ts:14-16`
+- Proof: A fresh install holds no host, and a browser start is covered by `onStartup` at line 11, which stays. What he loses: after a Save of the address was cut short, the spare host goes at the next browser start and not already at an Extension update before it.
+- Needs a step first: update the Extension in every browser and start each browser once
+
+### H03-12 Three old API addresses for the installed bot script
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` from `/api/v1`, for the bot script installed before fc8e5564 (#1449).
+- Places: `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`); `src/targets/node/index.ts:7,22`; callers `bot/scripts/threadsift.sh:31-34,37`; tests that use an old address: `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`; the exception sentences in `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3`; `roadmap.md:27`
+- Proof: The web app and the Extension (`extension/lib/save-request.ts:43`) call `/api/v1`. Today's bot script in the repository does call the old addresses, so it must change first. Afterwards the old addresses fall through to the normal 404.
+- Needs a step first: release a bot whose script calls `/api/v1`, update every installed Grok Bot, then remove the map
+
+### H03-13 Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy`, because the installed bot skill knows only the kind of the removed Proposals.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, used in `src/features/ai/core/bot-task-send.ts:10,62` and `src/features/ai/core/ai-task-read.ts:7,38`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:28,38`
+- Proof: The function only translates a name. The repository's skill (`bot/skills/threadsift/SKILL.md:61`) does not list `tidy` yet, so without the step the bot refuses each Tidying.
+- Needs a step first: release a skill that knows `tidy`, and update every installed Grok Bot (the same release as H03-12)
+
+### H03-14 Old task kinds and `summary` in the bot skill
+- Kind: removal
+- What / which older thing it serves: The skill still lists the kinds `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`, and its example Digest has a `summary`.
+- Places: `bot/skills/threadsift/SKILL.md:61,121`; `roadmap.md:27`
+- Proof: `topic_overview`, `topic_proposals` and `disagreement_proposals` appear nowhere in `src`, and `proposals` is only the name that H03-13 sends. 0002 removed the summary of a Digest.
+- Needs a step first: `proposals` may go only when H03-13 is done on the Instance, and the Instance must run today's build or newer
+
+### H03-15 Test for a task of a removed kind
+- Kind: removal
+- What / which older thing it serves: Checks that a closed bot task of the old kind `topic_proposals` answers 409, so that the bot cleans up (f83b25e0, #1435).
+- Places: `test/bot-task-route.test.ts:128-142`
+- Proof: Today's build cannot write that kind: `WorkKind` comes from today's job kinds. The neighbouring test proves 409 for closed tasks of a current kind. No production branch goes with it: the null of `botKindOf` is also the answer for a current `x_intake` task sent to the wrong route.
+- Needs a step first: none
+
+### H03-16 DEFAULT of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT '[]'` was needed to add a NOT NULL column to existing rows in 0002.
+- Places: `src/core/schema/digest-tables.ts:36-38`; `migrations/0002_one_digest.sql:206`
+- Proof: The Digest writer always passes `fromComments`, and Restore writes every column. The project's own rule gives a DEFAULT only when an insert leaves the column out (`docs/architecture/database-and-search.md`, Migrations). Some test inserts may rely on it.
+- Needs a step first: together with H03-1
+
+### H03-17 DEFAULT of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT 'en'` gave the existing single row a language in 0002.
+- Places: `src/core/schema/ai-settings-tables.ts:55`; `migrations/0002_one_digest.sql:93`
+- Proof: The app only updates this row; the migration seeds it. The baseline's seed insert must then name the language itself (`DEFAULT_READING_LANGUAGE`), or a new Instance cannot start.
+- Needs a step first: together with H03-1
+
+### H03-18 Agent token with unreadable scopes
+- Kind: unsure
+- What / which older thing it serves: A separate state for a stored scope list that this build does not know, for example one written by another build (#311).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-57` (`scopesOf`, `summaryOf`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:242-287`
+- Proof: Today's build writes only valid, non-empty lists, and no Export holds tokens, so only another build or a hand edit makes this state. It is unsure because it also works as a general guard against a damaged row: without it one such row would fail the whole token list. The refusal in `verifyToken` must stay in either case.
+- Needs a step first: open the token list and revoke each token shown without access; 0007 left unknown lists as they were and can leave an empty one
+
+### H03-19 Note about passkeys after a rollback to an older build
+- Kind: removal
+- What / which older thing it serves: Advice for a build from before passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: It describes only a build older than migration 0003. Such a build is no longer served (`AGENTS.md:46`).
+- Needs a step first: none
+
+### H03-20 "Deploying beside the previous release"
+- Kind: removal, my choice
+- What / which older thing it serves: A section about the previous Worker that still writes to the migrated database for a moment.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: No code belongs to it; it says itself that a migration need not avoid the window. What he loses: the explanation why writes can fail for a moment during a deploy with a migration. The owner then waits and repeats the action.
+- Needs a step first: none
+
+### H03-21 Rollback of a schema for an older build
+- Kind: removal, my choice
+- What / which older thing it serves: The option `--rollback` and the doc steps that undo a migration, so that an older build can run on the database again.
+- Places: `tools/checks/migration-dry-run.ts:17,20,104` (`--rollback`); `tools/checks/migration-compare.ts:189` (`rolledBack` and its helper `runInTransaction`); `docs/architecture/ci-releases-and-rollback.md:73,190-192`; "the rollback floor" at line 141 there
+- Proof: No workflow, script or test uses the option, and the repository holds no rollback file. What he loses: a checked way back that keeps later writes. He still has the copy from before the update, D1 Time Travel, and a rollback between builds with the same migrations. The dry run without the option stays.
+- Needs a step first: none
+
+### H03-22 Unused type `ImportState`
+- Kind: removal
+- What / which older thing it serves: A leftover type that no file uses (from #234 and #247).
+- Places: `src/core/contract/import-contract.ts:72`
+- Proof: The name occurs once in the whole repository. `ImportStateSchema` is used by `src/features/paste/http/import-route.ts:5` and stays.
+- Needs a step first: none
+
+### H03-23 Unused type `ItemList`
+- Kind: removal
+- What / which older thing it serves: A leftover type that no file uses.
+- Places: `src/core/contract/item-route-wire.ts:52-53`
+- Proof: The name occurs once in the whole repository. `ItemPage` and `ItemListResponseSchema` have other users to check with the type checker when it goes.
+- Needs a step first: none
+
+## Looked old but stays
+- `unsupported-reddit` (`src/core/contract/supplied-page.ts:14`): today's refusal when an API caller sends page content for a Reddit link.
+- Kind `more` and `moreNode`: an X thread with missing replies uses them.
+- `source` columns of `threads` and `thread_comments`, and the index `items_id_source`: the foreign key proves that a thread belongs to an X Item.
+- `score` of `thread_comments`: X likes order the replies for the Digest.
+- `items.community`, `u/` and `r/` names, Reddit kinds in `SECTION_TITLES`: Reddit Items are still saved, by title or pasted text.
+- `isRedditShareLink` in the Restore rules: share links are current.
+- `UnfilteredCause` `older`: an Item refreshed after its Digest, not an older build.
+- `DEFAULT 0` of `highlights.note_revision`: the insert of a Highlight leaves it out.
+- `tidyings.caller` null: the app's own Tidying.
+- `other-release` and `other-build` of Restore, and `copy_layout`: they refuse or renew, and read no old form.
+- The first four statements of a migration (refuse during a Restore): a rule for future migrations.
+- The unguarded form of `import` in a batch (`previous` absent or null): the first save of a cursor, and an overwrite that the API offers.
+- `older <tag>` of the bot script: bot and Instance have separate versions, and the Instance can be the older one.
+- `onStartup` in the Extension: repairs a Save that was cut short.
+- "Which build an Instance runs" and the automatic rollback of the live demo: today's operation.
+- Default port 8799 in `playwright.config.ts:6`: a run without the devenv variables, as in CI.
+
+## Covered
+- Read the full message of all 81 commits in `H03.txt`, and looked in today's tree (d87f10a4) for the old side of each breaking change, rename, replacement, removal and clean-up.
+- Searched with no leftover beyond the entries above: archive fill of Reddit, data steps and `catalog_version`, Workers AI, OpenRouter and OpenAI-compatible Providers, PR previews, MCP, Obsidian, overview pages, Pins, Log, old list classes, `/theme-script.js`, `THREADSIFT_FETCHERS`, import cursors.
+- Compared every column DEFAULT in `src/core/schema` with the `ALTER TABLE … ADD` statements; checked in detail only those that came from an `ALTER`.
+- Scanned all exported names of `src`, `web/src`, `extension` and `tools` for names that occur once (found H03-22 and H03-23). The scan cannot see a name that is used only inside its own file or only by tests.
+- Scanned CSS class names that start a line for classes without a user: none found. Classes inside longer selectors were not scanned.
+- Partial: the token `daily_budget`, the Grok Bot result codes, `devenv.nix`, and the workflow files were checked by search only, not read line by line.
+- Nothing was run: no test, no type check. All proofs are from reading the code and its history.

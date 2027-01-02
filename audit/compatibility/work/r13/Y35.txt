@@ -1,0 +1,101 @@
+# Y35
+
+### Y35-1 Second normalising of a stored link address
+- Kind: removal
+- What / which older thing it serves: `spellingOf` runs `parseLink` on `normalizedUrl`, which already is the output of `parseLink`. It serves Items whose key was stored under an older rule (a YouTube key with `m.` or with extra query pairs).
+- Places: `src/core/contract/link-place.ts:14` (right-hand side; compare with `normalizedUrl` itself). Same chain, outside the share: `src/features/item/core/captured-page.ts:43` (second half of the `||`), `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`, `src/core/kernel/link-naming.ts:22-92` and `:106-112` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, the lookup in `storedLink`, `addresses` in `namingOf`), callers `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21`, test `test/kernel-reads.test.ts:241-275`.
+- Proof: commit 72853412 (1 December 2026, "keep one Item across video and repository share links") changed the comparison from `=== normalizedUrl` to `=== parseLink(normalizedUrl).normalizedUrl` and, in the same commit, added `storedAddressPaths`. Every key that today's build creates comes from `parseLink` (`storedLink` changes it only when an older key is already stored). `parseLink` is idempotent: `test/link-identity.test.ts:50-60` asserts it, and 600,000 generated addresses on YouTube, X, Reddit, GitHub, Spotify and other hosts gave no exception. In addition, all callers of `spellingOf` outside its file (four files in `src/features/x/core`) handle X Items, whose key is always `https://x.com/i/status/<id>`. Keep the comparison itself: the original address of an X Item can be a short link (commit 280553ba).
+- Needs a step first: rewrite each `items.normalized_url` (and alias and waiting-link keys) that differs from `parseLink` of itself, and join Items that then share a key. Without this an old YouTube Item is saved a second time.
+
+### Y35-2 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: removal
+- What / which older thing it serves: a fallback for an Item whose original address is no URL. No writer makes one. Origin not linked to a particular build (there since 657457de).
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: the one insert of an Item by the app passes the address through `itemAddressFor`, which calls `new URL` (`src/features/item/core/item-insert.ts:31`, `link-place.ts:70`). The neighbour `communityOf` calls `new URL(originalUrl)` without a guard (`link-place.ts:31`), and the Item answer requires `HttpUrlSchema` (`src/core/contract/item-wire.ts:28`), so such an Item could not be shown either. Restore is the one other writer: I found no check of its own for `original_url` there, apart from `capturesItsItem`, which checks only its length. A forged zip could therefore bring a bad value, and after the removal the X refresh of that Item would throw instead of using the key.
+- Needs a step first: none (an older row with a bad address would already fail in the list)
+
+### Y35-3 Highlight status `ambiguous`
+- Kind: removal
+- What / which older thing it serves: the store tells two reasons for a lost place apart, `gone` and `ambiguous`. Only the former API field `reason` on an unattached Highlight used the difference.
+- Places: `src/core/schema/highlight-tables.ts:20` (enum from `src/core/contract/highlight-contract.ts:11` `HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18` and `:87-89`
+- Proof: commit d912940c removed `HIGHLIGHT_REASONS` and `reason: z.enum(HIGHLIGHT_REASONS)` from the answer, and left the stored value. Today `ambiguous` occurs only in the three places above, in no test, text or doc. Readers ask only for `attached` or not (`highlights.ts:66`, `highlights-page.ts:87`, `highlight-save.ts:39`, `thread-store.ts:34`, `item-files.ts:86`, the CHECK in `highlight-tables.ts:30`). `placeWithdrawn` (`highlight-places.ts:38`) asks for `gone`, with an empty prefix, an empty suffix and a hint above 0; an ambiguous row cannot have that form, because a place above 0 has a prefix. What stays: a tie still gives no place, stored as `gone`.
+- Needs a step first: `update highlights set status = 'gone' where status = 'ambiguous'`; otherwise a Restore of an Export with such a row meets an enum that no longer holds the value.
+
+### Y35-4 Delete refusal `no-route` (404)
+- Kind: removal
+- What / which older thing it serves: a page of today's web app that talks to an Instance of another build, which has no `POST /api/items/{id}/delete`. It then shows "This page is from a different version of Threadsift."
+- Places: `web/src/store/delete-api.ts:51-52`; the rest of the chain: `web/src/store/deletion.ts:16`, `:115`, `web/src/store/deletions.ts:64-68`, `:146`, `web/src/store/library-deletions.ts:5`, `:32-34`
+- Proof: today's route declares 200, 409 and 412 beside the access refusals, and a missing Item answers 200 `gone` (`src/features/item/http/guarded-delete-route.ts:50-70`, `:87-89`). So the app's only 404 for this address is the catch-all for an unknown route (`src/http/app.ts:48`), which today's route never reaches. After the removal a 404 (from a proxy, say) falls into `default` and is `refused`: the Item stays and the deletion message says so. In `deletions.ts:64` keep the refusal to press when `signIn` is null (the owner signed out in the meantime), without the version message. `instanceNow() === null` there means an answer without the header `threadsift-now`; today's server sets it on its answers (`src/http/response-headers.ts:30`), so that half serves an older Instance. `showOtherVersion` has a second caller, `parsedBody` (`web/src/base/calls.ts:171`), which needs its own judgement.
+- Needs a step first: reload every open tab after an update
+
+### Y35-5 Second check of the saved Grok Bot address, and its refusal
+- Kind: removal
+- What / which older thing it serves: each use of the saved bot tests the address against the address rule again. It can only fail for an address saved under an older, looser rule.
+- Places: in the share the words "the saved address fails the address rule" in `src/features/ai/http/grok-bot-routes.ts:101` and `:114`. Code: `src/features/ai/core/grok-bot-ready.ts:26`, the `refused` arm in `:43-47` `unreadyAsSave`, `"refused"` in `GROK_BOT_UNREADY` (`src/core/contract/grok-bot-contract.ts:158`), which also feeds `X_BOT_STATES` (`src/core/contract/x-settings-contract.ts:12`) and its web text "address not allowed" (`web/src/base/x-text.ts:30`).
+- Proof: the only writer is `saveGrokBot`, behind `GrokBotInputSchema` with the same `allowedGrokBotUrl` (`grok-bot-contract.ts:42-47`). The settings are not in an Export. An address changed by hand in the database does not reach the check: the key is sealed to the address (`grok-bot-settings.ts:44`, `:119`), so it opens as null and `grok-bot-ready.ts:24` answers `unreadable` first. The result `refused` of a ping and of a task test STAYS, because on the container a name can resolve only to private addresses (`NetworkFailure("refused")`, `src/core/kernel/public-host.ts:34-38`, `grok-bot-post.ts:36`). The text at `:114` should then name that case, which it does not do today. `assertPublicHost` still refuses a private literal address at the send.
+- Needs a step first: save the Grok Bot address and key once in today's build
+
+### Y35-6 Recognition of other key shapes in `databaseOfKey`
+- Kind: removal
+- What / which older thing it serves: it splits a key of the browser's storage and answers `undefined` for a wrong number of parts, an empty database or an id that is no number. That skips the keys `threadsift.restore.<id>` from before 28 November 2026, which named no database.
+- Places: `web/src/data/library-entries.ts:6` `WHOLE_ID`, `:12-20`; the `owner !== undefined` in `web/src/data/library-switch.ts:16-18`
+- Proof: commit 5165a806 changed the key from `threadsift.restore.${id}` to one with the database, and added this parser with `WHOLE_ID`. The only writer under the prefix is `keyOf` (`library-entries.ts:22`), always `<database>.<number>`, and the database is an id without a dot. What is needed: on entering a library, remove each entry under `threadsift.restore.` that does not start with `threadsift.restore.<database>.`. That is one `startsWith`, and it would also clear the old keys. `isLibraryEntry` stays for the sign-out.
+- Needs a step first: none
+
+### Y35-7 `start` in the argument of `zip64Placement`
+- Kind: removal
+- What / which older thing it serves: a value that is passed and never read. Dead since its first version (ee2b375f); no older build behind it.
+- Places: `src/features/backup/core/zip-directory.ts:37` (type) and `:78` (argument)
+- Proof: the function uses only `tail.bytes` and `tail.end` (`:39-45`); `git log -S'tail.start'` finds no commit. The local `start` in `placementOf` stays for the read at `:65`.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/library/Tidied.tsx`: `caller` null or a name are both current (the tidy run, and a change by an agent).
+- `src/core/schema/highlight-tables.ts:23` default 0 of `note_revision`: the insert leaves the column out (`highlight-save.ts:51-58`).
+- `src/core/schema/highlight-tables.ts:18` `hint` beside `start`: a Highlight that lost its place has no `start`, and `hint` then breaks ties (`highlight-places.ts:43`) and marks a withdrawn place.
+- `src/core/schema/highlight-tables.ts:27` `highlights_created_at`: in a local model of the Highlights page's query, SQLite read Highlights through this index on the first page and after a cursor.
+- `src/features/fetch/core/page-source-reader.ts:27`: an X or Reddit address that is no post, such as a profile, is claimed by no other reader and comes here.
+- `src/features/item/core/item-revision-triggers.ts:107` parameter `tables`: `tools/checks/library-change-triggers.ts` passes it to write the triggers of a new or rebuilt table.
+- `src/features/item/core/item-revision-triggers.ts:8` `READING_COLUMNS`: `opened` must raise no revision; `reading_progress` goes from the set only together with its column, which is outside this share.
+- `src/targets/node/job-loop.ts:53` `abandonRunning`: for jobs that a crash or restart of the same build cut short.
+- `src/core/contract/link-place.ts:54` `withoutGitSuffix` and `:50` the test for `i`: both read the original spelling that the owner pasted.
+- `src/core/contract/link-place.ts:69` removal of a user name and password: a pasted address can hold them today.
+- `src/features/reddit/core/oembed-details.ts:15-16` optional fields: the answer of an outside service.
+- `src/features/backup/core/zip-directory.ts` ZIP64, a comment after the end record, folder names: a large Export, and a zip that another tool packed again or a damaged one.
+- `src/features/ai/http/grok-bot-routes.ts` `unreadable`, `no-sealing-key`: a changed or missing secret key.
+- `test/d1-migrations.test.ts`: it tests the migration runner of the deploy, also with one baseline.
+- `tools/checks/writes/write-findings.ts`: some patterns match nothing in `src` today (`.then(() => …)`), but the check refuses them in new code.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/library/Tidied.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts: read
+- ~/.cache/threadsift-compat/src/test/link-opening.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts: read
+- ~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/http/digest-retry-route.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/page-source-reader.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/delete-api.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/settings-text.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-body.ts: read
+- ~/.cache/threadsift-compat/src/src/features/reddit/core/oembed-details.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-types.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts: read
+- ~/.cache/threadsift-compat/src/test/highlights-page-size.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/listeners.ts: read
+- ~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/sql-list-types.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/grok-bot-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip-directory.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-write.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/library-entries.ts: read
+- ~/.cache/threadsift-compat/src/test/d1-migrations.test.ts: read
+- ~/.cache/threadsift-compat/src/test/batch-new-links.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-order.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-read.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/link-place.ts: read

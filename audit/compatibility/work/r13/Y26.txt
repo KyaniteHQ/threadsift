@@ -1,0 +1,119 @@
+# Y26
+
+### Y26-1 The three old bot addresses
+- Kind: removal
+- What / which older thing it serves: `BOT_ADDRESSES` answers `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`. Only the installed bot script from before commit fc8e5564 (#1449) needs that.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/http/app.ts:27` (`getPath: servedPath`), import of `getPath` at `src/http/app.ts:2`. Outside the share: `src/targets/node/index.ts:7,22` (the second `getPath`), `bot/scripts/threadsift.sh:31-37` (the caller), `AGENTS.md:46` and `docs/architecture/extension-and-threadsift-bot.md:3` (the exception), `roadmap.md` item 3. Three test files also use the old addresses: `test-worker/built-worker.test.ts:121`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`; so does `smoke/saved-item.ts:24`.
+- Proof: the routes are registered under `/api/v1`. The bot script is the one shipped client that still sends the short form, and AGENTS.md calls it the one exception for the installed script. Without the map the three paths end in the normal 404 of `app.all("/api/*")`.
+- Needs a step first: move `bot/scripts/threadsift.sh`, the three test files and the smoke file to `/api/v1`, release the bot, and check that the installed Bot reports that release.
+
+### Y26-2 The release wake sends a sample Digest task
+- Kind: removal
+- What / which older thing it serves: when the Bot reports an older release, the Instance sends it a Digest task for a sample text and throws the answer away. It does so because the installed script does not look for an update when it gets a ping.
+- Places: `src/features/ai/core/bot-verify-task.ts:9-28`: `sendVerificationDigest` takes `owner`, an optional `deadlineMs`, `holds` and a nullable `signal` only because the wake is its second caller. That caller is `src/features/ai/core/bot-release-wake.ts:67`. With it go `wakeOwner` (`src/features/ai/core/bot-task-start.ts:44`), the purpose `release-wake` and the column `release` (`src/core/schema/ai-task-tables.ts:7,38`, `src/features/ai/core/ai-task-writes.ts:14`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`).
+- Proof: `sendVerificationDigest` has two callers. Verification (`bot-verify.ts:24`) always passes `VERIFY_OWNER`, a deadline and a real signal; only the wake passes another owner, no deadline and `null`. `roadmap.md` item 3 says that a ping replaces the task once the Bot runs a script that looks for an update on a ping. The function itself stays for verification. The wake as a ping stays too, if he wants automatic updates.
+- Needs a step first: release the bot script that looks for an update on a ping, and wait until the installed Bot reports that release. The purpose and the column go with the next baseline.
+
+### Y26-3 `url` and `statusId` in the stored context of an X intake task
+- Kind: removal
+- What / which older thing it serves: two fields that every X intake task writes into `ai_tasks.context` and that nothing reads. They date from the first form of the task (f2fc4bc3, #342); I found no reader in that commit either.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`), written at `src/features/x/core/x-intake.ts:45`.
+- Proof: the context has two uses. `holds` is `itemAtGeneration` (`src/features/x/core/x-intake-writes.ts:28`), which reads `itemId` and `generation`; `describe` (`x-intake.ts:23`) reads `language`. The answer path takes the status id and the address from the live Item (`liveIntakeItem`, `src/features/x/core/x-intake-answer.ts:106`), not from the context. The one SQL read of the context (`src/core/ai-tasks/ai-task-state.ts:31`) looks for the key `id` beside `digest`. The bot gets `url` and `statusId` from `input` (`intakeInputText`), which stays.
+- Needs a step first: none. The schema is a plain `z.object`, so an open task with the two extra keys still parses.
+
+### Y26-4 Extension fallback for a browser without `webRequest`
+- Kind: removal
+- What / which older thing it serves: `watchErrors` returns `NO_WATCH` when `browser.webRequest` is absent. That was the state before the owner granted it, while `webRequest` was an optional permission during the work on #822 (c9415780).
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: `extension/wxt.config.ts:50` lists `webRequest` under the fixed `permissions` for both browsers, and the commit text of c9415780 says that it moved there from the optional ones. `docs/architecture/extension-and-threadsift-bot.md:10` says the same. A fixed permission is there from the install on, so neither Chrome nor Firefox runs today's Extension without the API. `NO_WATCH` itself (lines 56-59) stays, because the `catch` at lines 120-125 uses it when a browser refuses a listener.
+- Needs a step first: none
+
+### Y26-5 The icon `search`
+- Kind: removal
+- What / which older thing it serves: the magnifier of the masthead and search field before the redesign 5218ebc4 (#1140), which removed its last use.
+- Places: `web/src/kit/Icon.tsx:20`.
+- Proof: no `<Icon>` in `web/src` gets the name `search`, as a literal or through a variable. The calls with a computed name are `SourceSign.tsx:9`, `ItemRowParts.tsx:38`, `Comments.tsx:95` and `ReaderActions.tsx:32`, and `"search"` occurs in `web/src` only as an input type, an `enterKeyHint` and a `Pick` key. Every other name in `PATHS` has a use.
+- Needs a step first: none
+
+### Y26-6 Test rows for the removed Topic pages
+- Kind: removal
+- What / which older thing it serves: `"/topics"` and `"/topics/web%2Edev"` were addresses of the Index and of a Topic page. Commit ccddf067 (#1436) removed those pages and moved the rows to the refused list.
+- Places: `test/address.test.ts:43-44`.
+- Proof: `web/src/base/address.ts` has no branch for these paths, so both take the same way as any unknown path. The row `"/unknown"` (`test/address.test.ts:45`) already covers that refusal. The rows only record that a former page is gone.
+- Needs a step first: none
+
+### Y26-7 `created_at` in the fields asked of X for a compliance job
+- Kind: removal
+- What / which older thing it serves: no older version found; it is there since the first commit of the check (337c131f, #963). It is a requested field that nothing reads.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`JOB_FIELDS`).
+- Proof: `ComplianceJobSchema` (lines 19-27) does not name `created_at`, and `z.object` strips it, so no code after the parse can see it. The other five requested fields are read: `name` in `activeOwnJob` (`src/features/x/core/x-check-wire.ts`), the two addresses through `ownPathOf`, and the two expiry times in `src/features/x/core/x-check-step.ts:55,99`.
+- Needs a step first: none
+
+### Y26-8 Migration 0003
+- Kind: removal
+- What / which older thing it serves: a step of the chain that brings an older database to the tables `passkeys` and `spent_passkey_challenges`. A new database can get both from one baseline.
+- Places: `migrations/0003_passkeys.sql:1-15`.
+- Proof: both tables are current and stay. Only their separate step serves a database made before it. `roadmap.md` item 1 plans the single baseline.
+- Needs a step first: bring every Instance to the newest schema with the last build that holds the chain, then convert it once to the new baseline.
+
+## Looked old but stays
+- `src/http/app.ts:48` `app.all("/api/*", …, notFound)`: refuses every unknown API path, also the three of Y26-1 afterwards.
+- `extension/lib/instance-call.ts:120-125`: the `catch` around `addListener` handles a listener that the browser refuses; the commit text of #822 names that case.
+- `src/core/contract/x-compliance-contract.ts:22-26,33`: optional and nullish fields describe what X sends, not an older form.
+- `src/features/ai/core/ai-task-progress.ts:21,79`: the state `reported` is entered by a running task today and leads to the step `charge`.
+- `src/features/backup/http/restore-route-text.ts:20`: `dropped` is counted from the rows that the insert left out (`restore-records.ts`); I did not prove that a zip of today's build can never cause one.
+- `src/features/backup/http/restore-route-text.ts:41`: Import cursors and the bookmark window are current records of the bot's bookmark import.
+- `src/features/item/core/fetch-content.ts:20-31`: `keepsHeldText` protects text that the Item holds now when a fetch finds only a link.
+- `src/features/paste/core/open-link.ts:68-81`: each failure branch is an answer that a website or the network can give today.
+- `web/src/paste/shown.ts:7`: the origins `queue` and `card` are both set in `web/src/paste` and change the focus and the card's text.
+- `web/src/base/address.ts` with `test/address.test.ts:40-41`: `?saved=` and `?refreshed=` are written by today's share route.
+- `test/bot-install.test.ts:48-86`: the states of an older or newer bot belong to the current update report; `bot-v9` is only a number with one digit for the comparison.
+- `test/x-oembed/reply-media-and-text.json`: used by `test/x-oembed-rules.test.ts:97-104`.
+- `design/system/fonts/LICENSE`: the three smart-fonts files beside it are in use (`design/system/smart-faces.css`).
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-task.ts: read
+- ~/.cache/threadsift-compat/src/test/made-picture.test.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/LICENSE: read
+- ~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts: read
+- ~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx: read
+- ~/.cache/threadsift-compat/src/extension/lib/instance-call.ts: read
+- ~/.cache/threadsift-compat/src/web/public/icon.svg: read
+- ~/.cache/threadsift-compat/src/design/system/fonts/LICENSE: read
+- ~/.cache/threadsift-compat/src/src/http/app.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderLink.tsx: read
+- ~/.cache/threadsift-compat/src/test/reset-wait.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-candidates.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-task.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/check-size.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-intake-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts: read
+- ~/.cache/threadsift-compat/src/test/address.test.ts: read
+- ~/.cache/threadsift-compat/src/.claude/hooks/lint-fix.sh: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ScopePicker.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-draft.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/shortened.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/http/restore-route-text.ts: read
+- ~/.cache/threadsift-compat/src/tools/git-hooks/pre-push.sh: read
+- ~/.cache/threadsift-compat/src/web/src/settings/x-api.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json: read
+- ~/.cache/threadsift-compat/src/web/src/paste/shown.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/remove-and-refocus.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-opened.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-progress.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql: read
+- ~/.cache/threadsift-compat/src/test/bot-install.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx: read
+- ~/.cache/threadsift-compat/src/design/system/icon.svg: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/open-link.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts: read

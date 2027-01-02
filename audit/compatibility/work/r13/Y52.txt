@@ -1,0 +1,113 @@
+# Share Y52
+
+### Y52-1 `language` CHECK hidden in a custom column type
+- Kind: removal
+- What / which older thing it serves: `languageColumn` is a `customType` whose SQL type text carries `constraint ai_settings_language_check check (...)`. It has that shape only so that `0002_one_digest.sql` could add the column with `ALTER TABLE ... ADD` to a table that existing databases already had.
+- Places: `src/core/schema/ai-settings-tables.ts:46-48` (`languageColumn`), `:55` (its use), `:2` (import `customType`); `migrations/0002_one_digest.sql:93`
+- Proof: The other rules of the same table are normal table checks (`:58-59`), and so are all five of `settings` (`:29-42`). Commit 71e9f1fc added the column and the custom type together with that `ALTER`. In one baseline the column is `text("language").$type<ReadingLanguage>().notNull()` with a `check("ai_settings_language_check", ...)` beside the other two. The rule itself stays. `item-tables.ts:22,30`, `job-tables.ts:30`, `export-tables.ts:20` and `digest-tables.ts:17` also use `customType`; I did not trace those four, they are outside this share.
+- Needs a step first: goes with the new single baseline (roadmap item 1), which the owner's databases must be moved to.
+
+### Y52-2 Database default of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: `DEFAULT 'en'` fills the language of the row that was there before `0002` added the column.
+- Places: `src/core/schema/ai-settings-tables.ts:55` (`.default(DEFAULT_READING_LANGUAGE)`), `:11` (import); `migrations/0002_one_digest.sql:93`; `migrations/0000_library.sql:1612` (the seed row, which names no language); `test/restore-worker-fixtures.ts:26` (an insert that relies on the default)
+- Proof: The table has one row, and only the baseline inserts it; the product only updates it (`src/features/ai/core/ai-settings-revision.ts:39`). A fresh install gets its first language from this default only because `0000` seeds the row before `0002` adds the column. A single baseline can seed `(1, 0, 'en')`, and then no product code needs the default. Keep the constant `DEFAULT_READING_LANGUAGE`: `src/core/compose/bot-kinds.ts:16` uses it. Commit d912940c removed 26 such defaults for the same reason, `revision` of this table among them.
+- Needs a step first: same as Y52-1. Do not drop it while `0000` and `0002` are separate files, or a fresh install fails. Give the test insert a language.
+
+### Y52-3 update.md: "only a new install gets the 3-hour schedule"
+- Kind: removal
+- What / which older thing it serves: The clause covers bots set up before the default schedule of the bookmark routine changed from `0 9,13,18 * * 1-5` to `0 */3 * * *`.
+- Places: `bot/update.md:12`, the words after "Keep the trigger, schedule, and paused state": ": an update never changes the schedule of a routine the owner already has, and only a new install gets the 3-hour schedule from `setup.md`"
+- Proof: Commit c4239e49 changed the default in `setup.md` and added this clause in the same change; before it the sentence ended at "paused state". The file already limits the step to "update that routine's prompt only". Keep "Keep the trigger, schedule, and paused state", because an owner can change the schedule or pause the routine today.
+- Needs a step first: none for the meaning. `bot/update.md` is a hashed release file, so the change belongs in a new bot release (`tools/bot-release.sh`).
+
+### Y52-4 update.md: the question for the Instance address
+- Kind: removal
+- What / which older thing it serves: Step 1 of the update asks for the address when no memory holds it. It was added for bots updated from bot-v5, whose setup never saved that memory.
+- Places: `bot/update.md:3`, from "Then check your memories" to the end of the step
+- Proof: The message of commit 4cd508a7 names the case ("a bot updated from bot-v5 asks on its first save"). Today's setup asks in step 2 and saves the memory in step 9 (`bot/setup.md:4`, `:20`). A bot of today can still lack the memory, when setup stops at step 7 (`bot/setup.md:14` tells the owner to say "update threadsift" there) or when the memory is deleted. Then the skill's section The Instance address asks the same question before the next link (`bot/skills/threadsift/SKILL.md`, "No memory, or `bad-input`"), and `update.md:3` itself refers to that. What is lost is only that the bot asks during the update instead of at the next save.
+- Needs a step first: the owner's Bot should hold the memory, or he answers the question at its next save. New bot release, as for Y52-3.
+
+### Y52-5 `statusId` and `url` in the stored context of an X intake task
+- Kind: removal
+- What / which older thing it serves: Two fields that are written into `ai_tasks.context` and required when it is parsed, but never read. No older version found; this is dead data.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`); `src/features/x/core/x-intake.ts:45` (`context: { ..., statusId, url, ... }`)
+- Proof: The context has two readers, both in `botOnlyFace` (`src/features/ai/core/bot-task-kind.ts`): `current` calls `itemAtGeneration`, which takes `itemId` and `generation`, and `describe` takes `language` (`x-intake.ts:22-26`). The bot gets the address and the post id from `input` (`x-intake.ts:46`, `ai-task-read.ts:38`), which stays. The answer path reads the address from the Item (`liveIntakeItem` in `x-intake-writes.ts`). In the first version (f2fc4bc3) the current-check already used only `itemId` and `generation`.
+- Needs a step first: none. `z.object` drops unknown keys, so a task that is open during the update still parses.
+
+### Y52-6 update.md: the answer `older <tag>`
+- Kind: unsure
+- What / which older thing it serves: It tells the bot what to say when the Instance expects an older bot release than the one installed, so when an older Instance meets a newer bot.
+- Places: `bot/update.md:4` (last sentence), `:6`; the word comes from `bot/scripts/threadsift.sh:881-882`, with `settled`, `told_once older` and `notice-older`
+- Proof: With today's build of every part, the tag the Instance expects equals the bot's. The case needs an Instance rolled back or not yet updated while the bot or its template is newer. The refusal to move back is a real check and stays. Open is whether the separate word, notice and sentence are wanted: without them the script still has to print some word for "nothing installed", and `update.md:10` ("Any other word: say which and stop") would handle it, but would stop before step 3.
+- Needs a step first: Instance and bot on the same release. New bot release.
+
+### Y52-7 Chrome sign-in with a service account key
+- Kind: unsure
+- What / which older thing it serves: A second sign-in path for the Chrome Web Store, beside the short-lived Google token. Not from an older version: 51089814 added both at once.
+- Places: in this share `tools/extension-stores.ts:98-105` (`unusedChrome`); the path itself is `tools/extension-store-access.ts:23-24`, the `kind: "key"` branches of `ChromeSignIn` and `ChromeSignInSchema`, and `CHROME_SIGN_IN_NAMES`; `.github/workflows/release.yml:357-358`; `.github/workflows/extension-stores.yml:69-70`; `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: In `release.yml` the Google step is skipped only when the variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is empty. When the step runs and fails, the job fails, so the key never rescues a failed token. The guide calls the key "only a fallback" and says the submission of 0.9.1 on 2026-12-27 used the token. So with the variable set, no failure reaches this path. I cannot see the repository settings.
+- Needs a step first: confirm that the variable is set, then delete the two key secrets and the key itself.
+
+### Y52-8 `ownerKey` in the info file of the screenshot server
+- Kind: unsure
+- What / which older thing it serves: The server writes the owner key of its sample library into the info file, and the schema requires it, but no code reads it. No older version is involved.
+- Places: `tools/screenshots/info.ts:11`; `tools/screenshots/serve.ts:37`
+- Proof: The only caller of `readInfo` is `tools/screenshots/shoot.ts:63`; it takes `ids`, `empty`, `base` and `cookie` and signs in with the cookie. Commit ea72726c added the field on purpose ("writes the owner key of its sample library into its info file, which only its user can read"), so a person or an agent may read it by hand to sign in. I found no doc that says so. `Instance.ownerKey` in `tools/sample-instance/instance.ts` stays, because `tools/ui-notes/serve.ts:26` uses it.
+- Needs a step first: ask the owner whether he signs in by hand with that key.
+
+## Looked old but stays
+- `src/features/backup/core/export-slice.ts:60` "which is no stream": d912940c put it there in place of the old resume logic; it only refuses a corrupt position and recognises no old form.
+- `src/features/backup/core/export-slice.ts:49-53` `resumedCursor`: a slice that ends exactly between two tables stores cursor 0 (`:213`), and this turns it back into "from the start".
+- `src/features/backup/core/export-slice.ts:105` and `test/export-refused-records.test.ts`, the count of records that Restore refuses: reachable today, because `github-fetch.ts:44` stores a repository description without a limit and Restore takes 10,000 characters.
+- `test/export-refused-records.test.ts:111` Item id below 1: a refusal of a forged zip.
+- `src/core/contract/digest-failure.ts:6-18`: I found a current writer for every value; `interrupted` comes from a Restore (`restore-rewrites.ts:55`).
+- `src/core/contract/digest-failure.ts:31-56`: the refusals for keys and efforts outlived the removed HTTP Providers, but Claude Code, Codex and Grok Bot still produce them.
+- `src/core/schema/ai-settings-tables.ts:28-43`: the checks name only the three current Providers; the lists of removed Providers are gone from this file.
+- `src/features/backup/core/restore-job.ts:34,48` `migration`: lets Restore refuse a zip of another migration; it converts nothing.
+- `src/features/related/core/related-after-digest.ts:16` `firstOfText`: a new Digest over the same text keeps the Related Items today.
+- `src/features/x/core/x-oembed.ts:27` `twitter.com` and `:112` `http://`: forms of an outside service and of supplied text.
+- `src/features/x/core/x-api-answer.ts:16-23`: problem types and texts of X's API, an outside service.
+- `src/features/item/core/image-download.ts:14,44-50`: pages and agents send data URLs with escapes and white space today.
+- `src/http/access-steps.ts:37-42` `text/ping`: describes the form types that Hono's `csrf()` checks.
+- `tools/extension-stores.ts` `submit <X.Y.Z>`: the current way to submit the Extension before the first stable release.
+- `tools/extension-stores.ts:227` `superseded`: a late run of an earlier tag is a real race.
+- `tools/extension-stores.ts:109` `CHROME_API_VERSION: "v2"`: needed, because without it `publish-browser-extension` 6.2.0 uses the API v1.1.
+- `tools/extension-crx-sign.ts:107` manual run on `main`: signs for the dry run and for the Extension alone.
+- `bot/update.md:9` "The earlier token still works": two presses of Create token reach it today.
+- `bot/update.md:8` `waits`: an Instance can expect a bot release whose tag is not published yet.
+- `bot/update.md:12-13`, comparing the routine prompts and the version memory: the normal way to update the bot.
+- `playwright.config.ts:12` target `node`: the fast local run in `docs/testing.md:60`.
+- `renovate.json`: every rule names a package or a file that the repository still has.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-failure.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/image-download.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/produce.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/info.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderContent.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-crx-sign.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts: read
+- ~/.cache/threadsift-compat/src/playwright.config.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/css-length.ts: read
+- ~/.cache/threadsift-compat/src/test/zip-read.ts: read
+- ~/.cache/threadsift-compat/src/bot/update.md: read
+- ~/.cache/threadsift-compat/src/test/own-host-name.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-stored.test.ts: read
+- ~/.cache/threadsift-compat/src/test/export-refused-records.test.ts: read
+- ~/.cache/threadsift-compat/src/test/delete-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/test/tidy-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-stores.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-plan.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/access-steps.ts: read
+- ~/.cache/threadsift-compat/src/renovate.json: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts: read
+- ~/.cache/threadsift-compat/src/test/item-files.test.ts: read

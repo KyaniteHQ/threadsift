@@ -1,0 +1,100 @@
+# Y23
+
+Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y23-1 Daily copy waits for "the database is of this build"
+- Kind: removal
+- What: `DATABASE_IS_OF_THIS_BUILD` stops a build that is older than the database from starting a Daily copy or counting one as good. It serves only the minutes of a deploy, or a rollback to an older build.
+- Places: `src/features/backup/core/daily-copy.ts:24,73` (`dueCondition`); `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/copy-upload.ts:10,48`; test `test/daily-copy-races.test.ts` "is not counted as good, and starts no other, by a build that is older than the database".
+- Proof: the condition is "newest row of `d1_migrations` = newest migration of this code". Both targets apply every pending migration before they work (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts:60`), so with one build it is always true. It is false only when another, newer build has migrated the database. Without it, an old Worker that still runs during a deploy could start or finish one copy that the new build cannot restore. Restore still refuses such a zip by its own migration check. Keep the rest of the `precondition` in `copy-upload.ts:48` (run still `ready` and `open`): a Restore or an X removal during the upload reaches it today.
+- Needs a step first: none. For a deploy with a new migration, stop the Instance first or ignore the copy made in those minutes. `NEWEST_MIGRATION` stays while Y23-2 stays.
+
+### Y23-2 Daily copy compares the layout of the build that made it
+- Kind: removal, my choice
+- What: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. An update that changes one of them makes a new copy due at once, and ends a copy that the earlier build had begun.
+- Places: `src/features/backup/core/daily-copy.ts:69,75,80,89` (`dueCondition`, `startDueCopy`); `src/features/backup/core/daily-copy-rules.ts:16,35` (`currentLayout`, `runWithCopyCheck`); `src/features/backup/core/export-format.ts:137` (`buildLayout`); `src/core/export-runs/export-state.ts:43,70,75`; column `src/core/schema/export-tables.ts:44`; tests `test/daily-copy.test.ts:97` ('of the build before') and `test/daily-copy-races.test.ts:193` ('of the next build'); `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build `currentLayout` is a constant, so the comparison is always true for a copy of this library. Commit 51d299ff names the reason: a Restore refuses a zip of another build. He loses the immediate copy after an update: for up to a day the newest copy can be restored only by the earlier build. One current behaviour shares the column and must stay in another form: the start of a Restore sets it to `''` (`copiesNoLongerCurrent`, `export-state.ts:112`), so copies of the replaced library no longer count (`daily-copy-status.ts:44`, and the due check). A plain yes/no mark is enough for that.
+- Needs a step first: let a running Daily copy end before the update. The column change belongs in the new baseline.
+
+### Y23-3 AGENTS.md exempts `BOT_ADDRESSES`
+- Kind: removal
+- What: the sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`." It permits the three old addresses for the installed bot script.
+- Places: `AGENTS.md:46`. What it protects: `src/http/app.ts:15-23`. Same exemption: `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: the map rewrites `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1/…`. The sentence has no meaning once the map is gone. The rest of the line is the rule against compatibility code and stays.
+- Needs a step first: move the bot's script to `/api/v1`, release it and update the installed Grok Bot; then remove the map and this sentence together.
+
+### Y23-4 Bookmark test harness reads Items at the old address
+- Kind: removal (change the address)
+- What: `idOf` reads `GET /api/items?url=…`, which only the old bot address map answers.
+- Places: `test/bot-bookmark-sync-harness.ts:31`. Same habit outside this share: `test/bot-script-links.test.ts:49`, `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`.
+- Proof: the route is registered at `/api/v1/items`; `/api/items` works only through `BOT_ADDRESSES` (`src/http/app.ts:15`). This call is the test's own read, not one of the script's, so it can use `/api/v1/items` now. Otherwise it breaks with the removal of the map.
+- Needs a step first: none
+
+### Y23-5 CSS variable `--highlight-flash`
+- Kind: removal
+- What: a colour that each of the four Styles still defines and nothing reads.
+- Places: `design/system/styles/field.css:23`; also `desk.css:24`, `gallery.css:23`, `marker.css:24` in the same folder.
+- Proof: `git grep highlight-flash` finds only these four definitions. Its one reader, `--color-highlight-flash` in the theme, was removed in b3a62fcb (#1416).
+- Needs a step first: none
+
+### Y23-6 CSS class `ps-item`
+- Kind: removal (the class name only, the paragraph stays)
+- What: a class on the Item title in the paste card that no style, script or test names.
+- Places: `web/src/paste/PasteCard.tsx:115`.
+- Proof: `git grep ps-item` finds only this line. Its rule `.ps-item { color: var(--text); }` was deleted with the earlier look in 5218ebc4 (#1140), and the last other mention with the prototype in d320395e (#1160).
+- Needs a step first: none
+
+### Y23-7 AGENTS.md rules about the deleted design prototype
+- Kind: removal
+- What: two sentences about `design/prototype/data.json` and `design/prototype/img/`, the data of a prototype that is no longer in the repository.
+- Places: `AGENTS.md:88` (first sentence; keep "all fetched content stays out of git"), `AGENTS.md:56` ("and its `live` mode never edits the prototype's data files"). Kept alive by the same thing: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `docs/architecture/development-environment.md:65`.
+- Proof: d320395e (#1160) deleted the tracked files of the prototype. No code, tool or test reads the two paths; the remaining mentions only hide or refuse them.
+- Needs a step first: delete or move `design/prototype/` in his own checkouts. It may still hold his real saves and other people's posts, and these entries are what keeps them out of git, the image and the dev server.
+
+## Looked old but stays
+
+- `src/features/backup/core/daily-copy.ts:71` `failure <> 'replaced'`: a copy also ends as `replaced` when the owner changes the bucket, and changing it back must not wait an hour.
+- `src/features/backup/core/daily-copy.ts:40` copies that are `open` and ended: a bucket can store an upload after it answered the DELETE.
+- `src/features/ai/core/provider-row.ts:15-29` nullable `model` and `effort`, parsed twice: `recommended` and `cli-defaults` store null today.
+- `src/features/item/http/guarded-delete-route.ts` `too-late`, `too-early`, `signed-in-again`: refusals for a late request, a wrong clock and a second sign-in of the same build.
+- `src/features/paste/http/save-route.ts:72` `replaces`: the web app sends it when the owner corrects a Waiting link (`web/src/library/WaitingLinks.tsx:39`).
+- `src/core/contract/github-contract.ts` all seven refusals: each is produced in `src/features/github/core/github-token.ts`.
+- `web/src/base/storage-change.ts` every helper has a caller, and a browser can refuse storage.
+- `web/src/paste/PasteCard.tsx:116` `url === ""`: `PasteBox.tsx:114` passes it for a run of many links and for notices.
+- `test/x-posts.test.ts:201` an X Item with `github_repos` facts, and `:343` an article with `x_posts` rows: no current code writes them, but both guard against an edited Export, which is hostile input and not an old form.
+- `test/digest-placed.test.ts:167` "accepts an older catalog": the catalog changed while the model answered, in the same build.
+- `docs/architecture/jobs-leases-and-the-schedule.md`: no sentence about an older build. The dropped row "more than a day ahead" is about a wrong clock.
+- `AGENTS.md:46` "a schema change converts the owner's own Instances once" with its edge values: the normal way to change the schema, not support for an old build.
+- `AGENTS.md:14,26` `drizzle-kit generate` and the yes for a migration that rewrites data: the migration runner stays.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/test/x-posts.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/base/storage-change.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/picture-request.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/guarded-outcome.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-bookmark-sync-harness.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/jobs-leases-and-the-schedule.md`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts`: read
+- `~/.cache/threadsift-compat/src/AGENTS.md`: read
+- `~/.cache/threadsift-compat/src/test/job-endings.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/field.css`: read
+- `~/.cache/threadsift-compat/src/test/digest-placed.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WaitingLinks.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/XQuote.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderNote.tsx`: read
+- `~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-check-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-late-save.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/activation-fixture.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts`: read

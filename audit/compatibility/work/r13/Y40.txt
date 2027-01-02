@@ -1,0 +1,94 @@
+# Y40
+
+### Y40-1 Agent token scopes `{"kind":"unreadable"}`
+- Kind: removal
+- What / which older thing it serves: a wire form, a UI sentence and a log event for a token whose stored scopes this build does not know. That is a token of an earlier build which held the removed scope `reddit`.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema` union, `TokenScopes`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102` (`TokenSchema`; without the union it equals `CreatedTokenSchema` at 104); `src/features/access/core/tokens.ts:43-49` (`scopesOf`, event `token-scopes-unreadable`), `:54`, `:65-67` (`createdOf` exists only to narrow the scopes again), `:222` (`?? []` in `verifyToken`); `src/features/access/http/access-contract.ts:204` (sentence); `web/src/settings/TokenRow.tsx:248-250`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:241-286`
+- Proof: the only insert of `agent_tokens.scopes` is `tokens.ts:88-97`. It stores `JSON.stringify` of values that `z.enum(SCOPES)` admitted or `botTokenScopes` made, and no later code updates the column. `agent_tokens` is in no Export or Restore (commit 84605e5b says so). `migrations/0007_agent_change.sql:13` skips each row with a scope other than read, add, digest, delete, so a `reddit` token keeps its old text, and CHANGELOG.md:31 says that such a token "stops working, so make a new one". That is the one known source. Afterwards `ScopeListSchema.parse` still rejects a corrupt value with an error. That error would hit the whole token list, as it did before 84605e5b, so the step below matters.
+- Needs a step first: in Settings, Agent tokens, on each Instance, revoke every token that says its scopes can't be read.
+
+### Y40-2 A stored X check that cannot be read (`kind: "unreadable"`)
+- Kind: removal
+- What / which older thing it serves: a graceful end for a row of `x_verifications` whose `thread` or `judged` does not fit today's schema. Only an earlier build's row, or a damaged one, can be that.
+- Places: `src/core/x-verifications/x-verification-read.ts:27`, `:35-48`; `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `test/x-verifications.test.ts:96-112`
+- Proof: every write goes through `verificationStarted` and `verificationAdvanced` (`x-verification-rows.ts:15-43`), which serialise a typed `XThreadValue` and `Judged` of this build. By reading, each output of `XBotThreadSchema` fits `StoredXThreadSchema` (`x-wire.ts:85-131`); I did not run it. The table is in no Export, so no zip brings such a row. Afterwards `parse` throws, the job uses up its tries, and its `exhausted` handler (`x-verify-job.ts:77`) ends the check through the same `unreadableWrites`, with the note `x-unconfirmed`. Keep `unreadableWrites` and `withdrawn`, which live refusals use.
+- Needs a step first: let the running X checks end (no open job of kind `x_verify`) before the update.
+
+### Y40-3 Test case "imageless" thread
+- Kind: removal (part of Y40-2; can go alone)
+- What / which older thing it serves: a stored thread whose post has no `images` key, a form that no writer of today makes.
+- Places: `test/x-verifications.test.ts:97-98`, `:102`
+- Proof: `images` is required in `XPost`, and the wire schemas fill it with `[]` (`x-wire.ts`, `WirePhotoUrls`, `NoPhotoUrls`), so a stored thread always has it. The case proves only that a row without it is refused.
+- Needs a step first: none
+
+### Y40-4 A stored check goes on without a Digest that it cannot read
+- Kind: removal
+- What / which older thing it serves: `x_verifications.digest` is parsed with a schema and turned into "no Digest" when it does not fit, which only a Digest in an earlier form can cause.
+- Places: `src/core/x-verifications/x-verification-read.ts:43`; `src/core/digest-state/supplied-digest.ts:26-28` (`readSuppliedDigest`, its only caller); `test/x-verifications.test.ts:114-126`
+- Proof: the value is a Digest that `SuppliedDigestSchema` admitted in the same build, stored as JSON by `x-intake-answer.ts:66-84`. It comes from the bot's answer or from `supplied_digests`, whose columns are all `notNull` (`supplied-digest-tables.ts:15-19`) and filled from the same type. That schema only trims, lower-cases ids and drops code points, so its own output parses again. Keep `null` for "no Digest was sent". What goes is the silent `null` for an unreadable one: parse and throw instead.
+- Needs a step first: same as Y40-2
+
+### Y40-5 Fallback text "Request refused"
+- Kind: removal
+- What / which older thing it serves: a second error text for an `HTTPException` with an empty body. Dead; no older version is linked to it (the text dates from 4ab54feb).
+- Places: `src/http/refusals.ts:54` (`|| "Request refused"`)
+- Proof: nothing that can throw here has an empty text. Threadsift's own throws carry a message or a JSON body (`bot-install-routes.ts:99`, `token-scopes.ts:24`, `:39`). Of Hono, the code uses the validators (each throw has a message or a JSON body), `csrf` (body `Forbidden`) and `bodyLimit`, which has its own `onError` with JSON (`access.ts:54-57`). The branch itself stays, because it turns these texts into JSON.
+- Needs a step first: none
+
+### Y40-6 `dailyBudget` may be left out of `POST /api/tokens`
+- Kind: unsure
+- What / which older thing it serves: a caller that sends no budget gets 200. No client of today's build does that.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`; tests that leave it out through `test/agent-token.ts:9-20`
+- Proof: the route is for the owner's session only, and its one client always sends the field (`web/src/data/access-api.ts:146`). The sibling `scopes` became required for the same reason (CHANGELOG.md:36). Against it: c7e750ab made the default together with the field, as a convenience and not for an older caller. The default inside `createToken` (`tokens.ts:75`) stays in any case, because `createBotToken` (`bot-install.ts:78-96`) relies on it, and so does `DEFAULT_TOKEN_BUDGET`, which fills the form.
+- Needs a step first: none
+
+### Y40-7 "Before you update" in the Unreleased changelog
+- Kind: unsure
+- What / which older thing it serves: 38 entries that tell the user of an earlier build how to move to this one, and many "Before, ..." sentences below them. Nobody but the owner has such a build.
+- Places: `CHANGELOG.md:5-44`; `:27` also announces that `/api/items`, `/api/items/batch` and `/api/topics` answer "only until the next Threadsift bot"; `:9` ("starts with an empty library") and `:14` ("The update converts the library at the first start") contradict each other
+- Proof: this section is not a past entry yet. `tools/release.ts:124-139` cuts `## Unreleased` into the section of the first stable tag, and `tools/release-plan.ts` takes the GitHub Release notes from it, so v1.0.0 would publish update steps from builds that were never released. The brief keeps past entries as history; whether that covers this section is the owner's call.
+- Needs a step first: update every own Instance, Extension and Bot, because these are the steps for it.
+
+## Looked old but stays
+- `src/core/contract/item-image.ts:15` `imageAlt ?? ""`: `media.alt` is never null, but the type of the subselect is; no older data behind it.
+- `web/src/settings/ExportForm.tsx:73`, `:77-93` `refusedRecords` and `refusedItems`: today's GitHub read stores a description with no length limit (`github-fetch.ts:27`, `:44`), and Restore refuses one over 10,000 code points (`restore-cell-schemas.ts:48`).
+- `web/src/settings/ExportForm.tsx:59` `suppliedDigests` and `pendingPages`: an Export can run while a Paste still waits for its fetch.
+- `src/features/paste/core/save-link.ts` `replaces`, `replacedBy`: **Fix address** of a Waiting link sends it (`web/src/library/WaitingLinks.tsx:39`).
+- `src/features/paste/core/save-link.ts:163-194` `settledElsewhere`, `OVERTAKEN`: two requests for one link at once.
+- `src/http/refusals.ts:17-33` `libraryChanged` (412): a tab that is open during a Restore of the same build.
+- `src/core/contract/agent-token-contract.ts:102-114` `unlimited`: the owner can clear the budget field (`token-budget.ts:8`).
+- `extension/lib/state.ts:28-30` `unsupported-*`: the Extension sends the page of any site but Reddit, and the Instance refuses these three.
+- `extension/lib/state.ts:66` `not-instance`: the owner can type any address.
+- `extension/lib/state.ts:74`, `:84` `kept`, `token-needed`: the browser can refuse to drop an access, and a new address needs a token.
+- `web/src/app/ModuleBoundary.tsx`: a part of a page can fail to load on a broken connection.
+- `src/targets/node/codex-check.ts`: the check by hand after a Codex update (`docs/guides/providers.md:89`).
+- `test/x-verifications.test.ts:135-147` "a step of the old check": a second read of the same Item, not an older build.
+- `test/given-element.ts`: the test runtime has no global `Element`, which `web/src/app/lazy-pages.tsx:40` and `web/src/kit/panel-dom.ts:17` read.
+- `CHANGELOG.md:46-189` (Added, Changed, Fixed, Security): history, apart from the question in Y40-7.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/paste/core/save-link.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-image.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/state.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-form-input.ts: read
+- ~/.cache/threadsift-compat/src/src/http/refusals.ts: read
+- ~/.cache/threadsift-compat/src/test/post-text-file.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiForm.tsx: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/loopback.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SavedToggle.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/ConfirmAction.tsx: read
+- ~/.cache/threadsift-compat/src/test/given-element.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderContents.tsx: read
+- ~/.cache/threadsift-compat/src/CHANGELOG.md: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BudgetField.tsx: read
+- ~/.cache/threadsift-compat/src/test/library-frame.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AccessActions.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-verifications.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ExportForm.tsx: read
+- ~/.cache/threadsift-compat/src/test/database-calls.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/source-readers.ts: read

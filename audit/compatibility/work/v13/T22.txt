@@ -1,0 +1,18 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H12-16 -> T22-1 and T22-2. The raw "my choice" does not change the verdict: the message only recognises a page of another build, which the brief names as burden. The missing time header that it also names is T22-3.
+- U3-18 -> T22-1 and T22-2 (the same answer to "my choice"); its `web/src/store/deletion.ts:72-73` is T22-3
+- Y08-2 -> T22-2; its related place is T22-1. T22-2 keeps the null check of `signIn` in `press`, so its open question (a message that outlives a sign-out) changes nothing.
+- Y19-3 -> T22-2; the second caller `parsedBody` is T22-1
+- Y19-4 -> T22-3 (stays); the `signIn` half of the check and the false diagnosis are T22-2. Checked again because it contradicts the verdict. It rests on today's Instance always sending `threadsift-now`, but a proxy can strip the header for a whole session, and `asked` accepts such an answer (`web/src/base/calls.ts:137-141`). `instanceNow()` is then null, and the check at `web/src/store/deletions.ts:64` is what refuses the delete. The fallback at `web/src/store/deletion.ts:73` is unreachable after that check, as the find says, but it narrows `number | null`. The find itself wants a throw in its place, so it is class C, as T22-3 says.
+- Y31-1 -> T22-1 and T22-2 (the same answer to "my choice"). Its wish for `refused` in `press` has the same effect as the plain `return false` of T22-2, because `refused` does nothing in `web/src/store/library-deletions.ts:35-36`.
+- Y35-4 -> T22-2; the null clock is T22-3 and `parsedBody` is T22-1
+- Y42-1 -> T22-1 and T22-2 (`refused` in `press`: as for Y31-1)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

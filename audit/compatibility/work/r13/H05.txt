@@ -1,0 +1,100 @@
+# H05: leftovers of the commits ee2b375f (#428) to 3cb8da35 (#618)
+
+### H05-1 The named Import cursor
+- Kind: removal
+- What / which older thing it serves: the place of an unfinished Import, stored under a name. Only the old Import page used it, and that page is gone.
+- Places: `src/core/schema/import-tables.ts:7` (`imports`, plus triggers `library_changes_imports_*` at `migrations/0000_library.sql:1163`), `src/features/paste/core/import-cursor.ts:18` (`readImport`) and `:48` (`saveImport`), `src/features/paste/http/import-route.ts:17` (`GET /api/imports/{name}`), `src/core/contract/batch-wire.ts:17` (request field `import`) and `:33` (answer field `import`), `src/core/contract/import-contract.ts:25-38` (`GuardedImportSchema`, `UnguardedImportSchema`, `previous`, `previousUpdatedAt`), `src/features/paste/core/batch-paste.ts:284-288`, `src/features/backup/core/backup-tables.ts:151`, `test/batch.test.ts:26`, `test/restore-limits.test.ts:100`, `test/openapi.test.ts:199`.
+- Proof: #428 and #455 built it for the Import page (`previous` guards a late batch). Commit 623d12bd (#1443) says "The web app sends no cursor any more" and that the cursor stays for the Grok Bot. But the bot uses only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which has its own route (`bookmark-window-route.ts:22`) and its own table `bookmark_window`. No file in `web/src`, `extension`, `bot/scripts` or `skills` sends the field `import` or reads the named route. Keep `BookmarkWindow*`, `BOOKMARK_IMPORT` and the table `bookmark_window`. The name check "This name is reserved for the bookmark window" goes with the named route.
+- Needs a step first: the table is part of the Export layout, so remove it in the baseline change. The owner checks that no script of his own sends `import`; the field is public in the OpenAPI document.
+
+### H05-2 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the stored reading place in percent of older builds. Today an Item is only new or opened (#1440, #1441).
+- Places: `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`; CHECKs `items_reading_progress_check` and `items_read_at_end_check` (`:64-67`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`).
+- Proof: no code writes or reads the column; its only uses are the places above. `migrations/0002_one_digest.sql:217-219` set every value to NULL. The test itself says "no code writes the column and no Export holds it". `opened` stays.
+- Needs a step first: none for the data (0002 emptied it). `docs/architecture/database-and-search.md:38` warns never to rebuild `items`, so drop it in the baseline change.
+
+### H05-3 Value `reddit` in `thread_comments_source_check`
+- Kind: removal
+- What / which older thing it serves: saved Reddit comments of older builds.
+- Places: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`.
+- Proof: the column's enum is `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` already allows only `x`. `migrations/0002_one_digest.sql:160` deleted every Reddit row. H05-4 removes the whole check.
+- Needs a step first: none
+
+### H05-4 Column `source` in `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: it told Reddit threads from X threads. Now it holds one value, `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/schema/item-tables.ts:72`; reads in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`.
+- Proof: with one allowed value the three filters match every row. One current effect is left: the composite foreign key to `items(id, source)` refuses a thread on an Item of another Source, and `items_id_source` exists as its target. Not established: whether a current path, such as Restore of a forged zip, needs that refusal.
+- Needs a step first: none
+
+### H05-5 The placeholder `(No text content)`
+- Kind: removal
+- What / which older thing it serves: the words that the grok CLI's `x_thread_fetch` tool printed for a post without text (#435, #447). That reader was removed in c8dedb30 (#1002).
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`) and `:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6`, `:25`, `:171`, `:175`, `:179`.
+- Proof: the text came from that CLI tool (message of cc91bdfd). The two readers left are the X API reader and the Grok Bot. `bot/skills/threadsift/SKILL.md` never names the placeholder and tells the bot to copy each text verbatim from the X API. Keep `trimmed !== ""` in `hasText`, which a reply that holds only photos needs. Limit: no recorded bot answer was checked for these words.
+- Needs a step first: none
+
+### H05-6 `BOT_ADDRESSES`
+- Kind: removal
+- What / which older thing it serves: three addresses without `/v1` that the installed bot script calls.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `AGENTS.md:46` (the exception), the bot script's request templates from `bot/scripts/threadsift.sh:35`, `skills`/OpenAPI are not affected.
+- Proof: it only rewrites `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1`. Roadmap item 3 plans its end.
+- Needs a step first: release a bot that calls `/api/v1`, and update the owner's Bot to it.
+
+### H05-7 `kindForBot`
+- Kind: removal
+- What / which older thing it serves: it sends a Tidying as the removed kind `proposals`, because the installed skill does not know `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25`, `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: `tidy` is the only changed kind; every other kind passes unchanged. The doc gives the installed skill as the only reason.
+- Needs a step first: release a skill that knows `tidy`, and update the owner's Bot to it.
+
+### H05-8 Removed kinds and the `summary` example in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals` and the Digest field `summary`, which older Instances asked for.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `:121`.
+- Proof: the jobs, tables and tasks of these kinds are gone (`migrations/0002_one_digest.sql:38`, `:104`, `:116-138`), and `0002:211-215` dropped `summary`. Today's Instance sends `proposals` only through H05-7.
+- Needs a step first: same bot release as H05-7. Add `tidy` in the place of `proposals`.
+
+### H05-9 Migrations 0000 to 0008 as a chain, with their conversions
+- Kind: removal
+- What / which older thing it serves: databases of the builds between the baseline and today.
+- Places: `migrations/0000_library.sql` (creates the tables of Proposals, Pins, Topic pages, the Log, the vault mirror, the Reddit account and OpenRouter, which 0002 drops, and `catalog_version`, which 0006 drops); conversions in `0002`, `0004`, `0006`, `0007`, `0008`; older snapshots in `migrations/meta`; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, and `test/migration-fixtures.ts` as far as only these use it.
+- Proof: on an empty database every UPDATE, DELETE and copy in them acts on no library row; only the final schema and the seed rows matter. Roadmap item 1 plans the single baseline. The migration runner stays.
+- Needs a step first: every Instance runs all nine migrations, its migration records are rewritten to the baseline, and a fresh Export has restored.
+
+### H05-10 The new release check before later Restore units
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that one build started and another build continues. Its refusal in the later phases serves no case of a single build.
+- Places: `src/features/backup/core/restore-check-unit.ts:96-120` (`verifiedRelease`, `VerifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/features/backup/core/restore-job.ts:34`, `:45-58` (`migration` read with each unit), `docs/architecture/export-backup-and-restore.md` ("checks this again before each unit").
+- Proof: the phase `check` already refuses a zip of another migration or layout. In one build neither the zip nor the newest migration changes afterwards, so the refusal cannot fire. Keep the check in `checkUnit`, both refusal codes, and the reading of directory and manifest that `tables`, `files` and `finish` use.
+- What he loses: after an update in the middle of a Restore, the rest of the zip would be written by the new build without a clean refusal. He must finish or cancel a Restore before he updates.
+- Needs a step first: no Restore is open when this build is installed.
+
+### H05-11 The guards against an open Restore at the start of conversions
+- Kind: removal
+- What / which older thing it serves: they stop a conversion while a Restore of the older build is unfinished.
+- Places: first statement of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`; the rule "A migration that changes or deletes library rows starts with an insert into `guards`" in `docs/architecture/export-backup-and-restore.md:38`; `OPEN_RESTORES`, `FAILED_RESTORE` and `assertRefusedWhole` as used by the migration tests.
+- Proof: a baseline converts no rows, so the statements go with H05-9. The doc rule tells agents to write more of it. The table `guards` and its value 2 stay, because `restoreGuard` uses them today.
+- Needs a step first: same as H05-9. If he keeps the rule for later conversions of his own data, only the statements go.
+
+## Looked old but stays
+- Restore refusals `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`: they refuse an incompatible or forged zip.
+- `ITEM_REWRITES.digest_marker` replaces `key-refused` with `interrupted` (`restore-rewrites.ts:55`): an Export holds no Grok Bot key, so a restored Item can be tried again.
+- `key-refused` and `wrong-key`: the Grok Bot's webhook can refuse its key today (`grok-bot-post.ts:25`).
+- `cli-not-started`: Claude Code and Codex on the container still produce it (`slotted-cli.ts:40`).
+- ASCTIME and RFC 850 dates in `retry-after.ts`: outside servers may send each of these HTTP date forms.
+- Export clean-up of objects under an `expired` Export (`export-removal.ts:30`): a slice that stalled can write after the removal (#448).
+- `no-photos:` in `judged` (`x-verdict.ts:39`): a bot answer can name photos that X's embed does not show.
+- `recipientsMayBeOmitted` (`x-oembed.ts:64`): X's embed text leaves out reply recipients today (#580).
+- `items.community`: Reddit's embed answer fills it (`oembed-details.ts:52`).
+- `ALIAS_RULE` refuses a Reddit share link (`restore-rules.ts:70`): it refuses input and reads no old form.
+- `jobs.attempt_supplied`: it is the current form of `attempt_pending` (#436) and tells a Digest that arrived after the claim from the one that failed.
+
+## Covered
+- Read in full: the messages of all 145 commits of the slice, `migrations/0000` to `0008`, `roadmap.md`, `src/core/schema`, and the Restore modules with `restore-contract.ts`.
+- Read in part: the X verification modules (up to `x-intake-state.ts`), with narrow searches for the rest of `src/features/x`.
+- Checked by search only, not by reading: Export and Daily copy, AI settings and CLI choice, jobs and Digest state, Paste and Import, the bot script and skill, and the docs.
+- Settled by the slice itself, with no leftover found in the places read: #514, #517, #521, #522, #523, #531 and #533 removed most of what #428 to #459 had added (data steps, search reconciling, Topic leases, the token ledger, `refused_job`).
+- Partial, needs another finder: the web app (drafts, list state, Settings texts), CSS and the design files (#430, #438, #440, #476 to #513, #534 to #540), the Extension (#453, #485, #491, #505, #607), lint rules and tools (#506, #510, #535, #563), workflows and deploy (#511 to #516, #557, #560, #566), and `GLOSSARY.md`, `DESIGN.md` and the guides. For these I read the commit messages but did not check today's tree systematically.
+- No test, build or throwaway database was run; every proof is from reading and searching.

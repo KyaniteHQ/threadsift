@@ -1,0 +1,106 @@
+# Share Y25
+
+### Y25-1 Four dead task kinds in the bot's skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` in the list of webhook kinds. They were the kinds of Topic pages, Proposals and the weekly check, removed in f83b25e0 (#1435) and ccddf067 (#1436).
+- Places: `bot/skills/threadsift/SKILL.md:61`; what keeps `proposals` alive: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), called at `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`; `docs/architecture/ai-tasks-and-providers.md:36`; lead in `roadmap.md:27`.
+- Proof: today's Instance has the work kinds `digest`, `related_pick`, `tidy`, the intake kind and a Digest sample (`src/core/compose/bot-kinds.ts:9`). No code makes the other names, except `kindForBot`, which renames `tidy` to `proposals` only "because its installed skill refuses a kind it does not know" (doc line 36). Keep `digest`, `related_pick` and `x_intake`, and write `tidy` in the list in place of the four.
+- Needs a step first: release the bot with `tidy` in the skill and install it on the Grok Bot (the skill too, in a chat turn). Only then drop `kindForBot`; otherwise the installed bot answers each Tidying with `unsupported-kind`.
+
+### Y25-2 `summary` in the bot's example Digest
+- Kind: removal
+- What / which older thing it serves: the example answer still carries a `summary`. The Summary was removed from Digests in 71e9f1fc (#1441).
+- Places: `bot/skills/threadsift/SKILL.md:121`; lead in `roadmap.md:27`.
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27`) has no `summary`. It is a plain `z.object`, so the field is dropped silently. The commit says "A caller that still sends a `summary` or longer lists is not refused". Nothing stores or shows it, so the bot writes a text for nobody.
+- Needs a step first: none for the skill text. Install the new bot release before any later change that makes the schema refuse unknown fields.
+
+### Y25-3 `unsupported-kind` answer of the bot
+- Kind: removal
+- What / which older thing it serves: "Any other kind: `task-error <taskId> unsupported-kind`". It serves only a bot that is older than its Instance.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence only), `bot/scripts/threadsift.sh:72`.
+- Proof: the kinds come from the closed record `BOT_TASK_KINDS` (`src/core/compose/bot-kinds.ts:9`). Once Y25-1 is done, a skill of the same build names every one of them, so no event of today's build reaches the sentence. `unreadable-input` and `no-answer` stay. Afterwards a task of an unknown kind stays unanswered and ends at its deadline.
+- Needs a step first: Y25-1 complete on the installed bot, because the kind `tidy` reaches this sentence as soon as `kindForBot` goes.
+
+### Y25-4 `older <tag>`: a bot newer than its Instance
+- Kind: removal, my choice
+- What / which older thing it serves: the word `older`, its one-time alert and the sentences around it. They serve an Instance that was rolled back, or not yet updated, behind the bot.
+- Places: `bot/skills/threadsift/SKILL.md:43` (the `older <tag>` parts for `update` and `notice`) and `:181` (the alert); `bot/scripts/threadsift.sh:409,806,828,881-882`; `bot/update.md:6`; `bot/skills/threadsift-setup/SKILL.md:23`; the state `ahead` at `src/features/ai/core/bot-install.ts:41`, `src/core/contract/bot-install-contract.ts:56`, `web/src/settings/bot-update-text.ts:19,44`; tests `test/bot-install.test.ts:57`, `test/bot-script-events.test.ts:156`.
+- Proof: a build pins one release (`src/features/ai/core/expected-bot-release.ts:2`), and the bot installs only what its Instance names, so parts of one build never differ in this direction. d64a5542 (#847) gives the rollback of an Instance as the reason. The check that refuses to install a lower number (`settled`, `bot/scripts/threadsift.sh`) can stay as a plain refusal, for example with the word `waits`. He loses the explanation when the bot is ahead.
+- Needs a step first: bring the Instance and the bot to the same release.
+
+### Y25-5 `restores.created_at` and every check of it
+- Kind: removal
+- What / which older thing it serves: no reader of its own. It is a second identity check behind a Restore id that is already unique, added with the versioned uploads in 47cd2d3c (#1127).
+- Places: column `src/core/schema/restore-tables.ts:50`, `migrations/0000_library.sql:320` (`CREATE TABLE restores`); `src/features/backup/core/restore-lifecycle.ts:77` (`sameUpload`), `:97` (write), `:105` and `:118` (`partSelected`), `:143` (`uploadCancelled`). In my share: `test/restore-lifecycle.test.ts:313` (the `createdAt` case) and `:322`. Also `test/restore-fixtures.ts:182`, `test/restore-upload.test.ts:79`.
+- Proof: `id` is `PRIMARY KEY AUTOINCREMENT`, so SQLite gives no id twice, and no code deletes a row of `restores` or updates `created_at`. A row read by id therefore always has the same `created_at`, and the condition is always true. The guard tests reach it only with an invented value. No route, screen, query or trigger reads the column. What guards the real races stays: the state, and `part_manifest` in `sameUpload`. `test/restore-upload.test.ts:79` must compare `updated_at` with a value read before the part.
+- Needs a step first: none beyond the database step of the new baseline (the column is NOT NULL, so code and schema change together).
+
+### Y25-6 The cleanup skips Item files of an unknown kind
+- Kind: removal, my choice
+- What / which older thing it serves: the filter `isSweptKey`, which keeps a file under `items/` whose name this build does not write. Its only effect inside Threadsift is to spare a file of another build.
+- Places: `src/core/compose/file-cleanup.ts:7,73`; `src/core/contract/file-keys.ts:145` (`isSweptKey`, no other caller).
+- Proof: under `items/` today's build writes only post texts and images (`POST_TEXT`, `IMAGE` in `file-keys.ts`; `ATTEMPT_FILES` in `src/core/jobs/job-rows.ts`; `src/features/item/core/made-picture.ts:72`), and the filter accepts all of them, after `finalKeyOf` for temporary names. So it is always true for its own files. What protects files in use is `protectedKeys` and `deleteUnreferenced`, and both stay. He loses this: after a rollback, the older build would delete files of a kind it does not know, and so would a file put there by hand.
+- Needs a step first: none. If an old data folder holds files of a former kind, the cleanup deletes them, which is wanted.
+
+### Y25-7 "a newer build" in the lint rule for listed files
+- Kind: removal
+- What / which older thing it serves: the words "a newer build" in the message, which tell an agent to write code that spares files of a later build. With Y25-6 the advice "or first keep only the keys whose kind this code writes ... such as isSweptKey" goes too.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109`. Only with Y25-6: `asksKind` and `picksByKind` (`:12-23`, `:95`), the two valid cases that filter by kind in `test/guard-lint.test.ts`, and a reworded exception at `src/core/compose/file-cleanup.ts:77`.
+- Proof: the other two reasons in the message, a Restore and a later write, are races of today's build and carry the rule alone. The rule itself stays. `cleanFiles` is the only code in `src` that uses the escape by kind.
+- Needs a step first: none for the words; Y25-6 for the rest.
+
+### Y25-8 Default for a missing `quoted` in the bot's thread answer
+- Kind: unsure
+- What / which older thing it serves: `quoted` may be left out of an intake answer. Bots before bot-v8 did not send it (9b0f384e, #456).
+- Places: `src/core/contract/x-wire.ts:125` (`XBotThreadSchema`, `quoted: quotedOf(WireQuoted).default([])`). The skill says at `bot/skills/threadsift/SKILL.md:73` to send `"quoted": []` when the post quotes nothing.
+- Proof: a bot of today's build is told always to send the field. But a model writes the answer and can forget it, and then the default saves a retry. `XThreadSchema` for `/api/v1` sets its own default, which stays for agents. The `images` defaults stay, because the skill tells the bot to leave `images` out.
+- Needs a step first: the current bot release installed.
+
+## Looked old but stays
+- `bot/skills/threadsift/SKILL.md:180-183` self-update, `skill-staged`, `routines <tag>`, `waits`, `refused`: the normal way to update the bot.
+- `bot/skills/threadsift/SKILL.md:17` "installed template version" in memory: `bot/update.md:13` compares it to tell the owner what changed.
+- `bot/skills/threadsift/SKILL.md:188` refusal to replace a newer install: the script can update itself in a routine run before a chat turn saves the new skill, so the live skill's line can name the release before; it is part of the normal update.
+- `bot/skills/threadsift/SKILL.md:44` `already-done`, `already-open`: a resend of the same task is a real race.
+- `bot/skills/threadsift/SKILL.md:182` "The earlier token still works": several live agent tokens are a current feature.
+- `src/features/x/core/x-api-token.ts:166` `previous` and `holdsLimits(limits)`: a stale second tab, and a repeat of a save whose answer was lost.
+- `src/features/x/core/x-api-token.ts:49` `DEFAULT_LIMITS`: no row exists before the first save.
+- `src/features/item/core/highlights.ts:170` `existing`: a repeated press or a second tab.
+- `src/features/item/core/highlights.ts:164` text from the row or from a file: short and long post texts are both written today.
+- `src/core/contract/deadline.ts:21` `DEADLINE_TURNS`: one Worker isolate runs several jobs on one thread (1004c9a5).
+- `src/core/contract/links.ts` `twitter.com`, `mobile`, `i/web`, `redd.it`, repeated `www` and `.git`: links that people paste today.
+- `src/targets/worker/file-store.ts:61` `parseStoredKey` filter: refuses names in the bucket that are not file keys.
+- `src/core/compose/file-cleanup.ts:88` three cursors: `items/`, `objects/` and `item_file_objects` are all written today.
+- `web/src/app/message-escape.ts:4` `[popover=auto]`: the Highlight box uses it (`web/src/reader/HighlightAction.tsx:269`).
+- `web/src/app/use-arrival.ts` `previous`: the screen before, not an older form.
+- `test/codex-fixtures.ts` variants: different answers of the installed Codex CLI, an outside program.
+- `test/restore-lifecycle.test.ts:265` refused changes: a check that refuses invalid states.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx
+- read: ~/.cache/threadsift-compat/src/test/fetchers/words.mts
+- read: ~/.cache/threadsift-compat/src/test/restoring-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/deadline.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/LICENSE
+- read: ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupStep.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts
+- read: ~/.cache/threadsift-compat/src/test/token-budget.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-reader-waits.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/message-escape.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-rows.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx
+- read: ~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md
+- read: ~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/links.ts
+- read: ~/.cache/threadsift-compat/src/test/codex-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/caller.ts
+- read: ~/.cache/threadsift-compat/src/src/core/jobs/item-status.ts
+- read: ~/.cache/threadsift-compat/src/docs/guides/github-token.md
+- read: ~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/lint/listed-file-deletes.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts

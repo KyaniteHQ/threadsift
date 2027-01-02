@@ -1,0 +1,114 @@
+# Y41: candidates
+
+### Y41-1 Named Import cursors (table `imports`, `import` in the batch call, `GET /api/imports/{name}`)
+- Kind: unsure
+- What / which older thing it serves: a caller's own text cursor, stored with a batch of links. Its only shipped user was the bot's bookmark sync, which moved to the separate `bookmark_window` (bot-v16, commits a6bbff8a and b18827cf); d912940c then took the last second cursor out of the bot script.
+- Places: `src/core/schema/import-tables.ts:7` (`imports`, inside the share); `src/core/contract/import-contract.ts:11-38,64-72` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,20-22,33`; `src/features/paste/core/import-cursor.ts:1`; `src/features/paste/core/batch-paste.ts:284-288`; `src/features/paste/http/import-route.ts:17`; `src/features/paste/http/batch-routes.ts:41,62,71,92`; `src/features/backup/core/backup-tables.ts:151`; `test/batch.test.ts:36-43`
+- Proof: no client in the repository sends `import` or reads a named cursor. The web sends only links (`web/src/paste/batch-api.ts:23`, and it reads only `results`), the bot posts only `links` (`bot/scripts/threadsift.sh:237`) and keeps its position in `/api/imports/x-bookmarks-marker` (`threadsift.sh:35-36`), and the Extension and `skills/threadsift-api` name neither. Commit ac93e6a2 (#234) added it for callers that import lists.
+- Why unsure: `POST /api/v1/items/batch` still documents `import` for agents (`batch-routes.ts:41`), so an outside script may use it today. The read that gives `previousUpdatedAt` is not under `/api/v1`, so the API document for agents does not describe it. The owner decides whether scripts may keep a cursor here.
+- Keep: `BOOKMARK_IMPORT`, the bookmark window and its route. If the named cursors go, the refusal of the reserved name (`import-contract.ts:17`) goes with them.
+- Needs a step first: if removed, drop the table in the one baseline; it is in the Export's table list, so take a fresh Export afterwards. Check that no script of the owner sends `import`.
+
+### Y41-2 `bodyUsed` condition on every Worker response
+- Kind: removal
+- What / which older thing it serves: a second path for a response whose body was already read. It served the first form of the 530 check (993635ce), which read the body of the response itself.
+- Places: `src/core/kernel/network.ts:56` (`chunksOf(response.bodyUsed ? null : response.body)`)
+- Proof: the only product caller is `src/targets/worker/network.ts:13`, right after `originFetch`. `originFetch` reads the 530 page from `response.clone()` and touches the response's own body only when it then throws (`src/targets/shared/origin-fetch.ts`, `refuseUnreachableOrigin`). So a response that is returned always has an unread body. The other callers are tests. The null branch of `chunksOf` stays, because an answer can have no body.
+- Needs a step first: none
+
+### Y41-3 `revokeTokens` may be left out of a reset
+- Kind: removal
+- What / which older thing it serves: a reset request without the field, which counts as false. No client of today's build leaves it out.
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and the sentence "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`)
+- Proof: the only product caller is `postReset` in `web/src/data/access-api.ts:98-100`, which always sends a boolean. The route is not under `/api/v1`, so the API document for agents does not name it. Only tests leave it out (`test/owner-key-reset.test.ts:22-26,50-52`, `test/passkeys.test.ts:276`). The field came with its checkbox in 15e9d695. Whether it was made optional for an older tab is not recorded; the finding is that the default is dead. A request without it then gets the normal 400.
+- Needs a step first: none (the tests must send the field)
+
+### Y41-4 `dailyBudget` may be left out when a token is created
+- Kind: removal
+- What / which older thing it serves: a `POST /api/tokens` without a budget, which takes the default of 200. No client of today's build sends that.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); the sentence on the default in `src/features/access/http/access-contract.ts:191`
+- Proof: the only product caller is `createToken` in `web/src/data/access-api.ts:141-147`, where `dailyBudget: number | null` is required and always sent. The route is the owner's and is not under `/api/v1`. Test helpers leave it out (`test/agent-token.ts:12`). Origin: c7e750ab (#341); no older client is named there, so this is a dead default, not a proven old form.
+- Keep: the default inside `createToken` (`src/features/access/core/tokens.ts:75`), because Bot setup creates its token without a budget (`src/features/ai/core/bot-install.ts:83`), and `DEFAULT_TOKEN_BUDGET`, which the form shows.
+- Needs a step first: none
+
+### Y41-5 Token scopes as `{"kind":"unreadable"}`
+- Kind: unsure
+- What / which older thing it serves: a state in the token list for a stored scope list that this build cannot parse, for example one with a scope name of another build.
+- Places: `src/core/contract/access-wire.ts:102` (`TokenSchema` with `TokenScopesSchema`, the reason for a separate `CreatedTokenSchema` at `:104`); `src/core/contract/agent-token-contract.ts:11-18`; `src/features/access/core/tokens.ts:54`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:255`
+- Proof: the only insert writes `JSON.stringify` of scopes that the schema or `botTokenScopes` gave (`tokens.ts:94`), and no Export carries `agent_tokens`. Migration 0007 is the only other writer, and it leaves a list with an unknown scope as it is. So only another build or a damaged row reaches the state; the test writes such rows by SQL.
+- Why unsure: 935ac07e added it for "a row whose scopes cannot be read", so that the owner sees and revokes it, which also covers a damaged row. The refusal must stay in any case: `verifyToken` gives such a token no scopes (`tokens.ts:222`).
+- Needs a step first: if removed, the owner revokes every token that the list shows with unreadable scopes.
+
+### Y41-6 Comparison and rollback check of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: shows what a pending migration does to existing data, and checks a file that takes the schema back for an older build. No particular old version needs it.
+- Places: `tools/checks/migration-compare.ts:1-212` (whole file; the rollback half is `sequencesOf` `:66`, `sameText` `:171`, `runInTransaction` `:177`, `rolledBack` `:189`); `tools/checks/migration-dry-run.ts:17,20,36-60,103-104`; `docs/architecture/ci-releases-and-rollback.md:71-77` and "Undo a schema with a rollback file" at `:192`
+- Proof: nothing calls the tool but a person; no script, workflow or test names it. It came with one migration (60599b73, #855), whose seed and rollback files are no longer in the repository. With one baseline, `--seed` applies zero earlier migrations (`migration-dry-run.ts`, `files.slice(0, -1)`), so the seed finds no tables to fill.
+- What he loses: a rehearsal on a copy before a later migration touches his real library, and a check of a hand-written rollback. The rollback half can go alone.
+- Needs a step first: keep the tool until his own databases are converted to the baseline, because it can compare the copy before and after.
+
+### Y41-7 The chain of migrations, as far as this share shows it
+- Kind: removal
+- What / which older thing it serves: `imports` and `bookmark_window` stand in `0000_library.sql`, and later files change a database that an earlier build made.
+- Places: inside the share only the reader of the ledger, `tools/checks/migration-compare.ts:8,60-64,158-169`; the chain itself is `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`
+- Proof: roadmap item 1 plans the one baseline. Entry for completeness; other shares hold the files.
+- Needs a step first: convert every real database and take a fresh Export that restores.
+
+## Looked old but stays
+- `src/features/access/core/bearer.ts:21` `laxValue`: any case and several spaces after the scheme is varied input of today's API callers; the strict form serves the task credential.
+- `Containerfile:26` link `/app/.data` to `/data`: serves an empty `DATA_DIR=` today (7451bfcd), not an old data folder.
+- `src/core/library-hold/library-identity.ts:10` `ShownLibrary` null: an agent token names no library (`src/http/route-input.ts:22`); a session without the header gets "", which is refused.
+- `src/core/contract/access-wire.ts:70` `ResetKeyResponseSchema` as a union: a configured reset code has no time limit, a code from the log has one; both are current.
+- `src/core/contract/access-wire.ts:53` two forms of `ResetCodeWrittenResponseSchema`: the second is "every live code was used".
+- `src/core/schema/import-tables.ts:18` and `src/core/schema/grok-bot-tables.ts:10` `updated_at`: both are compared in the write (`bookmark-window.ts:37`, `grok-bot-settings.ts:92`).
+- `src/features/item/core/highlight-note.ts:59` same body at the next revision answers saved: a resend after a lost answer.
+- `src/core/compose/guarded-delete.ts:67` `too-early` and `too-late`: clock limits of the guarded delete, not another build.
+- `src/features/item/core/highlights-page.ts:102` `cast(null as text)`: keeps the two arms of the union alike.
+- `web/src/settings/github-text.ts:11` `tokenUnreadable`: a changed `THREADSIFT_SECRET_KEY` causes it today.
+- `design/system/styles/stroke-none.svg`: used by `marker.css:184`.
+- `test/bot-script-links.test.ts:156` writes `bot-v14`: any valid release tag below the expected one serves the test of the token refusal.
+- `test/bot-script-links.test.ts` "saves with standard input closed": how a shell starts the script today.
+- `bot/CHANGELOG.md`: released entries are history, and `bot/update.md:13` has the bot read the file; the empty `## Unreleased` is required by `tools/bot-release.sh:218`.
+- `.claude/skills/typescript-best-practices/UPSTREAM.md`: source and local changes of a vendored skill, used to update it.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/x-verify.test.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/batch.mts: read
+- ~/.cache/threadsift-compat/src/test/instance-session.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/instance-config.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/migration-compare.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/guarded-delete.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-links.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look.ts: read
+- ~/.cache/threadsift-compat/src/test/note-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/scroll-fades.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/scratch.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-wire.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx: read
+- ~/.cache/threadsift-compat/src/Containerfile: read
+- ~/.cache/threadsift-compat/src/test/pasted-text.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-insert.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/network.ts: read
+- ~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/Screen.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts: read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-podman/action.yml: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-none.svg: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/test/refused-storage.test.ts: read
+- ~/.cache/threadsift-compat/src/bot/CHANGELOG.md: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/pause.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/place.ts: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx: read

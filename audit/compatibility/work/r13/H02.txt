@@ -1,0 +1,176 @@
+# H02: history slice of 74 commits (9a49daae … 4b58abf1), checked against today's tree
+
+"Single baseline" below means: replace migrations 0000–0008 by one baseline (roadmap item 1). Its step first is always the same: every real Instance has applied 0008, and a fresh Export has been restored into a database made from the new baseline.
+
+### H02-1 CHECK of `thread_comments` still names Reddit
+- Kind: removal
+- What / which older thing it serves: comment rows of Reddit threads, which no longer exist. The CHECK allows `reddit` although the column's own enum is `THREAD_SOURCES = ["x"]`.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`), `src/core/contract/item-contract.ts:14` (`THREAD_SOURCES`), `docs/architecture/database-and-search.md:38` (last half sentence)
+- Proof: both thread creators (`src/features/paste/core/thread-paste.ts`, `src/features/x/core/*-publish.ts`) store X threads only, and `threads` itself already has the CHECK `= 'x'` (line 33). 71e9f1fc deleted the Reddit text and comments, and the doc says the CHECK is only left because of the rebuild rule. Narrowing it loses nothing.
+- Needs a step first: single baseline
+
+### H02-2 `items.reading_progress`, always null
+- Kind: removal
+- What / which older thing it serves: the reading place of earlier builds.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (constants, `readingProgressColumn`, column, `items_read_at_end_check`), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28`, `docs/architecture/database-and-search.md:38`
+- Proof: no code in `src/` or `web/` reads or writes the column. The test states "no code writes the column and no Export holds it", and the message of 71e9f1fc says "`items.reading_progress` stays and is empty". Migration 0002 clears it.
+- Needs a step first: single baseline (`items` must not be rebuilt in place, because the cascades would delete its dependants)
+
+### H02-3 Migration chain 0000–0008 with the conversions of old data
+- Kind: removal
+- What / which older thing it serves: databases of earlier builds. 0000 still creates the tables of removed features (`proposals`, `disagreement_pins`, `openrouter_connect_transactions`, old Provider CHECKs), 0002 drops them and converts Digests, and 0007 rewrites old token scopes.
+- Places: `migrations/0000_library.sql` … `migrations/0008_highlight_note.sql`, `migrations/meta/`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, the helper `olderLibrary` in `test/migration-fixtures.ts`
+- Proof: an empty database only needs the final schema. The four tests build a library at an earlier migration and check its conversion. The runner (`src/targets/worker/migrate.ts`, `openDatabase`) and its own tests stay.
+- Needs a step first: single baseline
+
+### H02-4 `BOT_ADDRESSES`: three old API addresses
+- Kind: removal
+- What / which older thing it serves: a bot script that still calls `/api/items`, `/api/items/batch` and `/api/topics` instead of `/api/v1/…`.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `src/targets/node/index.ts:7,22` (`getPath: servedPath`), `bot/scripts/threadsift.sh:31-37`, `AGENTS.md:46` (the exception), `roadmap.md:27`; uses of the old paths in `smoke/saved-item.ts:24`, `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`
+- Proof: the map only rewrites the three old paths to the `/api/v1` ones, which are served directly. AGENTS.md calls it the one exception to the rule against older clients. Today's own script still uses the old paths, so it is not dead yet.
+- Needs a step first: move the script in this tree to `/api/v1`, release it and update the installed bot
+
+### H02-5 `kindForBot`: a Tidying is sent under the removed kind `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed bot skill, which refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, its calls in `src/features/ai/core/ai-task-read.ts:38` and `src/features/ai/core/bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`, `test/bot-kinds-apply.test.ts:38`, `roadmap.md:27`
+- Proof: no job kind is named `proposals` today (`src/core/contract/job-contract.ts:7`). The doc gives the installed skill as the only reason.
+- Needs a step first: teach `bot/skills/threadsift/SKILL.md:61` the kind `tidy`, release it and update the installed bot
+
+### H02-6 Removed task kinds in the bot skill
+- Kind: removal
+- What / which older thing it serves: tasks of removed features: `topic_overview`, `topic_proposals`, `disagreement_proposals`, and `proposals` once H02-5 is done.
+- Places: `bot/skills/threadsift/SKILL.md:61`, `roadmap.md:27`, `test/bot-task-route.test.ts:128-141` (a closed task "of a kind that is gone")
+- Proof: the kinds that can be sent come from `JOB_KINDS` (`src/core/contract/job-contract.ts:7`), and the first three are not in it. The test sets such a kind by hand in the database; no write of today's build can store it. What is left of that test is the 409 for any closed task, which its neighbour covers.
+- Needs a step first: `proposals` waits for H02-5; the other three need none
+
+### H02-7 `summary` in the skill's example Digest, and the tolerance for it
+- Kind: removal for the example; removal, my choice for a strict schema
+- What / which older thing it serves: callers from before 71e9f1fc, when a Digest had a Summary. Its message says "A caller that still sends a `summary` or longer lists is not refused".
+- Places: `bot/skills/threadsift/SKILL.md:121`, `src/core/contract/digest-schema.ts:27-31` (`SuppliedDigestSchema`, a plain object, so the field is silently dropped), `test/library.test.ts:138` (sends a `summary` on purpose)
+- Proof: no schema, column or view holds a `summary`, so the bot writes a text that is thrown away. Dropping unknown fields is also the general habit of the API, so only the example and the test's `summary` are specific to the old form.
+- Needs a step first: none for the example; release the skill before a strict schema
+
+### H02-8 Accepted Key points: 12 of 1,200 characters, while a Digest holds 5 short ones
+- Kind: unsure
+- What / which older thing it serves: older callers that send longer lists (see the quote in H02-7), and Digests stored before 71e9f1fc, which "stay as they are".
+- Places: `src/core/contract/digest-schema.ts:9-16` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`), its use for stored rows at `src/core/contract/digest-schema.ts:54` and `src/features/backup/core/restore-digest-cells.ts:27,36`; today's limit `DIGEST_KEY_POINTS_MAX = 5` in `src/core/contract/digest-text.ts:9`; the trimming in `src/features/digest/core/fitted-digest.ts:50`; `test/library.test.ts:138`
+- Proof: a new Digest is trimmed to 5, so a stored list of 6 to 12 can only come from an earlier build. Against a plain removal: the same wide limit lets an agent of today overshoot and be trimmed instead of refused. The read and Restore side is the old part.
+- Needs a step first: trim or remake the stored Digests with more than 5 points or with longer ones, then take a fresh Export
+
+### H02-9 Comment display for a Source other than X
+- Kind: removal
+- What / which older thing it serves: the comment tree of Reddit threads (da4cd6a0).
+- Places: `web/src/reader/KeptComment.tsx:89-107` (`source` prop, `source !== "x"`, `cm-author`), the `source` prop passed through `web/src/reader/Comments.tsx:31,51,67,69,113,117,161`, `.cm-author` in `web/src/reader/reader.css:534-539`, the `source` parameter of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts:117-150`
+- Proof: comments come only from threads, and `threads.source` can only be `x` (H02-1), so a comment is always drawn with `XPostByline`. `.cm-author` has no other user. `handleOf` itself stays, because `web/src/store/kept-strip.ts:14,37` uses it for Items of every Source.
+- Needs a step first: none
+
+### H02-10 A comment without an author
+- Kind: removal
+- What / which older thing it serves: Reddit comments whose author was deleted.
+- Places: `src/core/contract/comment-node.ts:15` (`author` nullable on the kind `comment`), `comment.author !== null` at `web/src/reader/KeptComment.tsx:95`, `handle === ""` at `src/features/item-note/core/item-note.ts:134`, `ParsedThread.author` nullable at `src/features/source/core/thread-parse.ts:10`
+- Proof: each comment row is made by `nodeOf` (`src/features/source/core/thread-parse.ts`) from a `ReplyEntry`, whose `author` is a string, and every reply schema requires `XHandle` (`src/core/contract/x-wire.ts`). The column must stay nullable for the `more` row, and the null case of `repliesToggleLabel` (`web/src/reader/reader-text.ts:242`) stays for stubs. Restore has no rule for this cell, so give it one (kind `comment` needs an author), or a forged Export breaks the page.
+- Needs a step first: none
+
+### H02-11 A `more` row below a comment
+- Kind: removal, my choice
+- What / which older thing it serves: Reddit's "more replies" stubs, which hung below any comment.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`), `src/core/contract/comment-view.ts:126` and `src/core/contract/comment-node.ts:25` (`parentId` and `depth` of the kind `more`)
+- Proof: the only creator, `moreNode` (`src/features/source/core/thread-rows.ts:16-31`), always sets `parentId: null` and `depth: 0`, so the second half of the condition never decides. The two fields are also read generically for every node, so removing them may cost more than it saves; the condition can go alone.
+- Needs a step first: none
+
+### H02-12 Comment ids with letters
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids.
+- Places: `src/core/contract/comment-id.ts:5-9` (`[A-Za-z\d]+`, `.toLowerCase()`); users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`; `COMMENT_ID_MAX` is shared with `src/core/contract/x-wire.ts:9`. Made-up ids such as `c1` in `test/comment-view.test.ts:120`, `test/table-rows.ts:61,103`, `test/noted-library.ts:34`, `test/digest-prompt.test.ts:134`, `test/restore-row-rules.test.ts:53`
+- Proof: every stored comment id passes `StatusIdSchema` (digits only, `src/core/contract/x-wire.ts:11`), so `StatusIdSchema` can take the place of `CommentId`. The browser's keys `#post` and `#list` fail both patterns.
+- Needs a step first: convert or drop stored Highlights whose comment id has letters. Migration 0002 (line 149) keeps the Highlights on Reddit comments as `gone`, with their old comment ids, and reading or restoring one must not fail on the narrower pattern.
+
+### H02-13 Words of the Reddit comment filter
+- Kind: removal
+- What / which older thing it serves: the filter that also dropped removed comments and comments of bots.
+- Places: `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`), `web/src/reader/reader-text.ts:96-97` (`ALL_REMOVED`): "removed, empty, from a bot or only a short agreement"
+- Proof: `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:1-6`) is the only thing that makes a comment ineligible (`src/features/source/core/thread-parse.ts:50`), and it drops only an empty text or a short agreement.
+- Needs a step first: none
+
+### H02-14 Prompt example of an article with comments
+- Kind: removal, my choice
+- What / which older thing it serves: a shape of Item that does not exist today.
+- Places: `src/features/digest/core/digest-instructions.ts:35-36` (`"source":"article"` with comments `c7` and `c8`)
+- Proof: comments come from `thread_comments`, whose foreign key needs an X Item, so an article's `comments` is always empty. The example also teaches `fromComments`, so change its `source` to `x` instead of deleting it. It changes the prompt, so the model's answers can change. I did not establish which commit made the combination impossible.
+- Needs a step first: none
+
+### H02-15 Optional `authors` of a stored thread
+- Kind: removal
+- What / which older thing it serves: threads without author data, as Reddit's were.
+- Places: `src/features/source/core/stored-thread.ts:20` (`authors?`), `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`), `src/features/item/core/x-author-rows.ts:13` (`authors = []`)
+- Proof: `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`) is the only function that builds a `StoredThread`, and it always sets `authors`. `posts` beside it is already required.
+- Needs a step first: none
+
+### H02-16 Media branch for a thread that is not from X
+- Kind: removal
+- What / which older thing it serves: threads of a second Source, whose images were not stored.
+- Places: `src/features/item/core/store-media.ts:56` (`statusIdOf(job.address) === null`)
+- Proof: content of the kind `thread` reaches this only from the X reader, which takes only addresses with a status id (`src/features/x/core/x-source-reader.ts:58`), and from `x_verify` jobs of X Items. The other half, `postText === null`, stays: a post with no text is stored so.
+- Needs a step first: none
+
+### H02-17 `source` in `threads` and `thread_comments`, with the composite foreign keys
+- Kind: unsure
+- What / which older thing it serves: the time when two Sources had threads. Today the column always holds `x`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`, `src/core/schema/item-tables.ts:72` (`items_id_source`), `src/features/backup/core/backup-tables.ts:36-56`, `docs/architecture/database-and-search.md:64`
+- Proof: the value is constant, but the foreign key on `(item_id, source)` still stops a thread on an Item that is not from X, also in a Restore. Removing it loses that check, so this is a choice and not dead code.
+- Needs a step first: single baseline; it also changes the Export
+
+### H02-18 "Grid cards" in the API description
+- Kind: removal
+- What / which older thing it serves: the Grid layout (bd7db241 added the text).
+- Places: `src/core/contract/item-wire.ts:19` (last sentence of `HIGHLIGHT_LINE_DESCRIPTION`, "Grid cards share the title cell height …")
+- Proof: no other file in `src/`, `web/`, `design/` or `docs/` names a Grid layout; the four Styles replaced it. The sentence describes a screen in the public API document. Only words change.
+- Needs a step first: none
+
+### H02-19 Lesson about `beforeunload`
+- Kind: removal, my choice
+- What / which older thing it serves: the removed OpenRouter Connect, which had to know if the page left (c245565b, 8dd39c9f).
+- Places: `docs/architecture/decisions-and-evidence.md:109`
+- Proof: no code uses `beforeunload`; this line is its only mention. It is true in general, so keeping it does no harm.
+- Needs a step first: none
+
+### H02-20 Guards for the prototype that left the repository
+- Kind: unsure
+- What / which older thing it serves: `design/prototype/`, removed from git by d320395e. The guards keep the owner's local real saves out of git, the image and the dev server.
+- Places: `.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88`
+- Proof: git tracks no file below `design/prototype`, and nothing in the build reads it. The guards still protect private data if the folder exists on the development machine, which I cannot see from here.
+- Needs a step first: delete or move the local folder `design/prototype/` in every checkout
+
+### H02-21 "Deploying beside the previous release"
+- Kind: removal, my choice
+- What / which older thing it serves: the previous Worker, which serves the migrated database until the new one takes traffic.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: the section ends with "Until v1.0.0 a migration need not avoid that". It asks for nothing today, and only explains a short downtime.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `handleOf` (`src/core/contract/reader-text.ts:29`): its Reddit, plain and null branches serve Items in `web/src/store/kept-strip.ts`.
+- `src/features/github/core/github-cooldown.ts:30-46`, the cut of a wait that is too long: a clock that steps back still makes one.
+- `requiredOrigins` (`extension/lib/access.ts:18`): the manifest had no required hosts when it was written either (12ade1e9). It guards today's manifest and serves no older one.
+- `access-missing` and the removal of stale hosts in the Extension: the owner can withdraw access or change the address today.
+- `isRedditShareLink` in `ALIAS_RULE` (`src/features/backup/core/restore-rules.ts`): a plain refusal; the save never stores such an address.
+- `unsupported-reddit` (`src/core/contract/supplied-page.ts:14`): today's refusal of a page for a Reddit link.
+- `supportsSonnet56` and `DOCUMENTED_MODELS` (`src/targets/node/claude-code.ts`, `claude-models.ts`): the owner installs the CLI, so its version is outside this build.
+- `isByAuthor` by name (`src/features/source/core/thread-parse.ts:24`): threads from the Grok Bot or an agent have no author ids.
+- The cause `older` of comments without a filter (`src/core/contract/comment-view.ts`): a text that changed after its Digest gives it today.
+- `x_posts`, `score`, `reported` and the nullable `author` column of `thread_comments`: X threads and the `more` row use them.
+- Short links and Reddit share links as aliases (`src/features/paste/core/short-link-aliases.ts`): a current feature.
+- `other-release` and `other-build`: they refuse an Export and read no old form.
+- `migrations` rules 1–8 in `docs/architecture/database-and-search.md:34-42`, except the sentence in H02-1 and H02-2: they belong to the runner that stays. The first names 0008 as its model, so it needs a new one after H02-3.
+
+## Covered
+
+- Read in full: the messages of all 74 commits in the slice, with no filter. For each breaking change, rename, replacement, removal and migration I searched today's tree for the old names.
+- Nothing left in today's tree of: the data-step runner and its "updating" answer, `PROJECTION_VERSION`, the Extension's `fill` script and its states, `hiddenReplies`/`graft`, the pull-request copy tools, `check-ai-secrets`, the e2e folder, OpenRouter Connect, `possible-orphan`, `last-list`, Note drafts in the browser, the reading place (except H02-2), the Comment style setting, the password, the Read state.
+- Source read in full: GitHub reader, token and wait; Claude Code runner, CLI process and slots, Codex home; paste, short links and Waiting links; the Extension's `lib`, `entrypoints` and manifest; the fetch job and publish path of Items; comment view, thread parsing and storing; the schema of Items and threads.
+- Partial: I read the 0000–0008 migrations only in part (the heads of 0001–0008, and the lines of 0000 that a search found). The Highlights page, access screens, sessions, the job loop, `tools/`, CSS and most tests were covered by searches for old names only. `bot/scripts/threadsift.sh` was searched, not read; its handling of its own older files needs another angle.
+- H02-4 to H02-8 come from outside the slice (found while I checked its leftovers), so their places may be incomplete.
+- No test or build was run, so each proof rests on the code and the history. I did not look at stored data.
+- No search failed for good: outputs that were cut off were read again from files.

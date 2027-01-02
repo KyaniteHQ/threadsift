@@ -1,0 +1,129 @@
+# Y39
+
+### Y39-1 The "Digest ahead of its Item" state
+- Kind: removal
+- What / which older thing it serves: a Digest whose `generation` is higher than its Item's. Only a Restore of an Export made before 2026-12-20 creates it, because that Export could read an Item before a refresh and its Digest after it.
+- Places:
+  - In this share: `tools/checks/writes/derived-rows.ts:34-35` (`DIGEST_AHEAD`) and its uses at `:251-252`. The check demands an exemption only while it finds a writer without one, so run `check:writes` after the removal: these two writes may still need an entry with a true reason.
+  - Core: `src/core/digest-state/digest-stored.ts:23` (`coversGeneration`), `:27-33` (`DigestRule`, `digestOn`), `:39` (`currentDigestOf`), `:47` (`hasAheadDigest`), `:55` (`digestGenerationBy` with a rule), `:64` (`aheadDigestDeletes`).
+  - Users of the delete and of the ahead flag: `src/features/item/core/publish-sequence.ts:7,77`; `src/features/catalog/core/filing.ts:9,41`; `src/features/item/core/search.ts:11,152`; `src/features/item/core/search-rebuilt.ts:17,125,170-171`.
+  - The `"current"` / `"stored"` parameter that the state forced on the reads: `thread-generation.ts`, `thread-store.ts:21-41`, `thread-read.ts:116-148`, `item-selection.ts:58,70`, `digest-reads.ts:18,32,66`, `highlights-page.ts:149`, `made-picture.ts:57` (all in `src/features/item/core`), `src/features/item-note/core/plan-source.ts:50`, `src/features/related/core/related-input.ts:51,73`, `src/features/related/core/related-after-digest.ts:16`, `src/core/digest-state/tidying-rows.ts:61`, `src/core/digest-state/digest-opening.ts:69`, `src/core/compose/owed-reads.ts:43`.
+  - Tests and docs: `test/served-reads.test.ts:70` and `:118`, `test/digest-state.test.ts:138-158`, `test/restore-fixtures.ts:120` (recognises the search step by its `ahead` column, so it needs another mark), `docs/architecture/module-rules.md:45`.
+- Proof:
+  - Origin: 654bde46 (2026-12-13) names the one cause, "when the Export read the Item row before a refresh and the Digest after it". b18827cf (2026-12-20) then closed it: "write every change made while an Export runs into its zip".
+  - Export today: triggers log every change of an exported table while a run is open (`library-change-triggers.ts`). `export-changes.ts:57-87` repeats its passes until nothing changed since the last one, or fails with `ExportLibraryBusy`. `restore-changes.ts:197` (`survivingRows`) keeps only the last form of each row. So the restored Item and Digest come from one moment.
+  - Restore starts only on an empty library (`EMPTY_LIBRARY`, `restore-start.ts`), so no Digest lands on a different Item with the same id.
+  - Live writes: `items.generation` is only ever raised (`publish-sequence.ts:80`, `item-withdrawal.ts:60,76` with `content-withdraw.ts:194`). A Digest gets the number its Item has at that moment (`digest-publish.ts:83` under `generationCurrent`, `digestCarried` in `digest-opening.ts:48`).
+  - The tests reach the state only by `update digests set generation = generation + 1`.
+  - Without the state, `digestOn("current")` and `digestOn("stored")` pick the same rows. An older Digest under a newer text is current behaviour and stays (`hasOlderDigest`, `digestStillOwed`).
+  - Refusal: nothing refuses an edited zip that holds such a pair; it is tolerated today. If that matters, one check in Restore replaces the whole chain.
+- Needs a step first: on each Instance run `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation`. If it is not 0, read those Items again with today's build (a fetch that stores text deletes the ahead Digest) before the removal. Otherwise the next fetch of such an Item can fail on the key of `threads` or `thread_comments`. Then take a fresh Export, and drop Exports that hold such rows.
+
+### Y39-2 The placeholder "(No text content)" of the Grok CLI
+- Kind: removal
+- What / which older thing it serves: the text that the search tool of the Grok CLI printed for an X post without words. That reader was removed in c8dedb30 (2026-12-10).
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `:59-63` (`withoutPlaceholder`); `src/features/x/core/x-replies-ranked.ts:6`, `:25` (second half of `hasText`), `:171`, `:175`, `:179`.
+- Proof:
+  - Origin: 8fbc3197 added it with the text "a reply the tools return as (No text content)", about the CLI's `x_keyword_search`. cc91bdfd extended it to photos, and its probe parses with `XCliThreadSchema`. The doc line that 4f97f244 removed calls it "the CLI placeholder".
+  - Nothing in `src`, `bot` or `test` writes or plants the phrase today.
+  - Both readers that are left take the text of the X API v2: `x-api-posts.ts:225` (`note_tweet?.text ?? text`), and the Bot by `bot/skills/threadsift/SKILL.md:66-74`, which copies `text` verbatim and sends `""` when nothing is left.
+  - `trimmed !== ""` stays and covers a post without words. The only other effect today is wrong: a real reply with exactly these words is not ranked.
+- Needs a step first: none. Not provable from the repository: that the Bot's built-in X tools never print this phrase. Its skill and history never mention it.
+
+### Y39-3 `callback_hash is not null` in the wait of a Verify
+- Kind: removal
+- What / which older thing it serves: Exports that still carried AI tasks. A restored CLI task could take the id of a running Verify, and this condition told them apart.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81`, and the imports `and` and `isNotNull` at `:1`.
+- Proof:
+  - Added in a9a050a2 (2026-11-28), whose message says "The zip carries only Digest-named tasks, so every restored task keeps its id".
+  - `ai_tasks` is in no backup list today (no match in `src/features/backup/core`), so a Restore inserts no task. The ids are AUTOINCREMENT, so none is given out again.
+  - `taskId` comes only from `sendVerificationDigest`, then `startBotTask`, which always stores `credential.hash` (`bot-task-start.ts:88`). No write sets the column back to null; `ai-tasks.ts:61` writes null only for a new CLI task.
+  - If a Restore deletes the task, `readTask` finds no row and answers `unreachable`, as now.
+- Needs a step first: none
+
+### Y39-4 Origins of content scripts in the Extension's manifest
+- Kind: removal
+- What / which older thing it serves: a manifest that declares `content_scripts`. No build of today has one, so this half of `requiredOrigins` is always empty.
+- Places: `extension/lib/access.ts:14` (`content_scripts`), `:18` (`scripts`), `:22` (second spread).
+- Proof:
+  - `extension/wxt.config.ts:47-54` declares no `content_scripts`, and `extension/entrypoints` holds only the background, `capture.ts`, the options page and the popup. `capture.ts` is run with `scripting.executeScript` (`extension/lib/save.ts:34`).
+  - The Reddit scripts `fill.ts` and `relay.ts` were registered at run time and went with 1a54df54. I found no `content_scripts` in the manifest config at 12ade1e9, which added this code, or later, so this is a dead fallback, not proven old support.
+- Needs a step first: none
+
+### Y39-5 Required host permissions in the Extension's manifest
+- Kind: unsure
+- What / which older thing it serves: a manifest with required `host_permissions`. The shipped manifest has only `optional_host_permissions`, so the rest of `requiredOrigins` is empty for every user.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:48`, `:51` (`!required.has(origin)`).
+- Proof:
+  - For removal: `extension/wxt.config.ts:47-54` sets no `host_permissions`, so no installed build reaches it.
+  - Against: the Chrome package check writes `host_permissions` into a copy of the built manifest (`tools/extension-chrome-save.ts:43-56`) for the Instance and for the article host. Without this code the Extension would try to give the article host back, Chrome refuses to remove a required permission, and the save would end as "kept" instead of the text that the check expects.
+  - So only that tool needs it. It can go if the check grants access in another way.
+- Needs a step first: change `tools/extension-chrome-save.ts` in the same change
+
+### Y39-6 The reason "a merged Restore keeps the tasks of the library it adds to"
+- Kind: removal (the sentence only)
+- What / which older thing it serves: a Restore that adds to a library that holds Items. No such Restore exists. I found no older build that had one either, so this is a wrong sentence, not proven old support.
+- Places: `tools/checks/writes/derived-rows.ts:182-183`.
+- Proof:
+  - Both start paths demand `EMPTY_LIBRARY` (`src/features/backup/core/restore-start.ts`, `opened`), and the refusal `library-not-empty` exists since ee2b375f (2026-11-15).
+  - The exemption itself stays, because `tablesUnit` renames the library without ending tasks. The true reason: the start deletes every AI task (`restore-start-clearing.ts`, `deletedTasks`) and `finishUnit` ends any later one (`supersededTasks`).
+- Needs a step first: none
+
+### Y39-7 Roadmap text about the work for older builds
+- Kind: removal
+- What / which older thing it serves: the plan to fold the migrations into one baseline, and the steps that keep the installed older Bot working until its next release.
+- Places:
+  - `roadmap.md:7`: "The code holds several migrations", "rewrites the migration records of every real database", and the fresh Export before the old one goes.
+  - `roadmap.md:12`: the check for more than one snapshot in `migrations/meta`.
+  - `roadmap.md:27`: `kindForBot`, `BOT_ADDRESSES`, the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, and the `summary` of the example Digest.
+- Proof: each sentence describes a removal that this audit reports elsewhere, and is done when that removal is done. The code is still there: `src/http/app.ts:15-23`, `src/features/ai/core/bot-task-kinds.ts:25`, `bot/skills/threadsift/SKILL.md:61,121`, nine files in `migrations`. The four faults of the script and the other points of item 1 are current work and stay.
+- Needs a step first: the removals themselves. For the Bot: publish its new release and update the owner's Bot before `kindForBot` and `BOT_ADDRESSES` go.
+
+## Looked old but stays
+- `src/features/x/core/x-replies-ranked.ts:115-157` (`Held`, `holdsHeld`): a refresh today must not store fewer replies than the Item holds (`fewerXRepliesThanStored`).
+- `src/features/ai/core/bot-verify-wait.ts:62-74`: a Verify has no job, so `answered` and `reported` never occur for it, but the switch is exhaustive over a shared state type.
+- `src/features/ai/core/bot-verify-wait.ts:29` (`no-json`): no Verify stores it as a refusal, but `answeredDigest` returns it and the type comes from this list.
+- `src/features/ai/core/bot-verify-wait.ts:94` (`unreachable` for an unknown refusal): `abandoned` and `stale` reach it today, when the Provider changes or a Restore finishes during a Verify.
+- `extension/lib/access.ts:46-59`: giving back stale origins serves a changed address and a Save that was cut short, not only the old Reddit access.
+- `src/core/stored-files/file-pages.ts:48-64`: an empty page with a cursor is allowed by the `FileStore` type, and the second pass follows the deletes.
+- `src/features/backup/core/crc32.ts:36` (`previous`): the running checksum of a file that is read in windows.
+- `src/core/contract/daily-copy-contract.ts:6` (`removing`, `removed`): states of today's Daily copy.
+- `web/src/kit/confirm-flow.ts:10` (`changed`): `ConfirmAction` sends it when its action answers `changed`.
+- `test/paged-reads.test.ts:50` (Highlight status `'lost'`): never a status of any build, just a wrong word in a fixture, so no compatibility. `gone` would be right.
+- `test/clock-set-back.test.ts`: wrong clocks are a current failure, not an older build.
+- `roadmap.md:3` and `:90`: pointers to the earlier roadmap in Git history; they serve no build or data.
+- `roadmap.md:42`: an update to a release with a new migration is the normal way to update.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/checks/writes/derived-rows.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-settings-load.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/crc32.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts: read
+- ~/.cache/threadsift-compat/src/test/paged-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/preset-adjustments.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-budget.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts: read
+- ~/.cache/threadsift-compat/src/test/clock-set-back.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/stored-files/file-pages.ts: read
+- ~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts: read
+- ~/.cache/threadsift-compat/src/test/export-changes.test.ts: read
+- ~/.cache/threadsift-compat/src/test/short-links-together.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/list-order.ts: read
+- ~/.cache/threadsift-compat/src/test/supplied-digest-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-session-view.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/require-tsconfigs.ts: read
+- ~/.cache/threadsift-compat/src/test/x-lease-apply.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-finish.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/confirm-flow.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderTokenRefused.tsx: read
+- ~/.cache/threadsift-compat/src/docs/related-items.md: read
+- ~/.cache/threadsift-compat/src/roadmap.md: read
+- ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/access.ts: read

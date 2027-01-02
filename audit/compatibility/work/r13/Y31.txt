@@ -1,0 +1,108 @@
+# Y31
+
+### Y31-1 "This page is from a different version" message
+- Kind: removal, my choice
+- What / which older thing it serves: when an answer does not fit its schema, or the guarded delete answers 404, the web app says "This page is from a different version of Threadsift." with Reload. It serves only a tab that is older or newer than the Instance.
+- Places: `web/src/base/calls.ts:7`, `:171` (`parsedBody`); `web/src/base/version-message.ts:5` (`showOtherVersion`); `web/src/base/text.ts:327` (`OTHER_VERSION`). Same chain outside this share, the refusal `no-route`: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16`, `:115`, `web/src/store/deletions.ts:65`, `:146`, `web/src/store/library-deletions.ts:5`, `:32-33`
+- Proof: a tab and a server of one build share the schemas in `src/core/contract`, so a parse failure needs another build or a broken proxy answer. `POST /api/items/{id}/delete` declares no 404 (`src/features/item/http/guarded-delete-route.ts:57-69`): a missing Item answers 200 `gone`. So that 404 means a server without the route. Afterwards `parsedBody` still throws the parse error, so bad answers stay refused, and a 404 on delete falls into `default` (`refused`). He loses the hint to reload a tab that stayed open across any later update.
+- Check when removing: `deletions.ts:65` uses `no-route` also when `signIn` or the Instance time is null. Keep that guard and give it another refusal, such as `refused`.
+- Needs a step first: none in the data. Reload every open tab after the update.
+
+### Y31-2 The deleted design prototype in ignore and guard lists
+- Kind: removal
+- What / which older thing it serves: `design/prototype` was the first design, with the owner's real saves in untracked files. Commit d320395e deleted its tracked files; only the lists that protect the untracked ones are left.
+- Places: `.dockerignore:3`. Same chain outside this share: `.gitignore:1-2`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88` (the part about the prototype), `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `git ls-files design/prototype` is empty, and `git grep prototype` finds no code that reads or writes the folder, only these guards (the other hits are JavaScript's `.prototype`).
+- Needs a step first: yes. In every checkout, move or delete `design/prototype/data.json` and `design/prototype/img/`. If they are still there, removing the lists would let Git add private data to a public repository, and the dev server serve it. The general rule in AGENTS.md that fetched content stays out of Git stays.
+
+### Y31-3 Daily copy "after an update that changes the database"
+- Kind: removal, my choice
+- What / which older thing it serves: a Daily copy starts at once when the migration or the exported columns differ from those of the last good copy. It exists because a Restore refuses a zip of another build, so it matters only across an update.
+- Places: `web/src/settings/daily-copy-text.ts:14` (the words "and after an update that changes the database"). Outside this share: `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `src/features/backup/core/daily-copy.ts:75` (the layout condition), `docs/guides/self-hosting.md:146` ("An update that changes the database starts a new copy"), `test/daily-copy.test.ts:85`, `:97`
+- Proof: within one build `currentLayout` is a constant, so the comparison with it never makes a copy due. The reason is in the message of 51d299ff. He loses the early copy: for up to a day after a schema change the newest copy restores only with the older image.
+- Keep: the column `copy_layout` has a second, current use. A Restore sets it to `''` (`src/core/export-runs/export-state.ts:115`), so that Settings shows no copy from before it (`daily-copy-status.ts:44`). If the layout goes, that mark needs another form. The bucket comparison stays too.
+- Needs a step first: none
+
+### Y31-4 Guard against a build older than its database, in the Daily copy
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops an old build from starting or completing a Daily copy after a newer build has migrated the database. That is deploy overlap. Found from Y31-3; no place is in this share.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-14`, `daily-copy.ts:73`, `copy-upload.ts:48`, `test/daily-copy-races.test.ts:205-218`
+- Proof: each build applies all its migrations before its first tick or job (`src/targets/worker/migrate.ts:60`, `src/targets/node/database.ts:49`), so for a build that runs alone the condition is always true. Its test reaches the false case only by inserting `9999_next.sql` into the ledger by hand. Without it, an old isolate could count a copy as good in the minutes of a deploy. `NEWEST_MIGRATION` stays while `currentLayout` uses it.
+- Needs a step first: no data step. At an update that changes the schema, stop the Instance first, or let no Daily copy run during the deploy.
+
+### Y31-5 Demo test that plants an address with a password
+- Kind: unsure
+- What / which older thing it serves: the test writes `https://alice:s3cret@…` straight into `items.original_url` and expects the public view to hide it. New Items never hold such an address, so the row looks like one saved before a230d510 ("Drop credentials from new Item addresses").
+- Places: `test/openapi.test.ts:54`, `:65-66`, and `s3cret` in `:102`
+- Proof: `itemInsert` stores `itemAddressFor(originalUrl, "owner")`, which drops the user name and password (`src/features/item/core/item-insert.ts:31`), and the same test proves it in `:63`. Unsure because a Restore can take such a row from a hand-made zip: `ITEM_CELLS` (`restore-item-cells.ts:13-18`) and `ITEM_RULE` (`restore-rules.ts:92-101`) do not refuse credentials in `original_url`. Then the test covers a defence. No product code goes either way: the lines that clear the credentials (`src/core/contract/link-place.ts:72-73`) serve the insert, and the public view still has to drop the query and the fragment.
+- Needs a step first: if it goes, look for stored `original_url` values with `@` before the host and clean them before the library is shown as a demo.
+
+### Y31-6 A Restore that an update interrupts
+- Kind: unsure
+- What / which older thing it serves: a running Restore compares the migration of its zip again before each later unit. Within one build the migration cannot change after the first check, so this matters only for a Restore that an older build started.
+- Places: `test/restore-fixtures.ts:211` (`"other-release"` in `holdLibrary`). Outside this share: `src/features/backup/core/restore-check-unit.ts:106-120` (`verifiedRelease`), `src/features/backup/core/restore-phase.ts:20`, `test/restore-holding.test.ts:10`, `:22`, `test/restore-steps.test.ts:97-108` and the `9999_newer.sql` line in `:90`, `test/restore-object-recovery.test.ts:70-82`, and "checks this again before each unit" in `docs/architecture/export-backup-and-restore.md:36`
+- Proof: the tests reach it only by inserting `9999_newer.sql` into `d1_migrations` by hand. Unsure because it only refuses, and because it may be the sole guard against writing rows of the old form into a new schema. The first check of the manifest (`restore-check.ts:52`) and the code `other-release` stay in any case: they refuse an uploaded zip of another build. `verifiedRelease` also loads the release that each unit works with (`restore-phase.ts:20-22`), so only its refusal branch could go, not the call.
+- Needs a step first: before an update, finish or cancel every Restore.
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts:22`: the ledger `d1_migrations` has the name and shape of `cf d1 migrations apply`, which the live deploy still runs first.
+- `src/targets/worker/migrate.ts:50`: "applied by another isolate" is a race between two isolates of the same build.
+- `src/core/schema/threadsift-bot-tables.ts:15-18`: version, skill version, refusal and report time drive the current bot update (`bot-install.ts:24-47`, `bot-release-wake.ts:49`), which is the normal way to update the Bot.
+- `test/extension-alone.test.ts`: tests the current way to upload the Extension before 1.0.0. It serves no older build and ends with the first stable release.
+- `src/features/item/core/cover-sources.ts:14`: the search part replaces `post_text` when the text is too long for the row and lies in a file (`postTextKey`).
+- `src/features/item/core/cover-sources.ts:20`: `x-joined-post.ts:80` still writes "Quoted posts were not saved."
+- `src/features/item/core/media-removal.ts:8`: `made:codex` marks the pictures that Codex makes today.
+- `src/features/item/core/search-link.ts:37`: "holds no row" separates a new Item from a link that is pasted again.
+- `src/core/contract/read-outcome.ts:34-48`: each retry note is still written by the X API reader, the bot or the X check.
+- `src/core/contract/read-outcome.ts:38`: `fetch` null is an Item without a finished fetch.
+- `src/features/x/core/x-check-apply.ts:144`: "retired" Exports are those a removal has just ended, not old ones.
+- `src/features/x/core/x-check-end.ts:87`: `expired` is the answer X gives for an upload address that ran out.
+- `web/src/settings/export-api.ts:18`, `:26`: 409 and 404 are races with a second tab or the cleanup.
+- `tools/theme-script.ts:21`: the default is needed for an empty or damaged browser storage.
+- `test/openapi.test.ts:124-125`: `/share` is the current share target, and the document does not list it.
+- `test/passkeys.test.ts:200`: `old.example` is any host other than the public origin.
+- `.dockerignore:14`, `:16`, `:21`, `:22`: `.impeccable`, `.output`, `.cloudflare` and `.wxt` are in use by today's tools.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/restore-fixtures.ts : read
+- ~/.cache/threadsift-compat/src/extension/lib/one-at-a-time.ts : read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts : read
+- ~/.cache/threadsift-compat/src/src/core/schema/threadsift-bot-tables.ts : read
+- ~/.cache/threadsift-compat/src/test/extension-alone.test.ts : read
+- ~/.cache/threadsift-compat/src/test/related-picks.test.ts : read
+- ~/.cache/threadsift-compat/src/web/src/settings/export-api.ts : read
+- ~/.cache/threadsift-compat/src/tools/theme-script.ts : read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-withdrawal.ts : read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts : read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-model.ts : read
+- ~/.cache/threadsift-compat/src/test/age-groups.test.ts : read
+- ~/.cache/threadsift-compat/src/test/settings-frame.ts : read
+- ~/.cache/threadsift-compat/src/web/src/base/use-ticket.ts : read
+- ~/.cache/threadsift-compat/src/src/features/item/http/open-item-route.ts : read
+- ~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts : read
+- ~/.cache/threadsift-compat/src/src/core/kernel/capped.ts : read
+- ~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts : read
+- ~/.cache/threadsift-compat/src/web/src/highlights/LoadingHighlights.tsx : read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupToken.tsx : read
+- ~/.cache/threadsift-compat/src/web/src/reader/x-quote-lines.ts : read
+- ~/.cache/threadsift-compat/src/test/passkeys.test.ts : read
+- ~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx : read
+- ~/.cache/threadsift-compat/src/src/features/item/core/media-removal.ts : read
+- ~/.cache/threadsift-compat/src/drizzle.config.ts : read
+- ~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts : read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-search.ts : read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/item-note.ts : read
+- ~/.cache/threadsift-compat/src/.dockerignore : read
+- ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts : read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts : read
+- ~/.cache/threadsift-compat/src/test/openapi.test.ts : read
+- ~/.cache/threadsift-compat/src/src/features/item/core/cover-sources.ts : read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-3.svg : read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-link.ts : read
+- ~/.cache/threadsift-compat/src/web/src/base/calls.ts : read
+- ~/.cache/threadsift-compat/src/test/stored-state-rules.test.ts : read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts : read
+- ~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx : read
+- ~/.cache/threadsift-compat/src/smoke/x-live-flow.ts : read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts : read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-links-dropped.ts : read

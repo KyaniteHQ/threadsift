@@ -1,0 +1,128 @@
+# Y06
+
+Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y06-1 The import cursor of a batch (`import`, `imports`, `GET /api/imports/{name}`)
+- Kind: removal
+- What / which older thing it serves: A batch of links can store a text of the caller under a name. Its senders were the web Import page, removed in 623d12bd, and the bot up to bot-v23.
+- Places: `src/features/paste/http/batch-routes.ts:41` (the sentences on `import`, `previous`, `previousUpdatedAt`), `:46`, `:51` and `:54` (the import cursor in the 429, 400 and 503 texts), `:62` (`field: "import"`), `:71`, `:75`, `:92`, and the imports `IMPORT_CURSOR_MAX`, `IMPORT_NAME_MAX` at `:10`; `src/core/contract/batch-wire.ts:17,21,33`; `src/core/contract/import-contract.ts` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`, the two MAX values); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts:280-288` and the `cursor` parameters; `src/features/paste/http/import-route.ts` (whole file); table `imports` in `src/core/schema/import-tables.ts:7`; `src/features/backup/core/backup-tables.ts:151`. Tests: parts of `test/batch.test.ts`, `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/restore-limits.test.ts`, `test/restore-row-rules.test.ts`, `test/table-rows.ts`, `test/openapi.test.ts:199`, `test/served-reads.test.ts:28`. Doc: "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`.
+- Proof: The message of 623d12bd says "The web app sends no cursor any more [...] The cursor stays for the Grok Bot." bot-v24 then stopped sending one (`bot/CHANGELOG.md`, bot-v24: "stores no second cursor"). Today's bot sends only `links` (`bookmark_io` `send` in `bot/scripts/threadsift.sh`) and keeps its window through the separate `/api/imports/x-bookmarks-marker`. The web app sends `batchOf(links)` and reads only `results` (`web/src/paste/batch-api.ts`). `skills/threadsift-api/SKILL.md` never names `import`. The one counter-argument is that `/api/v1/openapi.json` describes the field, so a foreign agent could have found it. But the only way to read a cursor or its `updatedAt` is `/api/imports/{name}`, which that document leaves out (`src/http/served-document.ts` keeps only paths under `/api/v1/`), so the guarded form cannot be used from the document. Nothing else reads the table except Export and Restore.
+- Needs a step first: Bring the owner's Bot to bot-v24 or later, because bot-v3 to bot-v23 send `import`. The table leaves the schema and the Export, so do it with the one baseline and take a fresh Export after it. The `imports` rows can be thrown away. Keep `bookmark_window`, `BOOKMARK_PAGES`, `BOOKMARK_WINDOW_MAX` and `BATCH_LINKS_MAX`.
+
+### Y06-2 The guard forms of the import cursor (`previous: null`, no `previous`)
+- Kind: removal
+- What / which older thing it serves: Only matters if the owner keeps Y06-1. `previous` may be left out, be null, or be a text with `previousUpdatedAt`; the form without `previous` overwrites without any check.
+- Places: `src/features/paste/http/batch-routes.ts:41`; `previous: z.null().optional()` in `src/core/contract/import-contract.ts`; the `onConflictDoUpdate` branch of `cursorWrite` and `if (previous === undefined)` in `src/features/paste/core/import-cursor.ts`.
+- Proof: The guards came in 681bacbc and 418af93a for the Import page. No part of today's build sends any of the three forms (see Y06-1).
+- Needs a step first: as Y06-1
+
+### Y06-3 The name "marker" of the bookmark window
+- Kind: removal
+- What / which older thing it serves: The address ends in `x-bookmarks-marker` only to stay apart from `x-bookmarks`, the cursor that bot-v3 to bot-v23 kept in `imports`. The thing itself has been the "bookmark window" in its own table since b18827cf.
+- Places: `src/features/paste/http/bookmark-window-route.ts:22` (`PATH`, `BOOKMARK_IMPORT`), `:71` (error text "Another run replaced the bookmark marker"; the description at `:52` already says window); `src/core/contract/import-contract.ts:9`; `bot/scripts/threadsift.sh:35,36,186,903`; "changed the marker" in `bot/skills/threadsift/SKILL.md:154`; `test/bookmark-window.test.ts:8`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198,205`, `test/served-reads.test.ts:27`.
+- Proof: a6bbff8a introduced the second name with "Keep the legacy cursor separate while the new skill is staged." The release tags show `x-bookmarks` beside `x-bookmarks-marker` from bot-v16 to bot-v23 and only the latter from bot-v24. The bot maps the 409 by its status (`*:409) echo closed`), so nobody reads the error text. The route itself and its 409 are needed today.
+- Needs a step first: The error text and the words: none. The address: change the Instance and the bot script in one bot release, and do not run the bookmark sync between the two updates.
+
+### Y06-4 The reserved import name
+- Kind: removal
+- What / which older thing it serves: `ImportNameSchema` refuses the name `x-bookmarks-marker`, from the time when window and cursors shared one table and one address pattern.
+- Places: `.refine((name) => name !== BOOKMARK_IMPORT, ...)` at `src/core/contract/import-contract.ts:17`; `BOOKMARK_IMPORT` is then used only by `src/features/paste/http/bookmark-window-route.ts:6,22`.
+- Proof: It protects the address only against the general import cursors. Without them (Y06-1) the schema has no user. If Y06-1 stays, this stays too, because a cursor saved under that name could not be read back.
+- Needs a step first: Y06-1
+
+### Y06-5 "without sending any links" in the description of the bookmark window
+- Kind: removal
+- What / which older thing it serves: Two phrases set this call apart from the older way, where the cursor travelled with a batch of links.
+- Places: `src/features/paste/http/bookmark-window-route.ts:47` ("without sending any links"), `:51` ("without saving any Items").
+- Proof: The body is a strict object of `cursor` and `previousUpdatedAt` (`BookmarkWindowWrite`), so it can hold no links. The contrast has no second side once Y06-1 is gone. Words only, no behaviour.
+- Needs a step first: none
+
+### Y06-6 The `restores\.` branch of `ONE_OPEN_RESTORE`
+- Kind: removal
+- What / which older thing it serves: A second form of SQLite's message for the unique index, which SQLite gives only for an index on plain columns. The origin is unknown; it was there from the first version (ee2b375f).
+- Places: `src/features/backup/core/restore-upload.ts:14`. The same pattern is in `src/features/backup/core/export-start.ts:10` (`exports\.`), outside this share.
+- Proof: `restores_one_open` is an index on the expression `1` (`src/core/schema/restore-tables.ts:64`, `migrations/0000_library.sql:330`). For such an index SQLite names the index: a throwaway database with this index answered `UNIQUE constraint failed: index 'restores_one_open'` (SQLite 3.54.1). `restores.<column>` needs a unique column; the table has only its autoincrement `id`, and `createRestore` passes no id. Keep the index, the `index '...'` branch and the catch: `restoreGuard` does not cover the state `uploading` (`HOLDING_RESTORE_STATES`), so two uploads started together reach them.
+- Needs a step first: none
+
+### Y06-7 Waking a bot of an older release on every tick
+- Kind: removal, my choice
+- What / which older thing it serves: Each tick looks for a bot that reported a lower release than this build expects, and sends it a Digest task for a sample text so that it updates itself.
+- Places: `src/core/compose/tick.ts:3,10,45` (and the `Promise.allSettled` around the sweep, which then needs only the sweep); `src/features/ai/core/bot-release-wake.ts`; `src/features/ai/core/bot-release-ready.ts`; the purpose `release-wake` and the column `release` in `src/core/schema/ai-task-tables.ts:7,38`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; `src/features/ai/core/ai-task-writes.ts:14`; `src/features/ai/core/bot-task-start.ts:46`; `test/bot-release-wake.test.ts`.
+- Proof: The condition is `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:60`). With today's build of every part the bot reports the expected release, so it never holds. It came with 33db13e8 "wake the Bot when the Instance expects a newer release". It serves no particular old version but every later update, and item 3 of the roadmap plans to replace the sample task with a ping. `BOT_TASK_KINDS.sample` itself stays: Verify and the test in Settings use it.
+- What he loses: A bot with no work updates only at its next webhook task, at its next bookmark sync, or when he says "update threadsift".
+- Needs a step first: Update the Bot to the expected release. The purpose and the column go with the one baseline; finished tasks with that purpose have to be deleted first.
+
+### Y06-8 The attribute `data-sort`
+- Kind: removal
+- What / which older thing it serves: The sort order is written to the app's root as `data-sort`. Only an earlier browser test read it.
+- Places: `design/system/settings-table.ts:52` (`attribute` of `SORT`; the field of `Row` at `:16` then has to be optional or move to the other rows); `rootAttributes` in `design/system/settings.ts:80`; the word `data-sort` in `design/system/tokens.css:4`.
+- Proof: No stylesheet, script, test or tool selects `data-sort`; the two places above are its only mentions. It came with 8a450418, and its only reader was an assertion in the browser test that 344f84bf deleted. The list takes the order from `look.settings.sort` (`web/src/app/Library.tsx:39`, `web/src/library/LibraryFilters.tsx:30`). The observer in `web/src/frame/use-masthead-fit.ts` watches all root attributes, but the sort order changes nothing in the masthead.
+- Needs a step first: none
+
+### Y06-9 `--disable-warning=ExperimentalWarning` for the tests
+- Kind: unsure
+- What / which older thing it serves: Probably older Node versions, in which `node:sqlite` printed an ExperimentalWarning.
+- Places: `vitest.config.ts:16`
+- Proof: The repository asks for Node 26 or later (`package.json:89`). On Node 26.15.1 `node:sqlite` prints no such warning. Nine test files ran without the flag and printed none. That run proves little: a control test that raises the warning on purpose printed nothing either, so Vitest may hide it. Not checked: the other test files.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `src/features/x/core/x-check-withdraw.ts`, `after: "absent"` and `before: []`: today's Daily check uses both outcomes, for a deleted post and for an edited one.
+- `src/core/contract/x-verdict.ts`, the two `-without-recipients` verdicts and the `no-photos:` key: `x-verify.ts:171` writes them and `x-joined-post.ts:194,270` reads them.
+- `src/features/item/core/item-selection.ts`, `postedAt is null`: a link whose page names no date has none today.
+- `web/src/reader/StoredPicture.tsx`, a picture without a size and an empty `sourceUrl`: today's AVIF pictures have no size (`image-size.ts`), and an inline picture has no web address.
+- `web/src/look/use-settings.ts`, unknown or missing values from the browser's storage: an empty or damaged storage, or one that is blocked, reaches this today.
+- `web/src/reader/use-item-detail.ts`, the copy states `earlier` and `rereading`: a failed second read of an open Item.
+- `src/features/item/http/item-detail-route.ts`, `related-pick` beside `relatedPending`: the Reader polls the small answer (`fetchRelatedPick`).
+- `test/record-lines.test.ts`, "may leave out an optional one": today's Export writes `open_work` only for an Item with open work.
+- `src/features/catalog/core/tidyings.ts`, the answer `undone` for a run already undone: a second tab or a repeated click.
+- `src/features/digest/core/digest-job.ts`, `item === undefined`: an Item deleted while its job starts.
+- `tools/release-versions.ts`, `FIRST_STABLE` and `beforeFirstStable`: they serve the release that is still to come, not an older one. They lose their use after v1.0.0.
+- `vitest.config.ts`, the include patterns `*-test.*` and `test-*.*`: no such file exists, but 157ee3cf added them on purpose, so that a test with another name is not skipped silently.
+- `extension/wxt.config.ts`, `strict_min_version: "140.0"`: it refuses a browser without `data_collection_permissions`; it supports none.
+- `PRODUCT.md:36`, "context stub": still a current glossary term (`GLOSSARY.md:137`).
+
+## Files
+
+- read: ~/.cache/threadsift-compat/src/web/src/reader/use-contents.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/Highlights.tsx
+- read: ~/.cache/threadsift-compat/src/test/claim-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/use-item-detail.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/revised-item.ts
+- read: ~/.cache/threadsift-compat/src/test/record-lines.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/place-popover.ts
+- read: ~/.cache/threadsift-compat/src/web/src/look/use-settings.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/http/item-detail-route.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts
+- read: ~/.cache/threadsift-compat/src/tools/extension-crx-verify.ts
+- read: ~/.cache/threadsift-compat/src/test/failure-log.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/grok-bot/WebhookForm.tsx
+- read: ~/.cache/threadsift-compat/src/design/system/settings-table.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-task-test.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/seed-wire.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/UPSTREAM.md
+- read: ~/.cache/threadsift-compat/src/extension/wxt.config.ts
+- read: ~/.cache/threadsift-compat/src/test/statement-plans.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/digest-job.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-upload.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-withdraw.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/PlaceLink.tsx
+- read: ~/.cache/threadsift-compat/src/tools/release-versions.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/json-arrays.ts
+- read: ~/.cache/threadsift-compat/src/src/http/token-scopes.ts
+- read: ~/.cache/threadsift-compat/src/test/related-candidates.test.ts
+- read: ~/.cache/threadsift-compat/src/PRODUCT.md
+- read: ~/.cache/threadsift-compat/src/src/core/compose/tick.ts
+- read: ~/.cache/threadsift-compat/src/test/x-verify-job.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts
+- read: ~/.cache/threadsift-compat/src/.dev.vars.example
+- read: ~/.cache/threadsift-compat/src/web/src/reader/use-post-text-root.ts
+- read: ~/.cache/threadsift-compat/src/vitest.config.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/StoredPicture.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/reader/highlights-context.ts

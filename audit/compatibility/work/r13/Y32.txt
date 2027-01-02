@@ -1,0 +1,123 @@
+# Y32
+
+All paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y32-1 Test exemption for the two CHECKs of the dead column `items.reading_progress`
+- Kind: removal
+- What: `NOT_COMPARED` excuses two CHECKs "no code writes the column and no Export holds it". It serves the 1 to 100 reading progress that builds before commit 71e9f1fc stored.
+- Places: `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`) and its filter at `:160`. What keeps it needed: `src/core/schema/item-tables.ts:30` (`readingProgressColumn`), `:54`, `:65-66` (`items_read_at_end_check`), the two constants READING_PROGRESS_MIN/MAX above them; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38`.
+- Proof: a grep of the whole tree finds no write and no read of the column outside migrations, exclusions and its own CHECKs. `migrations/0002_one_digest.sql:212` sets it to null everywhere. The doc says it stays only because `items` must never be rebuilt, which a new baseline ends. With the column gone both entries go, so `NOT_COMPARED` is empty and goes with its filter. `opened` stays in `READING_COLUMNS`.
+- Needs a step first: the baseline change, with his database brought to it once (the column is null after migration 0002).
+
+### Y32-2 Key point limits of 12 points and 1200 characters for stored Digests
+- Kind: removal for stored, shown and restored Digests; unsure for what a caller may send
+- What: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest before commit 71e9f1fc (`DIGEST_KEY_POINTS_MAX = 12`, `LONG_TEXT_MAX = 1200` in `digest-text.ts` of its parent). They let old stored Digests, old zips and callers of the old form pass; today's limits are 5 points and 200 characters.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`KeyPointsSchema`), `:54` (`ReaderDigestSchema`, the answer of an Item), `src/features/backup/core/restore-digest-cells.ts:27` (`DIGEST_CELLS.key_points`). Sent form: `digest-schema.ts:29` (`SuppliedDigestSchema`) and `restore-digest-cells.ts:36` (`SUPPLIED_DIGEST_CELLS.key_points`).
+- Proof: apart from Restore, which copies the rows of a zip, every new Digest row goes through `digestStored` (`src/features/digest/core/digest-publish.ts`), which stores the lines of `fittedDigest`. `src/features/digest/core/fitted-digest.ts` keeps at most `DIGEST_KEY_POINTS_MAX` (5) points of at most `DIGEST_LINE_CHARACTERS_MAX` (200) code points. So a row of `digests` beyond 5 and 200 comes only from an earlier build; CHANGELOG.md:78 says "Items you saved before keep their Key points until their next Digest". The reading and Restore schemas can take today's limits. Count code points, as `isLine` does: `.max(200)` counts UTF-16 units and would refuse a valid line.
+- Unsure part: the commit message says "A caller that still sends a `summary` or longer lists is not refused", which is support for old callers. But today's `bot/skills/threadsift/SKILL.md:114-123` and `skills/threadsift-api/SKILL.md` name no limit for `keyPoints`, so today's bot can also send 6 points or a long one and has it trimmed. `supplied_digests` holds that sent form untrimmed. Tightening the sent form makes such a save a 400, unless the skills name the limits first.
+- Needs a step first: convert stored `digests.key_points` to the new limits (drop points over 200 code points, keep the first 5) or make those Digests again; then take a new Export, because an older zip with long points would be refused.
+
+### Y32-3 The "long Digest" case of the Related pick
+- Kind: unsure
+- What: `pickPrompt` leaves out candidates that do not fit `AI_INPUT_BYTES`, and a test fills Digests with 12 points of 1200 characters to reach that. Only Key points of the old size seem able to fill the question.
+- Places: `src/features/related/core/related-input.ts:134-136` (the `fitsAiInput` loop in `pickPrompt`), `src/core/contract/ai-contract.ts:134` (`fitsAiInput`, no other caller), `test/related-picks.test.ts:18-19` (`LONG_ONES`, `LONG_POINTS`) and the test "can be a candidate with a short Digest behind longer ones that fill the question" at `:169`. Linked to Y32-2.
+- Proof: one question holds the source and at most `CANDIDATES_MAX` = 20 candidates. A Digest of today's build has at most 5 × 200 code points of Key points (6,000 bytes even if every character is JSON-escaped), a title and a Topic of 240 characters and 3 Tags of 240, so under about 10,000 bytes per Item and about 210,000 of the 300,000 bytes. This is arithmetic, not a test run. It also assumes that an Item never has more than 3 Tags. The test writes its long points with direct SQL. The `sent.length === 0` answer stays, because there can be no candidates.
+- Needs a step first: the conversion of Y32-2.
+
+### Y32-4 `reddit` in the CHECK of `thread_comments.source`, and the test row that hides it
+- Kind: removal
+- What: the CHECK still allows comments of Reddit posts, which builds before commit 71e9f1fc stored. The test leaves `"reddit"` out of its rows, because there the CHECK and Restore would disagree.
+- Places: `test/restore-row-rules.test.ts:40` (`thread_comments: [{ source: ["x", UNKNOWN] }]`, compare `:39`, where `threads` does list `"reddit"`); `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); the half sentence "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the CHECK of `threads` (`thread-tables.ts:33`) already allows only that. Migration `0002_one_digest.sql:153` deletes every Reddit comment. The same commit wrote the CHECK as a literal list and dropped `"reddit"` from this test row. In the baseline the CHECK becomes that of `threads`, and the test row becomes `["x", "reddit", UNKNOWN]`. A Reddit row is then refused by the CHECK and still by Restore.
+- Needs a step first: the baseline change, with his database brought to it once.
+
+### Y32-5 The `source` column of `threads` and `thread_comments`, which can only be `x`
+- Kind: unsure
+- What: the column told Reddit threads from X threads. Since Reddit threads went (commit 71e9f1fc) it is a constant.
+- Places in this share: `test/restore-row-rules.test.ts:39-40`. Elsewhere: `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:63`; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; `items_id_source` in `src/core/schema/item-tables.ts:72`; `src/features/backup/core/backup-tables.ts:36`, `:41`; the conditions `source = 'x'` in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`.
+- Proof: the three conditions are always true on data of today's build. Not proven burden as a whole: with the unique index `items_id_source`, the column carries the foreign key that refuses a thread on an Item that is not from X, also from a hostile zip. If he drops the column, Restore must refuse such a row another way. The three conditions can go even if the column stays.
+- Needs a step first: for the column, the baseline change and a new Export (the column is part of the zip). For the three conditions alone, migration 0002 must have run.
+
+### Y32-6 Token scopes shown as "unreadable"
+- Kind: unsure
+- What: an agent token can be listed with `{"kind":"unreadable"}` instead of its scopes. Besides damage, only a token written with scope names of another build would show it.
+- Places in this share: `web/src/settings/token-marks.ts:11`. Elsewhere: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:43-54`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, the last block of `test/token-scopes.test.ts`.
+- Proof: the one insert (`createToken`, `tokens.ts:89`) writes a list that `ScopeListSchema` checked, both updates of `agent_tokens` leave `scopes` alone, and the table is in no Export, so nothing of today's build writes another form. Against removal: commit 84605e5b added the tolerance so that one damaged row does not make the token list answer 500, and names no older build. The refusal must stay in any case: `verifyToken` reads such a value as no scopes, which gives 403. Only the special state in the list and on the screen is in question.
+- Needs a step first: if removed, check that every token in Settings shows its scopes; revoke and replace any that does not.
+
+### Y32-7 Migration 0008 and its first four statements as a pattern
+- Kind: removal
+- What: the file adds the note of a Highlight to a database of an earlier build. Its first four statements stop it during a Restore, fail Exports that an earlier build left open, close their jobs and empty `library_changes`.
+- Places: `migrations/0008_highlight_note.sql` (whole file), `test/highlight-note-migration.test.ts` (whole file), the rule "Open a migration with the first four statements of `0008_highlight_note.sql`" in `docs/architecture/database-and-search.md:34`.
+- Proof: a new database gets `note` and `note_revision` from the baseline, and has no Restore, Export or change log to settle. Nothing in `src` names the file. `DEFAULT 0` on `note_revision` stays in the baseline: `highlightInsert` (`src/features/item/core/highlight-save.ts:51`) leaves the column out.
+- The doc rule is a separate choice ("my choice"): it protects every future migration from an open Export or Restore. Without it he must finish or cancel both himself before an update that migrates.
+- Needs a step first: bring every Instance to the last migration, with no Restore or Export open, then move it to the new baseline.
+
+## Looked old but stays
+- `src/core/jobs/job-engine.ts:181` `claimsAbandoned`: frees the jobs of a container process that crashed or was restarted, also with the same build.
+- `src/core/jobs/job-engine.ts:109` comparison of `attemptGeneration` and `attemptSupplied`: gives an Item whose content or sent Digest changed between two attempts a fresh count.
+- `src/core/contract/sealed-credential.ts:7` `unreadable`: reached when the owner changes the sealing key.
+- `src/core/contract/digest-schema.ts:30` optional `keptComments`: an agent may send a Digest for a page that has no comments.
+- `src/core/contract/digest-schema.ts:53` optional `commentsRead`: absent for a Digest that a caller sent (`publishedByCaller` stores null).
+- `src/core/contract/digest-schema.ts:36` `z.preprocess` on `language`: written with the field itself, for a model that leaves it out or sends something else.
+- `src/core/contract/supplied-page.ts:10` the `unsupported-*` codes: a caller can send a page with a GitHub, X, Reddit or short link today, and the Extension reads the codes.
+- `src/features/paste/core/page-save.ts:83` `LONG_SAVED_LINK`: the long link of an Item that is already saved, not an old form.
+- `src/core/kernel/failure-log.ts:6-22` list of SQLite names beside `errcode`: Node gives a number and D1 gives only text, both today.
+- `src/features/digest/core/digest-prompt.ts:66` `counts`: logged by `digest-comments-submitted`.
+- `src/features/x/core/x-settings.ts:41` `?? "auto"`: no row exists until the owner chooses a reader.
+- `src/features/item-note/core/plan-source.ts:167` `planAlone`: an Item asked for a second time or outside the sized list.
+- `tools/checks/library-change-triggers.ts` with table names: writes the triggers of a new table, and the form without names writes those of a baseline.
+- `tools/checks/writes/claim-findings.ts:9` and `:11` `previous`, `expected`, `Lease`: match names in today's source (`previousUpdatedAt`, `CheckLease`).
+- `tools/image-build.sh:5` second argument and the three `THREADSIFT_*` settings: used by `devenv.nix:30` and `.github/workflows/gate.yml:118`, `:291-292`.
+- `web/src/reader/highlight-target.ts:43` `previous`: the index of the last render, kept to avoid drawing again.
+- `web/src/store/deletion-messages.ts:13` `asleep`: a tab that slept through the undo time.
+- `test/restore-row-rules.test.ts:231` Short-link alias: refuses invalid input from a zip.
+- `test/x-oembed/status-404.html`: a recorded answer of X, used at `test/x-oembed.test.ts:14`.
+- `.git-blame-ignore-revs`: names a formatting commit that is still in the history; it serves no build.
+
+## Files
+- read: `~/.cache/threadsift-compat/src/tools/readme-images/capture.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/jobs/job-engine.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/schema/x-verification-tables.ts`
+- read: `~/.cache/threadsift-compat/src/test-worker/built-worker.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx`
+- read: `~/.cache/threadsift-compat/src/web/src/data/setting-save.ts`
+- read: `~/.cache/threadsift-compat/src/.git-blame-ignore-revs`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx`
+- read: `~/.cache/threadsift-compat/src/test/x-oembed/status-404.html`
+- read: `~/.cache/threadsift-compat/src/src/features/item/core/search-part-facts.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/place-arrival.ts`
+- read: `~/.cache/threadsift-compat/src/test/restore-row-rules.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts`
+- read: `~/.cache/threadsift-compat/src/tools/checks/library-change-triggers.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/sealed-credential.ts`
+- read: `~/.cache/threadsift-compat/src/.vscode/extensions.json`
+- read: `~/.cache/threadsift-compat/src/src/http/derived-refusals.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/token-marks.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx`
+- read: `~/.cache/threadsift-compat/src/tools/image-build.sh`
+- read: `~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/highlight-target.ts`
+- read: `~/.cache/threadsift-compat/src/test/node-files-page.test.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/reader/ReaderDigest.tsx`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/note-contract.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/supplied-page.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/frame/TopicLink.tsx`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts`
+- read: `~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts`
+- read: `~/.cache/threadsift-compat/src/tools/checks/writes/claim-findings.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/kit/quote-text.css`
+- read: `~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/digest/core/digest-prompt.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/settings/LookSection.tsx`
+- read: `~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts`
+- read: `~/.cache/threadsift-compat/src/devenv.yaml`
+- read: `~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql`
+- read: `~/.cache/threadsift-compat/src/test/lost-answers.test.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/x/core/x-settings.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/paste/use-paste-field.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-rules.ts`
+- read: `~/.cache/threadsift-compat/src/web/src/frame/use-reader-controls.ts`
+- read: `~/.cache/threadsift-compat/src/src/features/item-note/core/plan-source.ts`

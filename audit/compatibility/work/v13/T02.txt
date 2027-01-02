@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H12-4 -> T02-4 (`from_comments`), T02-5 (`language`)
+- Q10-6 -> T02-4, T02-5
+- Y07-3 -> T02-7, T01-6 (stays, tidying only; the raw find keeps the rule itself, so it only moves. Its other places, in `export-tables.ts`, `ai-settings-tables.ts`, `item-tables.ts` and `job-tables.ts`, are named there too; `item-tables.ts:30` goes with T02-1)
+- Y17-2 -> T03-3 (the value `reddit` in the CHECK). `src/features/backup/core/backup-tables.ts:36-57` needs no change for it: Restore takes the allowed values from the enum of the column
+- Y17-13 -> T02-7, T01-6 (stays, tidying only; `src/core/schema/job-tables.ts:5` is only the import of `customType` for the same column)
+- Y19-7 -> R10-T02-1 (stays, tidying only; `src/core/contract/x-settings-contract.ts:21` and `web/src/settings/XReaderChoice.tsx:22` are the field and its reader, and bring no new fact)
+- Y20-2 -> T03-1 for the filters on `threadComments.source` (`withdrawal-read.ts:119,202` only call `xRepliesOf` and need no change); T03-3 for the CHECK; T03-4 for the join in `markedXReplies`, which stays. Its claim that only old rows need that join is wrong: `HIGHLIGHT_RULE` (`src/features/backup/core/restore-rules.ts:63-64`) compares only `status` and `start`, so a Restore of an edited zip can still put a comment id on a Highlight of an Item that is not from X. T23-6 already holds the step for the old Highlights on Reddit comments
+- Y51-4 -> T02-4, T02-5 (the fixtures it names are listed there)
+- Y52-1 -> T02-7, T01-6 (stays, tidying only; `src/core/schema/ai-settings-tables.ts:2` is the import of `customType` for the same column)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

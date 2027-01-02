@@ -1,0 +1,103 @@
+# Y22
+
+### Y22-1 Browser smoke saves through the old bot address
+- Kind: removal
+- What / which older thing it serves: `savedItem` posts to `/api/items`. No route has that path; it works only because `BOT_ADDRESSES` rewrites the three addresses of the installed bot script to `/api/v1`.
+- Places: `smoke/saved-item.ts:24` (`savedItem`, also used by `readyItem` at line 56). Same leftover outside the share: `test-worker/built-worker.test.ts:121`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`. The alias itself: `src/http/app.ts:15` (`BOT_ADDRESSES`), `:22` (`servedPath`).
+- Proof: the save route is registered as `/api/v1/items` (`src/features/paste/http/save-route.ts:41`). The web app (`web/src/store/api.ts:71`, `:90`) and the Extension (`extension/lib/save-request.ts:43`) use only that one. So the smoke run tests an address that no current client except the old bot script uses, and it fails as soon as `BOT_ADDRESSES` goes. Change it to `/api/v1/items`. `/api/items/{id}/status` at line 48 of the same file is a real current route (`src/features/item/http/item-routes.ts:44`) and stays.
+- Needs a step first: none for these test lines; change them before or together with the removal of `BOT_ADDRESSES`. That removal needs the bot script moved to `/api/v1` and the owner's Bot updated.
+
+### Y22-2 `GET /api/ai-tasks/{id}` answers 400 `unsupported-task`
+- Kind: removal
+- What / which older thing it serves: the answer for a bot task whose kind or stored context this build cannot read. Only a task that another build started can be like that.
+- Places: `src/features/ai/http/ai-task-routes.ts:26-29` (the 400 in the read route), `:70-71` (`case "unsupported"`); `src/features/ai/core/ai-task-read.ts:22`, `:32-34` (`described === null`); the `null` result of `describerOf` in `src/features/ai/core/bot-task-kinds.ts` and of `describe` in `bot-task-answering.ts` and `bot-task-kind.ts`.
+- Proof: the route is reached only with a matching task credential, and only `startBotTask` and the resend step create one. Every kind they can start has a describer: `BOT_TASK_KINDS.work` is a `Record` over all work kinds, `x_intake` uses `intake`, and the purposes `verify` and `release-wake` use `sample`, whose `describe` never returns null. The context is written from the kind's own typed context (`startOf`, `JSON.stringify`) and read with the same schema. It is set to null only when a task ends, and an ended task already got 409 from `acceptsAnswer`. `ai_tasks` is not in the Export, so Restore brings none in. No test covers this 400.
+- What stays: the 400 `unsupported-task` of `POST .../result` and `POST .../intake`, because a bot can send an answer to the wrong one of the two today (`test/x-intake-answer.test.ts:139` covers the intake side). So `UNSUPPORTED_TASK` stays. After the removal an unreadable context should throw, which gives a 500.
+- Needs a step first: let the open bot tasks finish, or stop the Instance with none open, before the update that changes a kind or its context.
+
+### Y22-3 `task.executor !== GROK_BOT_EXECUTOR` in the answer intake
+- Kind: removal
+- What / which older thing it serves: refuses a bot's answer for a task of another executor. No task of today's build has a callback credential and another executor; origin is #336, when the step was new.
+- Places: `src/features/ai/core/bot-answer.ts:46` (outside the share; called from `src/features/ai/http/ai-task-routes.ts`, `acceptBotAnswer`).
+- Proof: `callbackTaskOf` (`src/features/ai/core/callback-credential.ts:49`) finds a task only by `callbackHash`. CLI tasks are inserted with `callbackHash: null` (`src/features/ai/core/ai-tasks.ts:61`), and `startBotTask` always sets `executor: GROK_BOT_EXECUTOR` with the hash. `credentialRenewed` runs only for the job's bot task in the resend step. The other half of the condition, `kind === null`, is live (an `x_intake` task sent to `/result`) and stays.
+- Needs a step first: none
+
+### Y22-4 `X-Frame-Options` beside `frame-ancestors 'none'`
+- Kind: removal
+- What / which older thing it serves: browsers from before CSP level 2. Every browser that knows `frame-ancestors` ignores `X-Frame-Options` when both are sent.
+- Places: `src/http/response-headers.ts:18` (stored files and Export downloads, next to the CSP at `:17`); the same pair for documents in `src/http/web-headers.ts:16` and `:36`. The route descriptions in the OpenAPI document are built from `cacheHeaderList`, so they follow.
+- Proof: both headers forbid all framing, and the CSP is sent on exactly the same answers. The web app's own CSS needs nesting, `:has()` and container queries (`web/src/paste/paste.css:32`, `:93`), which came years after `frame-ancestors`, and the Extension asks for Firefox 140 (`extension/wxt.config.ts:14`). No supported browser can therefore depend on the second header. It was added from a general header guide (#479), not for a named browser. No test in `test`, `test-worker`, `smoke` or `tools` names it. What he loses: a header that some security scanners look for.
+- Needs a step first: none
+
+### Y22-5 The bot script accepts `taskId` as a string
+- Kind: unsure
+- What / which older thing it serves: `task-open` takes `taskId` as a number or as a text. Threadsift sends only a number.
+- Places: `bot/scripts/threadsift.sh` (`isinstance(task, (int, str))` in the `task-open` parser, line 502); `test/bot-script-events.test.ts` (`HOSTILE_EVENTS`: eight events carry a text id).
+- Proof: `WebhookBody.taskId` is `number` (`src/core/contract/grok-bot-contract.ts:174`), and the same script accepts only `int` in the answer of the task read (line 720). No commit shows that Threadsift ever sent a text; the double form is there since the first script (#342). Unsure because the agent, not Threadsift, writes the event file with its own tool, so a model that puts quotes around the number is possible today. No source says that this was the reason.
+- If it goes: the events in `HOSTILE_EVENTS` that test a bad token or kind need a number as `taskId`, otherwise they are refused for the wrong reason.
+- Needs a step first: none (a bot release)
+
+### Y22-6 CSS rule that sets the colour `.ps-url` and `.ps-sub` already have
+- Kind: removal
+- What / which older thing it serves: a rule without effect; no older version found that needed it.
+- Places: `web/src/paste/paste.css:169-171` (`.ps :is(.ps-url, .ps-sub) { color: var(--text); }`).
+- Proof: both classes are used only on `<p>` directly inside `.ps` (`web/src/paste/PasteCard.tsx:116`, `:118`, `:122`), and `.ps` itself sets `color: var(--text)` (`paste.css:142`). No rule in `web/src` or `design` that matches these paragraphs sets another colour (`.ps p` and `.lib p` set none). It was already without effect in the commit that added it (#1140). After that, `ps-url` and `ps-sub` have no CSS at all, like `ps-item` (`PasteCard.tsx:115`).
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/comment-view.ts:8` cause `older`: reached today when a new fetch is open for an Item whose stored Digest covers an earlier text; `INTAKE` jobs turn the outcome to `none` while the Digest row stays.
+- `src/core/contract/ai-contract.ts` refusal reasons: each has a live producer (CLI runners, `bot-task-send.ts`, `bot-verify.ts`); `refused` comes from a Grok Bot address that the network guard refuses.
+- `src/core/contract/ai-contract.ts` `levels` and `answeredBy`: produced by `slotted-cli.ts` and `claude-code.ts`, read by the AI settings.
+- `src/features/ai/core/callback-credential.ts` pattern `tst_`: refuses malformed input before the database is asked.
+- `src/features/backup/core/restore-record-entries.ts` `holdsRows`: today's Export writes one empty record file for a table without rows (`export-record-files.ts`, `recordFiles`).
+- `src/features/backup/core/restore-record-entries.ts` `isFolderEntry`: a zip that the owner packed again holds folder entries.
+- `src/features/backup/core/export-cleanup.ts` `clearedLibraryChanges`: clears the change log after an Export that failed; the other caller runs only when an Export finishes.
+- `src/core/digest-state/digest-withdraw.ts` `supersededTasks` before `deletedTasks`: the first also ends tasks of other Items that read this one.
+- `src/features/x/core/x-paragraph.ts` `pic.twitter.com` and the dropped line break before a mention: what X's oEmbed answers, not an older Threadsift.
+- `src/targets/worker/ports.ts` `cli: []`, `unavailable: []`, `pictures: null`, `fetchers: []`: real difference between the two targets.
+- `tools/release-plan.ts` "is newer" decisions and release candidates: normal release of a patch for an earlier line; every output is read by `release.yml`.
+- `tools/checks/table-owners.json`: every table and module in it exists and is written there; `check-stored-state.ts` refuses a stale entry.
+- `test/bot-script-events.test.ts` "never moves back to an older release": the bot script's normal update.
+- `test/session-revocation.test.ts` "keeps the old owner key": the key before a change that was never activated, a current flow.
+- `test/x-paid-read-once.test.ts` `owed-x-release`: current name, built in `src/core/compose/owed-reads.ts` as `${task}-release`.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupWebhook.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/docs-skip.sh`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsPage.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/ports.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-plan.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/saved-item.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/table-owners.json`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/ai-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/response-headers.ts`: read
+- `~/.cache/threadsift-compat/src/test/session-revocation.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/repository-asked.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightGroups.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/reader-url.ts`: read
+- `~/.cache/threadsift-compat/src/test/guard-lint.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/note-writes.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/network.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/backup-screen.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/callback-credential.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasted-text-tabs.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/clear-on-escape.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ListBody.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/status-403.json`: read
+- `~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/parsers.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/setting-exceptions.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/fitted-digest.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/paste.css`: read
+- `~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/copy-bucket.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-record-entries.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-chunks.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-events.test.ts`: read

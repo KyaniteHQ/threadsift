@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+Checked against the code at d87f10a4. Each place a find names is in the entry after the arrow.
+- H02-8 -> T13-2 (stored Digests: `digest-schema.ts:54`, `restore-digest-cells.ts:27`), T13-3 (sent Digests, stays: `digest-schema.ts:29`, `restore-digest-cells.ts:36`), T15-3 (`test/library.test.ts:138`)
+- Q10-15 -> T13-2 (stored Digests), T13-3 (sent Digests and waiting `supplied_digests`, stays), T15-3 (the words "by the old rules" and the `summary` in `test/library.test.ts:134-138`)
+- Y51-2 -> T13-2 (stored Digests), T13-3 (sent Digests, stays), T13-4 (`summary` has no code of its own), T15-3 (`test/library.test.ts:134-138`; the former T13-1 is part of it)
+
+Q10-15 and Y51-2 would also refuse a longer list that a caller sends. That contradicts T13-3, so I looked at the code again. T13-3 is right:
+- The commit message of 71e9f1fc does name old callers as the reason for the wide limits, but a caller of today needs them too. An X link task sends the Grok Bot the JSON schema made from `IntakeAnswerSchema` (`src/features/x/core/x-intake.ts:25`, `src/core/contract/x-intake-contract.ts:30-31`), so the limits it reads are 12 and 1,200. Neither the instruction (`src/core/contract/x-intake-contract.ts:10-12`) nor the example Digest in the skill (`bot/skills/threadsift/SKILL.md:116-125`) names 5 or 200.
+- Concrete case: a Bot answers an X link with 6 Key points. Today the extra one is cut. With the narrow limits the whole answer is refused, and the thread in `content` is lost with it.
+- Y51-2 says that the agent's answer goes through `ModelDigestSchema` and is not affected. That does not hold for the X link answer, which uses `SuppliedDigestSchema`.
+- Stating the limits in the skill first, as Q10-15 proposes, is the option T13-3 already describes for an owner who prefers a refusal.
+
+The stored half of all three finds is T13-2, with the same step first. Y51-2 would cut the lines to 200 characters; T13-2 lets the owner decide on each long row instead, and that stands. T13-2 leaves `supplied_digests` alone, because today's build can write the same long lists there.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

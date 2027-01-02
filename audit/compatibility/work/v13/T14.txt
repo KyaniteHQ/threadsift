@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-7 -> T14-4 (`kindForBot`, its two callers, the gone kinds in the skill, the test, the docs line); its place `AGENTS.md:46` (the sentence on `BOT_ADDRESSES`) -> T14-1
+- H06-15 -> T14-4 (`kindForBot`) and T14-1 (`BOT_ADDRESSES`, `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`)
+- H10-2 -> T14-4 (lists the title at `test/bot-kinds-apply.test.ts:27` and the expectation at line 38, the only two lines of that test that change)
+- H11-14 -> T14-1 (the three old addresses, with `smoke/saved-item.ts:24` and `test/bot-script-links.test.ts:49`) and T14-4 (the old task kinds)
+- Q12-13 -> T14-4 (lines 27 and 38 of the test change; the rest of the test stays)
+- Y14-2 -> T14-4 (the edit at `bot/skills/threadsift/SKILL.md:61`; `bot/VERSION` is written by `tools/bot-release.sh release`, as T14-1 and T14-4 say)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

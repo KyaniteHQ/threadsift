@@ -1,0 +1,132 @@
+# Finder 13, share Y10
+
+### Y10-1 The rule "a Digest ahead of its Item is not current"
+- Kind: removal
+- What / which older thing it serves: the rule `digests.generation <= items.generation`, the switch `"current" | "stored"` that goes with it, and the delete of such a Digest at the next fetch. It serves libraries restored from an Export of a build before 20 December 2026, which could hold an Item row read before a refresh and its Digest row read after it.
+- Places: in the share `src/features/item/core/digest-reads.ts:18` and `:32` (`digestOn("current")`), `:66` (`digestOn("stored")`). Root: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`). Users: `src/features/item/core/publish-sequence.ts:77`, `src/features/item/core/search.ts:131` and `:152`, `src/features/item/core/search-rebuilt.ts:88`, `:125`, `:129`, `src/features/catalog/core/filing.ts:40-41`, `src/features/item/core/thread-generation.ts`, `src/features/item/core/thread-store.ts:21-41`, `src/features/item/core/thread-read.ts:116-148`, `src/features/item/core/item-selection.ts:58`, `src/features/item/core/highlights-page.ts:149`, `src/features/item/core/made-picture.ts:57`, `src/features/related/core/related-input.ts:51` and `:73`, `src/features/item-note/core/plan-source.ts:50`, `src/core/digest-state/tidying-rows.ts:61`, `src/core/compose/owed-reads.ts:43`. Kept alive by `tools/checks/writes/derived-rows.ts:34-35`, `:251-252`, `test/served-reads.test.ts:70` and `:118`, `test/digest-state.test.ts:138-157`, `docs/architecture/module-rules.md:45`.
+- Proof: commit 654bde46 (#1039, 13 December) names the only cause: an Export that read the Item before a refresh and the Digest after it. Since b18827cf (#1092, 20 December) triggers log every change to `library_changes`, change passes write changed rows again, and an Export ends only when no newer change exists (`src/features/backup/core/export-checkpoint.ts:22-34`, `quietAfter`). Restore inserts only the last version of each row (`survivingRows`, `src/features/backup/core/restore-records.ts:158`), so the state does not arise during a Restore either. Nothing lowers `items.generation`, and a Digest is published only while the Item still has the generation it was made from (`generationCurrent`, `src/features/digest/core/digest-publish.ts:120`). Both tests make the state with raw SQL.
+- What stays: an older Digest (`digests.generation < items.generation`) is normal, so `hasOlderDigest`, `digestStillOwed` (as "has no Digest or has a marker"), `publishedGeneration`, `readGeneration`, `digestCoversThread` and the thread match in `commentReadable` stay, without the rule parameter. A hand-edited zip with such a Digest is not refused today either; its Digest would then simply be shown.
+- Needs a step first: yes. In every real database run `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation`. If it is not 0, refresh those Items or delete those Digests first, because without `aheadDigestDeletes` such a Digest could later pass as the Digest of a newer text.
+
+### Y10-2 `DATABASE_IS_OF_THIS_BUILD` in the Daily copy
+- Kind: removal
+- What / which older thing it serves: a guard that stops an older build from starting a Daily copy, or from counting one as good, on a database that a newer build already migrated. It matters only while two builds overlap in a deploy, or after a rollback.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; uses `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`; test `test/daily-copy-races.test.ts` ("is not counted as good, and starts no other, by a build that is older than the database").
+- Proof: with one build, the newest row of `d1_migrations` is always the newest entry of the journal that the build carries, so the condition is always true. The test makes it false by inserting `9999_next.sql`. On Cloudflare the overlap is real: `tools/live-deploy.sh:54-56` migrates first and deploys after that. Without the guard, the old Worker could upload in those minutes a copy that no build can be relied on to restore, and count it as good.
+- What stays: in `copy-upload.ts:48` the rest of the condition (the run is unchanged, `ready` and `open`), which guards against a Restore, a cancel and a second runner. `NEWEST_APPLIED` stays for the manifest and for the migration check of Restore.
+- Needs a step first: none. At an update with a migration, do not let a Daily copy run during the deploy (stop the container, or let a running copy finish), and start an Export after the update.
+
+### Y10-3 The layout hash of a Daily copy
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. The comparison makes each future update start a new copy at once, and makes a build give up a copy that another build started.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12`, `:16-18` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:75`, `:80`; `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/core/export-runs/export-state.ts:43`, `:75`; column `src/core/schema/export-tables.ts:44`; `docs/architecture/export-backup-and-restore.md:26`; tests `test/daily-copy.test.ts:97` ("of the build before") and `test/daily-copy-races.test.ts:193` ("is not finished by another build than the one that started it").
+- Proof: the hash is built from constants of the build (`BACKUP_TABLES`, the journal, `EXPORT_FORMAT`), so within one build every copy has the same value, or the empty text. Only the empty text carries a current meaning: a Restore started, so the older copies hold another library (`copiesNoLongerCurrent`, `export-state.ts:112-117`, read in `daily-copy-status.ts:44`).
+- What stays: a yes/no mark "this copy is of the library before a Restore", which the due check, the running copy (`daily-copy-rules.ts:35`) and Settings read, and the bucket check `inBucket`, because the owner can change the bucket. Restore still refuses a zip of another build by its own manifest checks.
+- What he loses: after an update with a migration, up to a day passes without a copy that the new build can restore, unless he starts an Export by hand.
+- Needs a step first: when the column becomes a yes/no mark, convert it with the baseline (empty text = of an earlier library).
+
+### Y10-4 `data-choice` on the rows of `ChoiceList`
+- Kind: removal
+- What / which older thing it serves: an attribute that only an earlier browser check read, to count the rows of the model list.
+- Places: `web/src/settings/ChoiceList.tsx:91`
+- Proof: it is the only match for `data-choice` in the repository: no CSS, script, test or smoke flow selects it. Its reader, `modelNode.querySelectorAll("[data-choice]")`, was deleted in 6a584e54 (#1439).
+- Needs a step first: none
+
+### Y10-5 Deny rules for the files of the deleted prototype
+- Kind: removal
+- What / which older thing it serves: the design prototype of November 2026, whose data file and pictures were real saves. All its tracked files left the repository in d320395e (#1160); nothing in the code reads or writes the two paths.
+- Places: `vite.web.config.ts:21-22`; `test/dev-server-files.test.ts:18`. The same leftover outside the share: `.gitignore:1-2`, `.dockerignore:3`, `AGENTS.md:56` ("its `live` mode never edits the prototype's data files"), `AGENTS.md:88` (first sentence), `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: `git ls-files design` lists only `design/system`. The paths appear only in ignore lists, deny lists, this test and these docs. The other deny rules (`.dev.vars`, `.data`, `.cloudflare`, `docs/private`) name folders that today's tools or the owner use.
+- Needs a step first: yes. Delete the untracked `design/prototype/` folder in every checkout (or move it out) before the rules go. Otherwise the dev server could serve his real saves, git could pick them up, and an image build could copy them.
+
+### Y10-6 The image-route check on an author's picture
+- Kind: removal
+- What / which older thing it serves: a second check in the web app that the picture address of an X author is an image file of this Item. Its failure branch is dead; no older version is known for it.
+- Places: `web/src/reader/XPostByline.tsx:77` (`isImageRouteOf(profile.picture, scope.itemId)`), the import at `:3`, and `itemId` in the scope (`:24`, set in `useXAttribution` of `web/src/reader/ReaderContent.tsx`), which nothing else reads
+- Proof: the Instance builds the address itself as `FILE_ROUTE || media.file_key`, joined on the same Item and only for `outcome = 'stored'` (`src/features/item/core/x-reader-columns.ts:10`). A key is written with the prefix of its Item (`imageKey`, `src/features/item/core/article-images.ts:161`), and Restore refuses a `file_key` that is not an image of that row's Item (`holdsFileReference`, `src/core/contract/file-references.ts`, used in `src/features/backup/core/restore-registry.ts`). So the check never answers no. `isImageRouteOf` itself stays for links in post text (`StoredPicture.tsx:124`, `highlight-marks.ts:93`).
+- Needs a step first: none
+
+### Y10-7 Hand-written `-webkit-mask-image`
+- Kind: removal
+- What / which older thing it serves: Chrome and Edge before version 120, which knew only the prefixed property.
+- Places: `web/src/reader/post-text.css:145`; the same pair outside the share at `web/src/reader/reader.css:568`
+- Proof: the build adds the prefix itself. Vite 8.4.6 passes its default target (`chrome111`, `safari16.4`) to Lightning CSS, and a local run of the repository's `lightningcss` with that target turned a lone `mask-image` into both properties. With Chrome 120 as the target it wrote only the plain one. So the line adds nothing to the built file; only the dev server in a browser older than Chrome 120 would differ. `-webkit-box-decoration-break` (`:204`) is not part of this: Safari still needs it.
+- Needs a step first: none
+
+### Y10-8 The state "ahead" of the bot's update
+- Kind: removal, my choice
+- What / which older thing it serves: a bot whose release is newer than the one this Instance expects. That needs an Instance of an older build than the bot's release, such as after a rollback.
+- Places: `web/src/settings/bot-update-text.ts:19-20` (`stateAhead`), `:44-45`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `test/bot-install.test.ts:57`. Also the words "It never moves back to an older release" in `bot-update-text.ts:12`. The bot's own side: `told_once older`, `notice-older` and the answer `older <tag>` in `bot/scripts/threadsift.sh:881-882`.
+- Proof: the bot installs only the release that its Instance expects (`EXPECTED_BOT_RELEASE`), so with today's build of both parts its version is equal or lower. Only another pair of builds reaches this state.
+- What stays: the bot's refusal to install an older release. `waits`, `skill-waits` and `refused` stay too, because they are steps of a normal update.
+- What he loses: after a rollback of the Instance, Settings would say that the bot is on an older release and will update, which is wrong, unless the remaining text is made neutral.
+- Needs a step first: bring the Instance and the bot to the same release.
+
+### Y10-9 The test of the migration to one Digest form
+- Kind: removal
+- What / which older thing it serves: libraries from before `migrations/0002_one_digest.sql`: Summaries, Proposals, the log, stored Reddit text, reading progress and the old Provider row.
+- Places: `test/one-digest-migration.test.ts` (whole file); it shares `test/migration-fixtures.ts` with `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` and `test/tidy-migration.test.ts`
+- Proof: the file only builds a database at `0001`, applies `0002` and compares the result. An empty database never holds such rows, so the test goes with the chain of migrations when one baseline replaces it.
+- Needs a step first: yes. Every real database must have applied all migrations up to `0008_highlight_note.sql` before the chain goes.
+
+### Y10-10 The key of the Grok Bot sent in two headers
+- Kind: unsure
+- What / which older thing it serves: each webhook call carries the same key as `authorization: Bearer` and as `x-automation-key`. One of the two may be unnecessary.
+- Places: `src/features/ai/core/grok-bot-post.ts:65-66`; `test/bot-task-credential.test.ts:61`
+- Proof: both came together in 11fba7c4 (#304), and neither the commit nor the docs in the repository say which one the service reads. It is an outside service, so the code cannot settle it; the owner's private Grok Bot notes may.
+- Needs a step first: check the vendor's rule or send one test ping with each header alone.
+
+## Looked old but stays
+- `vite.web.config.ts:30` `exclude: Features.DirSelector`: the default target would otherwise make Lightning CSS rewrite `:dir()`, which the Reader uses for the direction of each block (#943).
+- `vite.web.config.ts:12` default address: a dev server started without `THREADSIFT_API_URL` uses it; `devenv.nix:101` sets another.
+- `vite.web.config.ts:80` proxy `/share`: the Instance answers the Share target there (`src/features/paste/http/share-routes.ts:80`).
+- `src/core/contract/image-type.ts:22` `image/jpg`: web servers and `data:` addresses still send this wrong name.
+- `src/core/contract/image-type.ts:45` GIF87a: files from the web use it.
+- `src/features/backup/core/daily-copy-rules.ts:20` `inBucket`: the owner can change the bucket while a copy runs.
+- `src/features/ai/core/grok-bot-post.ts:38` `signal?.aborted`: the time limit of the caller can end before the one of the call.
+- `src/features/x/core/x-reply-drop.ts:34-38` `marked`: a Highlight keeps the words of a reply that a refresh no longer stored.
+- `src/features/x/core/x-reply-drop.ts:57` `olderThreads`: the thread of an older Digest stays beside the newest one until the next Digest.
+- `src/features/item/core/digest-reads.ts:15` `commentsRead`, null for a Digest that a caller sent: the Reader shows the count when there is one (`web/src/reader/reader-sections.ts:84`).
+- `web/src/reader/XPostByline.tsx:52` check of the status id: an X Item whose address holds no usable status id gets no link.
+- `web/src/reader/XPostByline.tsx:81` `data-projection-ignore`: `dom-projection.ts:60` reads it as `dataset.projectionIgnore`.
+- `web/src/settings/bot-update-text.ts:16-22` "older release", "older skill": steps of the normal update of the bot.
+- `web/src/settings/ChoiceList.tsx:24` `inline`, `:12` `detail`: the effort choice and model names that stand for another model use them.
+- `web/src/look/look-early.ts`: an early read of today's page load; it gives way to choices that are not saved yet.
+- `web/src/store/library-items.ts:16` `confirm`: the open Reader asks with it when its detail is newer than the row in the list (`web/src/reader/use-item-detail.ts:135`).
+- `test/statement-plans.ts:29` `UNKNOWN_HERE`: the guard also sees statements that tests run on their own tables.
+- `test/job-claims.test.ts`, `test/tidy-opening.test.ts` `stale_requeues`: the count drives the waits of a stale Digest (`src/core/jobs/job-retry.ts:21`).
+- `tools/extension-package.ts:33` `COREPACK_HOME`: Corepack still supplies pnpm.
+- `tools/extension-package.ts:148` version with a suffix: a prerelease such as `1.0.0-rc.1` needs it.
+- `design/system/styles/stroke-7.svg`: the pen stroke of Topic colour 7 (`marker.css:180`).
+
+## Files
+- `~/.cache/threadsift-compat/src/vite.web.config.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-panel.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-early.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/extension-package.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-7.svg`: read
+- `~/.cache/threadsift-compat/src/test/stepped-clock.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/no-item-insert.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/XPostByline.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts`: read
+- `~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/image-type.ts`: read
+- `~/.cache/threadsift-compat/src/test/job-claims.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-opening.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-text.css`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderMore.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/limits.ts`: read
+- `~/.cache/threadsift-compat/src/test/dev-server-files.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-drop.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/library-x.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts`: read
+- `~/.cache/threadsift-compat/src/test/statement-plans.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderActions.tsx`: read
+- `~/.cache/threadsift-compat/src/test/item-detail-edits.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ChoiceList.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-items.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/clock.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch-results.test.ts`: read

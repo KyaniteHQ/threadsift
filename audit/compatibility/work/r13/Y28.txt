@@ -1,0 +1,123 @@
+# Y28
+
+### Y28-1 CHECK of `thread_comments` still admits `reddit`
+- Kind: removal
+- What / which older thing it serves: The CHECK allows `source` `'reddit'` beside `'x'`. Only builds before #1438/#1441 stored comments of Reddit threads.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, `listed(["reddit", "x"])`); `migrations/0000_library.sql:744`; the sentence "and the CHECK of `thread_comments` still names Reddit" in `docs/architecture/database-and-search.md:38`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the sibling table `threads` already allows only `'x'` (`thread-tables.ts:33`). `migrations/0002_one_digest.sql:153` deletes every Reddit row, and the Reddit reader makes no thread. The doc gives the only reason: no migration may rebuild the table. With a fresh baseline that reason is gone. Afterwards the CHECK `source = 'x'` refuses such a row.
+- Needs a step first: every Instance has run migration 0002, and the change goes into the single baseline (roadmap item 1)
+
+### Y28-2 Filters `thread_comments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: Three queries separate X replies from Reddit comments in the same table. Reddit comments are no longer stored.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); `src/features/x/core/x-check-ids.ts:12` (`storedIds`); `src/features/x/core/x-check-locate.ts:86` (`replies`). Found by following `src/core/schema/thread-tables.ts:41`.
+- Proof: The only writer is `commentInsert` (`src/features/item/core/thread-store.ts`), which copies the Source of the Item, and only X Items get a thread. `threads_source_check` in the same batch refuses anything else. The `kind = 'comment'` filter beside each one stays, because X threads write `more` rows (`src/features/source/core/thread-rows.ts:22`).
+- Needs a step first: every Instance has run migration 0002 (it deletes the Reddit rows)
+
+### Y28-3 Column `source` of `threads` and `thread_comments`, with its foreign key and index
+- Kind: unsure
+- What / which older thing it serves: #685 (4a79c3ab) added the column because "an X thread and a Reddit thread share" the tables. Now it holds one constant.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `THREAD_SOURCES` and `ThreadSource` in `src/core/contract/item-contract.ts:14-16`; unique index `items_id_source` in `src/core/schema/item-tables.ts:72`; `Owner.source` and both inserts in `src/features/item/core/thread-store.ts`
+- Proof: Once Y28-2 is gone, no query reads the value. The index `items_id_source` is the parent key of these two foreign keys and no other. One effect remains: the database refuses a thread under an Item that is not from X, for example in a forged Export. I found no current path that depends on it. If the columns go, a plain foreign key on `item_id` has to keep the cascade.
+- Needs a step first: the single baseline, then a fresh Export (the column is in the Export)
+
+### Y28-4 `knownLook` around a body that the strict schema already checked
+- Kind: removal
+- What / which older thing it serves: `knownLook` drops unknown keys and values. The commit that added it (2c719f20, #940) names the reason: "preserve shared choices from newer clients during initialization".
+- Places: `src/features/access/http/look-routes.ts:31,41` and the import in line 4. The same second filter in the web app: `web/src/look/look-queue.ts:45` around `initializeLook`.
+- Proof: `LookValuesSchema` is a strict object of enums, made partial (`src/core/contract/look-contract.ts`), so a body with an unknown key or value gets 400 before the handler (`test/look-routes.test.ts`, first test). In the web app `parsedFrom` has checked the answer with the same schema. `knownLook` returns such a value unchanged. The function itself stays for the browser cache and the waiting choices.
+- Needs a step first: none
+
+### Y28-5 `storedLook` turns an unknown stored choice into the default
+- Kind: removal
+- What / which older thing it serves: A row of `instance_look` whose value is no option of today, such as the former Styles `library`, `broadsheet` and `workbench`.
+- Places: `src/core/contract/look-contract.ts`, `storedLook` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`). Outside the share; reached from `src/features/access/http/look-routes.ts:22`.
+- Proof: `instance_look` is written only by `writeLook` and `initializedLook` (`src/features/access/core/instance-look.ts`), both behind the strict schema, and the Export does not carry the table. So today's build stores only today's options. CHANGELOG.md line 10 records that the old Styles and keys were dropped. After removal, a plain parse with `LookValuesSchema` refuses a bad row; rows of former keys would then have to be gone too, because today `storedLook` skips them silently.
+- Needs a step first: delete the rows of `instance_look` with a former key or value, or pick Theme, Style, Card images and Text width again and delete the former keys
+
+### Y28-6 Route and client call `look/initialize`
+- Kind: unsure
+- What / which older thing it serves: The browser hands its cached look to an Instance that holds none. #940 moved the look from each browser to the Instance, and this filled the Instance from the browsers that already had one.
+- Places: `src/features/access/http/look-routes.ts:24-32`; `initializedLook` in `src/features/access/core/instance-look.ts`; `initializeLook` in `web/src/look/look-api.ts:21-26`; `initialized` and the `missing` part of `firstRead` in `web/src/look/look-queue.ts`; second test in `test/look-routes.test.ts`
+- Proof: In today's build a signed-in pick always goes to the Instance as a waiting choice, and the cache is otherwise filled from the Instance. Two current cases can still reach the call. (a) The owner sets up an empty Instance at an address where the browser holds a look. (b) A visitor of a demo picks a look, which is only cached because the queue is closed without a sign-in (`web/src/look/use-instance-look.ts`), and the address later becomes a normal Instance. Without the call this browser keeps its look, but other browsers show the default until the next pick. I found no text that says whether (a) is wanted.
+- Needs a step first: open every Instance once, signed in, in the browser whose look should stay
+
+### Y28-7 Condition `entry.back === null` in `arrived`
+- Kind: removal
+- What / which older thing it serves: It tells a history entry with `back` but no `at` from one that the browser made. No build on `main` since #1140 writes such an entry; the origin of the condition is unknown.
+- Places: `web/src/base/route-state.ts:94` (`madeByBrowser`); related: the two inner `.catch(null)` of `EntrySchema` in `web/src/base/routing.ts`
+- Proof: `written` in `web/src/base/routing.ts:49-50` is the only writer of `history.state`, and it always writes `back` and a numeric `at` together. An entry of the browser itself has the state `null`, for which the outer `.catch` gives `null` for both. So `at === null` already implies `back === null`. Commit 5218ebc4 (#1140) brought the condition and this pair of fields together; the build before it wrote `{ from }`, which also gives `null` for both. The inner catches are dead for the same reason: every state is the full pair or falls to the outer catch.
+- Needs a step first: none
+
+### Y28-8 Migration `0006_tidy.sql`
+- Kind: removal
+- What / which older thing it serves: It changes a database of an earlier build: stops for an open Restore, ends open Exports and their jobs, rebuilds `jobs` and drops `catalog_version`.
+- Places: `migrations/0006_tidy.sql:1-7` (guard and endings), `:9-56` (rebuild of `jobs`, copy of its rows and its `sqlite_sequence` mark, triggers again), `:80` (drop of `catalog_version`, which `migrations/0000_library.sql:115` still creates); `test/tidy-migration.test.ts`
+- Proof: On an empty database lines 1-7 and the two copies touch no row, and the drop only undoes the baseline. What today needs is the resulting form of `jobs`, `tidyings` and `tidied_items` with their indexes and triggers; it belongs in the single baseline. The migration runner stays.
+- Needs a step first: run all migrations on every Instance, then roadmap item 1 (rewrite the migration records, take a fresh Export)
+
+### Y28-9 Default `false` for `private` in GitHub's repository answer
+- Kind: unsure
+- What / which older thing it serves: It accepts an answer of GitHub without `private`. No link to an older Threadsift.
+- Places: `src/features/github/core/github-fetch.ts:33` (`z.boolean().default(false)`), since 5df10b8a (#120)
+- Proof: As far as I know, GitHub always sends `private` for a repository, so the default would be dead. I could not check GitHub's published schema, because the sandbox refused the network. In this repository only the made-up answer `publicRepository` in `test/github-answers.test.ts:38-49` leaves the field out. Without the default, an answer that lacks the field ends as `unreadable`.
+- Needs a step first: none
+
+## Looked old but stays
+- `COMMENT_KINDS` value `more` (`src/core/schema/thread-tables.ts:47`): looks like Reddit's "load more", but `moreNode` writes it for an X thread with missing replies.
+- `threads.reported` and `thread_comments.score`: X reply counts and likes fill them; the comment count and the order of comments for the Digest read them.
+- Index `x_authors_picture` (`thread-tables.ts:102`): serves the foreign key `on delete set null` when a picture is deleted.
+- `returnAddress(entry.back)` (`web/src/base/route-state.ts:98`): refuses a return address in the history state that is not valid; a refusal, not support for an old form.
+- `followedInPage` (`route-state.ts:82`): a link to a place in the page, such as a footnote, makes an entry without state today.
+- `entry.at ?? 0` (`route-state.ts:99`): the first load of a tab and a typed address have no state.
+- `holdsLimits(limits)` behind "or in the request itself" (`src/features/x/http/x-api-routes.ts:95`): lets a repeated save after a lost answer succeed.
+- `previous` in the X limits request: required today, and guards against a second tab.
+- `case "unsupported-reddit"` (`extension/lib/refusal.ts:41`): the server sends this code today, and the switch must name every code.
+- `topics` default `[]` (`github-fetch.ts:31`): input of an outside service; I know of no promise that the field is always there.
+- `readGeneration` and `commentReadable` in `shown-text.ts` and `thread-view-columns.ts`: a refetched thread waits beside the one its Digest covers.
+- `leftOut` in `x-author-thread.ts`: the X API reader sets it when it ranks and drops replies.
+- `--mh-line` (`web/src/frame/frame.css:176,187`): `web/src/paste/paste.css:100` reads it.
+- "Keep `requireTsconfigs`", "Do not go back to the hook shims" and the empty pre-setup script (`docs/architecture/development-environment.md:14,32,74`): about outside tools of today, not about a build of Threadsift.
+- "400 with `code` `gone`" and `restoring` (`skills/threadsift-api/SKILL.md:57,96`): codes of today (`save-wire.ts:17`, `error-wire.ts`).
+- `share_target` in `web/public/manifest.webmanifest`: the current Share target.
+- Key states `none` and `unreadable` in `GithubSection.tsx` and `GrokBotFields.tsx`: reached today without a key and after a changed sealing key.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderUnread.tsx: read
+- ~/.cache/threadsift-compat/src/test/markdown-tree.test.ts: read
+- ~/.cache/threadsift-compat/src/test/export-change-run.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/thread-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/node-database-crash.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/build.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/capacity.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/http/look-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx: read
+- ~/.cache/threadsift-compat/src/test/ai-task-read.test.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/development-environment.md: read
+- ~/.cache/threadsift-compat/src/web/src/settings/LoadedSection.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-api-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts: read
+- ~/.cache/threadsift-compat/src/test/plan-guard.ts: read
+- ~/.cache/threadsift-compat/src/skills/threadsift-api/SKILL.md: read
+- ~/.cache/threadsift-compat/src/web/public/manifest.webmanifest: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/shown-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/GithubSection.tsx: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html: read
+- ~/.cache/threadsift-compat/src/test/restore-highlights.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/fetch-result.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-author-thread.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts: read
+- ~/.cache/threadsift-compat/src/.envrc: read
+- ~/.cache/threadsift-compat/src/migrations/0006_tidy.sql: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding-table.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-api.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-view-columns.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiOutcome.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/route-state.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/refusal.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/frame.css: read

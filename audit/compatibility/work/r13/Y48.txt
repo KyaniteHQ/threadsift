@@ -1,0 +1,107 @@
+# Y48: candidates
+
+### Y48-1 Recognition of old spellings of a stored YouTube address
+- Kind: removal
+- What / which older thing it serves: Before #899 (72853412, 2026-12-01) the links `m.youtube.com/watch?v=x`, `youtu.be/x` and `watch?v=x&t=1` were stored as separate addresses. Every save, batch, budget count and `url` filter still looks for Items stored under those spellings.
+- Places: `test/kernel-reads.test.ts:241` (the whole block "the Item that an address names"; its `parseLink` assertions at 259 and 264 are repeated in `test/link-identity.test.ts:36`). Code: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:47` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:14` `addresses` of `Naming`, `:130` `firstStored`; `src/features/item/core/captured-page.ts:43` (second half of the `||`). Callers: `src/features/paste/core/links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68` (the address is then `parseLink`'s own), `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Second test: `test/item-list-order.test.ts:122`.
+- Proof: The commit says "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Today each key comes from `parseLink`, which already maps every spelling to one address, so an exact match on `items.normalized_url` finds it. I ran `parseLink` twice on 400,000 generated YouTube addresses: the second run changed the result only for addresses with a second `?` in the query (such as `youtu.be/??a=1`), a flaw of `parseLink` and not a case this code was written for. What stays: exact match, the short-link aliases (`item_aliases`), and `parseLink`/`youtubeAddress` themselves.
+- Needs a step first: convert `items.normalized_url` of the owner's Instances to `parseLink(key).normalizedUrl`. Two Items that become one address (the commit kept such duplicates) must be merged by hand so no Note or Highlight is lost. Then make a fresh Export: an older Export brings the old spellings back, because Restore does not compare the key with `parseLink`.
+
+### Y48-2 Old bot addresses outside `/api/v1`
+- Kind: removal
+- What / which older thing it serves: The released script (bot-v24) still calls `/api/items`, `/api/items/batch` and `/api/topics`, and `BOT_ADDRESSES` maps them to `/api/v1`.
+- Places: `bot/scripts/threadsift.sh:31-34,37` (`route_of`); `src/targets/node/index.ts:7,22` (`servedPath` as `getPath` of the outer app, needed only for this map); `src/http/app.ts:15-23,27`.
+- Proof: AGENTS.md calls it the one exception "until the bot's redesign". No other client uses the three addresses. Without the map, `servedPath` is Hono's default `getPath`, so both `getPath:` options go too.
+- Needs a step first: release a bot version whose `route_of` names the `/api/v1` addresses and install it on the owner's Bot, then remove the map.
+
+### Y48-3 Named import cursors, whose last caller was the old bookmark sync
+- Kind: removal
+- What / which older thing it serves: Table `imports`, `GET /api/imports/{name}` and the `import` field of a batch kept the cursors `x-bookmarks` and `x-bookmarks-all` of bots up to bot-v23.
+- Places: in the share only by derivation (`src/features/backup/core/restore-registry.ts:176` builds a spec for each table of `BACKUP_TABLES`) and by the caller that left (`bot/scripts/threadsift.sh:35-36,237`). The rest: `src/core/schema/import-tables.ts:7`, `src/features/backup/core/backup-tables.ts` (`imports`), `src/core/contract/import-contract.ts` (`ImportNameSchema`, `StoredCursorSchema`, `ImportWriteSchema`, `ImportStateSchema`), `src/core/contract/batch-wire.ts:17,21,33`, `src/features/paste/core/import-cursor.ts`, `src/features/paste/core/batch-paste.ts:266-288`, `src/features/paste/http/import-route.ts`, `src/features/paste/http/batch-routes.ts:71,92`, the three `library_changes_imports_*` triggers (`migrations/0000_library.sql:1163-1173`).
+- Proof: bot-v23 sent `body["import"]` and read `/api/imports/{name}`; d912940c (#1400) removed both from the script. Now only tests send `import` or read a named cursor: nothing in `web/`, `extension/`, `bot/` or `skills/threadsift-api`. The bookmark window (`bookmark_window`, `/api/imports/x-bookmarks-marker`) is separate and stays. Counter-argument to weigh: `import` is a documented optional field of the public `/api/v1/items/batch`, so an agent could use it, but the address that reads the cursor back is not under `/api/v1`.
+- Needs a step first: the owner's Bot runs bot-v24. Dropping the table changes the Export, so do it with the single baseline and make a fresh Export after it.
+
+### Y48-4 Bot script that works without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: Installs made before bot-v14, whose setup checked only `python3` and `curl`.
+- Places: `bot/scripts/threadsift.sh:270-275` (the branch, its message and the mark `state/told-no-flock`), `:338` (`command -v flock || return 0`), `:399` (`command -v timeout || return 0`). `:573` and the `flock` in `:782` are second checks of the same thing and can go with them.
+- Proof: `bot/setup.md` step 4 stops when `flock` or `timeout` is missing, and the install line of both skills runs `flock -w 30 9` under `set -e`, so a computer without `flock` cannot get today's script. bot-v6's setup asked only for `python3` and `curl`; eb28253e (#885) added the branch together with the setup check. No test runs the script without them.
+- Needs a step first: check that the owner's Bot computer has both (`command -v flock timeout`). The change ships in a bot release.
+
+### Y48-5 Bookmark window of another shape is silently treated as empty
+- Kind: removal
+- What / which older thing it serves: `start` in `bookmark_io` drops a stored window whose pages do not fit and syncs as if none existed. I found no older form it was written for; it is a dead fallback.
+- Places: `bot/scripts/threadsift.sh:181,187-189` (the condition and the empty default for status `ok`; the default for `none` stays).
+- Proof: The window is written only through `BookmarkWindowSchema` (`src/core/contract/import-contract.ts`: at most 20 pages of at most 100 ids of 1 to 30 digits), the same limits as `page_limit`, `page_size` and `id_length`. Restore checks the cell too (`BOOKMARK_WINDOW_CELLS`), and the table has a CHECK. So the condition is always true. If a check is wanted, a bad window should end the run as the bad `updatedAt` at 185 does.
+- Needs a step first: none (ships in a bot release)
+
+### Y48-6 Test of an Item whose address changes during a Digest retry
+- Kind: removal
+- What / which older thing it serves: Until 623d12bd (#1443, 2026-12-30) an Item was saved under its short link and renamed when the link was resolved. c2c88078 fixed a 404 in that race and added this test.
+- Places: `test/digest-key-retry.test.ts:44-59`. Then `keyRefused` has one caller, and its `slug` parameter and the import of `ItemResponseSchema` can go.
+- Proof: No statement in `src` changes `items.normalized_url` any more: none of the `update(items)` calls sets it, and `item-insert.ts` is its only writer besides Restore. The test needs a made-up trigger to rename the Item. The product code it covers (the retry reads the Item by id) is the plain way and stays.
+- Needs a step first: none
+
+### Y48-7 Bot answer "unsupported-kind"
+- Kind: removal, my choice
+- What / which older thing it serves: An installed bot that is older than its Instance and gets a kind of task it does not know.
+- Places: `bot/scripts/threadsift.sh:72` (`reason_of`); `bot/skills/threadsift/SKILL.md` Webhook task step 4, "Any other kind".
+- Proof: The Instance sends only `x_intake` and the kinds of `BotTaskKinds`, and the skill of the same build lists each of them. `tidy` arrives as `proposals` through `kindForBot` only because the installed skill refuses it, so that mapping falls with the bot release of roadmap item 3. What he loses: a bot left behind by a later Instance no longer names the reason; it would use `no-answer`. `unreadable-input` and `no-answer` stay.
+- Needs a step first: teach the skill `tidy`, install that bot, then drop `kindForBot` and this word.
+
+### Y48-8 Special notice when the Instance expects an older bot
+- Kind: removal, my choice
+- What / which older thing it serves: A bot that runs beside an older Instance build gets its own word, a one-time alert and marks.
+- Places: `bot/scripts/threadsift.sh:409` and `:828` (`older` in the lists), `:806` (`notice-older`, `told-older-*`), `:880-883` (`told_once older`, `older <tag>`); the `older <tag>` lines of `bot/skills/threadsift/SKILL.md`, `bot/skills/threadsift-setup/SKILL.md` and `bot/update.md`; on the Instance the state `ahead` (`src/features/ai/core/bot-install.ts:41`).
+- Proof: With one build everywhere the expected tag is the installed tag, so `settled` never returns 7. The refusal at `:853` must stay, because it stops a move back to an older release; only the alert and its marks go. What he loses: the bot no longer says why it does not update when its Instance is behind, and setup from a template newer than the Instance ends with a general word.
+- Needs a step first: none (ships in a bot release)
+
+### Y48-9 Task id as a text in the webhook event
+- Kind: unsure
+- What / which older thing it serves: `task-open` accepts `taskId` as a number or as a text. No Instance build that I found ever sent a text.
+- Places: `bot/scripts/threadsift.sh:502` (`isinstance(task, (int, str))`) and `:504`; the cases in `test/bot-script-events.test.ts:26-32` use a text id to try hostile values.
+- Proof: `WebhookBody.taskId` is a `number` (`src/core/contract/grok-bot-contract.ts:174`) and `webhookBodyOf` sends `task.id`; the line dates from the first script (f2fc4bc3). Unsure, because the Bot's model types the event into the file itself and could put the number in quotes.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:843` `whole`: the install line writes no CHANGELOG.md and no routine texts, so a new install is incomplete until `update`.
+- `bot/scripts/threadsift.sh:479,802` `skill-version`: today's skill waits for a chat turn while the new script already runs.
+- `bot/scripts/threadsift.sh:481` (refused tag equal to the installed one): the install line can install a release that `update` refused before.
+- `bot/scripts/threadsift.sh:47` `refused_with`: matches sentences that today's Instance sends.
+- `bot/scripts/threadsift.sh:5` closed standard input: a way the Bot's shell can start the script today.
+- `src/features/backup/core/restore-registry.ts:27` `optional`: the open-work fields, which today's Export writes only for an Item with open work.
+- `test/zip-fixtures.ts:25-26` `format` and `migration`: Restore uses both only to refuse another build's Export.
+- `src/features/backup/core/restore-cancel.ts:89` removing the parts of a cancelled Restore again: needed after a crash between the state change and the removal.
+- `src/features/item/core/store-media.ts:62` `authors ?? []`: a Reddit thread has no `authors`.
+- `test/digest-key-retry.test.ts:28` and `test/related-jobs.test.ts:15`, "older": an earlier Digest of the same library, a current case.
+- `web/src/reader/HighlightList.tsx:53` `data-highlight`: `use-reveal.ts:66` selects by it.
+- `src/features/access/core/owner.ts:102` `UninitializedDatabase`: refuses a broken database and converts nothing.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/outside.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/related-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Related.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/projection-markers.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/index.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-registry.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-jobs.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/json-text.ts`: read
+- `~/.cache/threadsift-compat/src/bot/profile.md`: read
+- `~/.cache/threadsift-compat/src/tools/start-check.sh`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/resources.ts`: read
+- `~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cancel.ts`: read
+- `~/.cache/threadsift-compat/src/test/lint-cases.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/pages.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/owner.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/access/LogResetForm.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-focus-moved.ts`: read
+- `~/.cache/threadsift-compat/src/test/zip-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/kernel-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/store-media.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts`: read

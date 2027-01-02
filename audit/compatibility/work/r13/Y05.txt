@@ -1,0 +1,97 @@
+# Y05
+
+Paths are relative to `~/.cache/threadsift-compat/src`. "The final schema" is what the nine migration files give together; I built it in a throwaway in-memory SQLite database. No project test was run.
+
+### Y05-1 First migration holds objects that later migrations drop again
+- Kind: removal
+- What / which older thing it serves: `0000_library.sql` still creates the schema of the build before the one-digest change (Proposals, merges, Pins, Topic pages, the Log, the Vault mirror, the Reddit session, HTTP Providers). They exist only so that `0001` to `0008` can convert a database that already has them. It is the share's part of the chain that becomes one baseline (roadmap item 1).
+- Places:
+  - Tables with their indexes and triggers: `migrations/0000_library.sql:115` `catalog_version`, `:158` `disagreement_pins`, `:265` `proposals`, `:278` `highlight_lost_proposals`, `:368` `items_disagree_proposals`, `:431` `log_entries`, `:459` `log_start`, `:487` `merge_runs`, `:498` `mirror_files`, `:508` `mirror_notes`, `:536` `openrouter_connect_transactions`, `:550` `overview_gap_proposals`, `:585` `pins`, `:603` `reddit_account`, `:622` `reddit_settings`, `:708` `tag_merge_proposals`, `:775` `topic_checks`, `:781` `topic_merge_proposals`, `:799` `topic_pages`, `:808` `vault_settings`.
+  - Columns and CHECK branches: `:49` `resurfaced_on` with its index `:71`, `:50` `read_to_end` (now `opened`), `:124` `no_older_on`, `:140` `digests.summary`, `:392` `jobs.topic_id` and the job kinds in `:408-417`, `:675-686` the HTTP and binding Providers of `settings`, `:699` `supplied_digests.summary`, `:754-760` the Reddit columns of `threads`.
+  - Seed rows: `:1614` `catalog_version`, `:1618` `log_start`.
+- Proof: none of these objects is in the final schema: `0002_one_digest.sql` drops or rebuilds them, and `0006_tidy.sql` drops `catalog_version` and rebuilds `jobs`. An empty database of today's build creates them and drops them in the same start.
+- Needs a step first: the owner moves each real database onto the new baseline (its migration records are rewritten) and checks that a fresh Export restores, as roadmap item 1 says.
+
+### Y05-2 Zero rows seeded into `sqlite_sequence`
+- Kind: removal
+- What / which older thing it serves: the baseline inserts a counter of 0 for nine tables. They copy what the 29 migrations before the baseline left behind, so that a dump compared equal with a migrated database.
+- Places: `migrations/0000_library.sql:1620-1629`. Five of the nine names (`disagreement_pins`, `log_entries`, `mirror_notes`, `pins`, `proposals`) are tables that no longer exist; `0002_one_digest.sql` needs its `DELETE FROM sqlite_sequence WHERE name NOT IN ...` also for them.
+- Proof: commit c1269568 says the baseline holds "the three sqlite_sequence rows that the chain leaves", and d912940c "compared object by object" again. SQLite adds the row itself at the first insert, and a missing row means the same as 0. `items`, `topics`, `tags`, `highlights`, `exports` and `restores` have no seed and work. The two readers cope with a missing row: `src/features/backup/core/export-format.ts:177-184` lists only what is there, and `raised()` in `src/features/backup/core/restore-sequences.ts:17-35` inserts a missing one.
+- Needs a step first: none for the code. When the new baseline is dumped from a migrated database, leave out every `sqlite_sequence` row: that dump also holds `library_changes` and `jobs` at 0.
+
+### Y05-3 Column `items.reading_progress` with its two CHECKs
+- Kind: removal
+- What / which older thing it serves: the reading place that an earlier build kept on the Instance (0511eadb, 740da0e2). The column is always null now.
+- Places: `migrations/0000_library.sql:48` (column and `items_reading_progress_check`), `:55` `items_read_at_end_check`; `src/core/schema/item-tables.ts:19-20`, `:30-33`, `:54`, `:64-67`; `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`, only `opened` stays); `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries); the sentence "So `items.reading_progress` stays ..." in `docs/architecture/database-and-search.md:38`.
+- Proof: no statement in `src` writes or reads it. `0002_one_digest.sql:212` sets it to null, and the doc says it stays only because `items` must not be rebuilt by a migration. A new baseline needs no rebuild. With the column always null, `items_read_at_end_check` is always true.
+- Needs a step first: the new baseline of Y05-1. His existing databases lose the column only when their rows are copied into it.
+
+### Y05-4 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit threads, which earlier builds read.
+- Places: `migrations/0000_library.sql:744`; `src/core/schema/thread-tables.ts:63` (the literal list `["reddit", "x"]`); the end of `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit").
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `0002_one_digest.sql` deletes all Reddit comments, and the sister table `threads` already allows only `x` (`thread-tables.ts:33`). Use the same check as there; it then refuses a Reddit row.
+- Needs a step first: the new baseline of Y05-1. His databases must have run `0002`, or a Reddit comment fails the copy.
+
+### Y05-5 Condition `source = 'x'` in the list of post ids to check
+- Kind: removal
+- What / which older thing it serves: it kept the ids of Reddit comments out of the daily check of X posts.
+- Places: `src/features/x/core/x-check-ids.ts:12` (`${threadComments.source} = 'x' and`).
+- Proof: every writer of `thread_comments` copies the Item's Source with the type `ThreadSource`, which is only `x` (`src/features/item/core/thread-store.ts:108`), and threads are parsed only from X. The condition is always true. The condition `kind = 'comment'` beside it stays, because `more` rows exist today.
+- Needs a step first: `0002_one_digest.sql` has run on his databases, because it deletes the Reddit rows.
+
+### Y05-6 Column `source` on `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: 4a79c3ab added it because X threads and Reddit threads shared the two tables "and no column said which Source a row belongs to". Now it has one value.
+- Places: `migrations/0000_library.sql:59`, `:728`, `:743-744`, `:751`, `:758-759`; `src/core/schema/item-tables.ts` `uniqueIndex("items_id_source")`; `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/features/item/core/thread-store.ts:46-66` (`Owner.source`), `:90`, `:108`; `src/core/contract/item-contract.ts:14-16`; the two column lists in `src/features/backup/core/backup-tables.ts`.
+- Proof: no query reads the column except Y05-5, and the index serves only the foreign key `(item_id, source)`. What speaks for it: this key and the CHECK refuse a thread under an Item that is not from X, for example from an altered Export. If that refusal is not wanted, a plain foreign key on `item_id` is enough and the column, the index and `THREAD_SOURCES` go.
+- Needs a step first: the new baseline of Y05-1. It changes the record layout, so an earlier Export no longer restores.
+
+### Y05-7 Undo of a Restore that wrote nothing
+- Kind: removal
+- What / which older thing it serves: a dead second path. Cancelling a Restore that wrote no row ends it at once, so the undo never meets one.
+- Places: `src/features/backup/core/restore-undo.ts:48` (`if (!run.wrote) return ...`); the pair `'cancel-failed to cancelled'` in the trigger `restores_update_guard`, `migrations/0000_library.sql:1209`; `cancel-failed` as a start of `cancelUnwritten` in `src/features/backup/core/restore-lifecycle.ts:16` and `:27` (the shared list `STOPPABLE`; `undo` still needs it).
+- Proof: the phase `undoing` and the state `cancelling` begin only in `undoStarted` (`restore-lifecycle.ts:181-188`), which requires `wrote = 1`. `wrote` is set only to true (`:228`) and never back. `cancel-failed` follows only `cancelling`, so it also has `wrote = 1`, and `cancelUnwritten` requires `wrote = 0` (`:177`). I found no older build that needs it; it is dead for today's.
+- Needs a step first: no Restore is being cancelled when he updates. The trigger text changes only with the new baseline.
+
+### Y05-8 DEFAULT `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: it filled the column for the Digests that existed when `0002` added it. The file itself is outside this share.
+- Places: `src/core/schema/digest-tables.ts` `fromComments ... .default(sql`'[]'`)`; `migrations/0002_one_digest.sql` (`ALTER TABLE digests ADD from_comments`).
+- Proof: the one insert, `digestReplaced` (`src/core/digest-state/digest-stored.ts:139-147`), gets a full row from `digestWrites`, whose input type requires the field (`src/features/digest/core/digest-writes.ts`), and a Restore inserts the column from the Export (`backup-tables.ts`). The project's own rule is "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`). Without it the database refuses a Digest that forgot the value.
+- Needs a step first: the new baseline of Y05-1.
+
+### Y05-9 Test that applies `0000` and then `0001` to an existing Export
+- Kind: removal
+- What / which older thing it serves: it proves that a database from before the daily copy takes the migration `0001`.
+- Places: `test/daily-copy-races.test.ts:221-259` ("adds the copy to a database that holds an Export and its jobs ..."), with the file name at `:232`.
+- Proof: after one baseline there is no database without the copy columns. Keep its last three checks, which are about today's rules: one live Export of each kind (`exports_one_live`) and `exports_copy_check`. They can run on a database of the current schema.
+- Needs a step first: none; it goes together with Y05-1, because it reads both files by name.
+
+## Looked old but stays
+- `migrations/0000_library.sql:1612`, `:1616`: the seed rows of `ai_settings_revision` and `database_identity` are read by today's build and belong in the new baseline.
+- `migrations/0000_library.sql:45` `items.fetch_result`: looks unused by name, but the code calls it `items.fetch`.
+- `migrations/0000_library.sql:33` `items.community` and the Reddit kinds in `:56`: a Reddit link is still saved, and its oEmbed answer gives the community.
+- `migrations/0000_library.sql:734` comment kind `more`: an X thread with missing replies writes it today (`thread-rows.ts` `moreNode`).
+- `migrations/0000_library.sql:43`, `:50`, `:90`, `:181-187`, `:312-323`, `:353`, `:765`, `:837-849`: these DEFAULTs are used, because today's inserts leave the columns out. The same holds for `highlights.note_revision` and `ai_settings_revision.language`.
+- `migrations/0000_library.sql:197`, `:261`, `:347`, `:529`: the indexes on the Export state, the Highlight date, the Restore run and the Note date serve current queries (query plan looked at on simplified forms of the queries).
+- `migrations/0000_library.sql:51`, `:54`, `:893`: every value of these lists has a current writer.
+- `migrations/0000_library.sql:1193-1220`: both Restore triggers refuse wrong changes; only the pair in Y05-7 is dead.
+- `migrations/0000_library.sql:1443` `search_parts_write_once`: a check that refuses; the word index would otherwise go wrong.
+- `src/features/access/core/passkeys.ts:192`: counter 0 on both sides is what many current passkeys send.
+- `src/core/contract/x-post-contract.ts:14` `postedAt` nullable: the time is missing for a post whose reader does not give it; it is not an old form.
+- `design/system/styles/stroke-6.svg`: used by `design/system/styles/marker.css:176`.
+- `tools/extension-chrome-settings.ts`: "another page saves" is two open pages of the same Extension build.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/migrations/0000_library.sql
+- read: ~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts
+- read: ~/.cache/threadsift-compat/src/design/system/styles/stroke-6.svg
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-read.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/passkeys.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/Dialog.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/AiFields.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/page-reader.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts

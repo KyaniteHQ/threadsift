@@ -1,0 +1,36 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 20, hunt round 12
+
+Checked at d87f10a4 by reading the code and by searches over the whole repository. Nothing was run again. All 14 finds are the same thing, and every place they name was compared with the newest text of T20-1 (k8).
+
+## Covered
+- H01-3 -> T20-1
+- H03-18 -> T20-1 (its doubt is settled there: the refusal and the working token list stay, only the extra state goes)
+- H04-1 -> T20-1
+- H06-11 -> T20-1
+- H10-17 -> T20-1
+- H12-12 -> T20-1 (the case in `test/change-scope-migration.test.ts:26` goes with the whole file, T01-1)
+- Q1-9 -> T20-1
+- Q10-16 -> T20-1
+- Q12-11 -> T20-1
+- Q14-5 -> T20-1
+- U5-21 -> T20-1
+- Y24-9 -> T20-1
+- Y32-6 -> T20-1 (the same doubt as H03-18)
+- Y54-7 -> T20-1 (the same doubt as H03-18)
+
+The place that the script marks as unknown, `src/features/access/core/tokens.ts:43-58`, is known. T20-1 lists `scopesOf` (`:43-49`) and `summaryOf` (`:54`). The lines between and after them do not change.
+
+H01-3, Q1-9, Q14-5 and U5-21 propose or accept a strict parse that throws, and H04-1, Q12-11 and Y24-9 leave it open. T20-1 rejects that, and still rightly: `listTokens` maps every row through `summaryOf` and `scopesOf`, so one bad row would make the whole token list fail, where the owner revokes tokens. An empty list for such a row gives no right either.
+
+Most finds name as the step a look in Settings, or only the run of migration 0007. The SQL query of T20-1 is needed: 0007 leaves `[]` for a token that held only `digest`, and Settings shows no warning for that. 0007 also leaves a list with any other unknown name, such as `reddit`, as it is.
+
+Most finds call it a plain removal, and three are unsure. The verdict stays "my choice, delete after a step": no writer of today's build makes such a value, but a damaged row reaches the state today. The only loss is the explanation in Settings.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,23 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+The cited places were read again at d87f10a4. Nothing was run in this round; runs named below are those of the known entries.
+
+## Covered
+- H01-6 -> T16-1 for the read route and the context, T16-4 for the test. `isWorkKind` on a free string (`src/features/ai/core/bot-task-kinds.ts:21-23`) stays, as T16-1 says: an X link task posted to `/result` reaches its `null`.
+- H04-4 -> T16-9 (stays, not unsure). The path it describes is the one T16-9 already ran. Checked again: an Item stored without a Provider gets no failure marker, because `keptNotUpdated` sets one only when a Digest exists (`src/core/digest-state/digest-marker.ts:69-81`); `requeuingDigests` skips a failed Item (`src/core/digest-state/digest-sweep.ts:33`); a repeated read that ends with `status` clears the reason and opens no Digest (`src/features/item/core/settle.ts:85-93`, `src/features/item/core/item-publish.ts:77,82`); the daily retry needs a marker (`digest-sweep.ts:70-72`). So only the sweep opens that Digest. The places said to be in no entry, `digest-sweep.ts:18-54` and `test/digest-state.test.ts:75-95`, are the function and the test that T16-9 keeps. Saving the AI settings once after an update repairs old Items only, not one that gets into this state later.
+- Q1-11 -> T16-1 (reading), T16-1b (sending). The `?? ""` at `src/features/ai/core/bot-task-apply.ts:15` stays: the column is nullable, because an ended task has no context, so the type asks for it (tidying only).
+- Q11-17 -> T16-1 (read route), T16-4 (test)
+- Q12-14 -> T16-1 (read route), T16-4 (test)
+- Q14-8 -> T16-1, T16-1b (`bot-task-send.ts:88`), T16-2 (`bot-task-apply.ts:19`). The `null` at `bot-task-kinds.ts:32` stays, for the same reason as in H01-6.
+- Q2-16 -> T16-1, T16-1b, T16-2
+- U3-11 -> T16-1, T16-1b, T16-2
+- Y14-3 -> T16-1b (all places, also the callers and `context` in `SentTask`; T16-1b has the test call `test/x-intake-fixtures.ts:66` as well)
+- Y44-3 -> T16-5. The test lines `test/ai-task-texts.test.ts:66-75` are in the entry. Use the SQL of T16-5 for the step, not the one of this find: without `item_id is not null` it also empties the answer of a finished Provider test that Verify has not read yet.
+- Y53-7 -> T16-1 (my choice, delete after a step; not unsure). Its doubt about a damaged row is settled there: the parse throws and the read route answers 500. Of `bot-task-kinds.ts:29-40`, only the `null` of `describerOf` (`:35-40`) goes; the one of `botKindOf` (`:29-33`) stays.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

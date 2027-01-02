@@ -1,0 +1,29 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H07-1 -> T12-1. `src/features/item/core/item-filters.ts:95` only calls `namedItem(filters.link)`; `namedItem` keeps its name and parameter, so the line needs no change. The find also holds that a malformed link may keep its own key; T12-1 cures that in `links.ts:225`.
+- Q12-7 -> T12-1. Its reason for "unsure" is right and already solved there: `youtube.com/watch?&??v=abc` is stored as `watch??v=abc`, which reads back as `watch?v=abc` (run again). The change of `src/core/contract/links.ts:225` comes first, so the verdict "delete after a step" stands.
+- Q14-1 -> T12-1. `item-filters.ts:95` as for H07-1. `item_aliases` and `waiting_links` are in its step.
+- U3-2 -> T12-1. `item-filters.ts:95` as for H07-1.
+- Y01-1 -> T12-1. `link-naming.ts:22` lies in its range 20-99. `test/item-list-order.test.ts:122-142` is the whole test; line 143 closes the `describe` and stays.
+- Y01-2 -> T12-1 (`src/features/item/core/captured-page.ts:41-43`).
+- Y14-1 -> T12-1. `item-filters.ts:95` as for H07-1.
+- Y31-5 -> T12-3, which stays. The find brings no new fact: it names itself the altered zip that a Restore accepts.
+- Y33-2 -> T12-1. `src/features/backup/core/restore-rules.ts:27-38` calls `capturesItem` with the same three arguments afterwards and needs no change for it; the use in `export-record-line.ts:38` goes with R1-T12-1.
+- Y43-1 -> T12-1. `item-filters.ts:95` as for H07-1; `links-held.ts:21-41` and the test are listed there.
+- Y44-1 -> T12-1. `link-naming.ts:22-118` is listed there in parts (20-99, 101-114); `aliasedItemsRead` (116-128) stays. `link-place.ts:14` is listed too.
+- Y50-1 -> T12-1. `item-filters.ts:95` as for H07-1. `test/kernel-reads.test.ts` ends at line 277, so the find's 278-285 do not exist.
+
+Checked because Y01-1, Y14-1, Y33-2, Y44-1 and Y50-1 say that `parseLink` always gives its own result back: that is wrong. Run on the audited commit, first key -> second key:
+- `https://m.youtube.com/watch?t=1&??v=abc`: `https://m.youtube.com/watch??v=abc` -> `https://youtube.com/watch?v=abc`
+- `https://youtube.com/watch?&??v=abc`: `https://youtube.com/watch??v=abc` -> `https://youtube.com/watch?v=abc`
+- `https://youtube.com/playlist???utm_source=a`: `https://youtube.com/playlist??utm_source=a` -> `https://youtube.com/playlist`
+
+So the first change in T12-1 (`src/core/contract/links.ts:225`) must stay in the entry, before the conversion of the data.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

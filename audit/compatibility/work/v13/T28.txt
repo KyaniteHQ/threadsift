@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-10 -> T28-1
+- H04-12 -> T28-1 (its open question is settled there: `extension/wxt.config.ts:46-58` names no required host, no entrypoint is a content script, and no script of the package starts WXT's development mode)
+- H08-11 -> T28-1 (same open question, same answer)
+- H12-17 -> T28-1
+- Q11-21 -> T28-1 (the words in `extension/store-listing.md:3` are in the entry; the page has no heading for a required host)
+- Q14-13 -> T28-1 (the check tool's own manifest copy is in the entry: `tools/extension-chrome-save.ts:92` changes, `grantedCopy` stays)
+- U3-23 -> T28-1
+- Y39-5 -> T28-1 (its argument against is the changed expectation at `tools/extension-chrome-save.ts:92`; the entry records that the packaging check passes with it)
+- U6-10 -> T28-9 (`tools/extension-store-access.ts:59-75` lies in the entry's ranges 56-62 and 64-77)
+- Y13-5 -> T28-5 (`extension/entrypoints/options/settings-section.ts:265` and `:270` are both in the entry; lines 266-269 need no change)
+- Y33-4 -> T24-1 (T28-14 is now part of it; all its places are in T24-1, which settles the "unsure": a damaged row is still refused, because the strict parse throws and the job ends with the note `x-unconfirmed`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

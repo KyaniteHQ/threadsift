@@ -1,0 +1,84 @@
+# Y36
+
+### Y36-1 Fixtures for tests of the migration chain
+- Kind: removal
+- What / which older thing it serves: The whole file builds a library as an earlier build left it (`olderLibrary` applies only the migrations before a given one) and runs the later migrations on it. It serves only the conversion of databases from earlier builds.
+- Places: `test/migration-fixtures.ts:1-85` (`olderLibrary`, `reading`, `everything`, `converted`, `UNFINISHED_RESTORE`, `FAILED_RESTORE`, `OPEN_RESTORES`, `assertRefusedWhole`)
+- Proof: The only importers are `test/change-scope-migration.test.ts:8`, `test/highlight-note-migration.test.ts:14`, `test/one-digest-migration.test.ts:15` and `test/tidy-migration.test.ts:14`. Each of them tests one step from an older schema. With one baseline there is no "earlier" folder to build, and a database that starts empty never holds rows before a later migration. The migration runner itself does not use this file.
+- Needs a step first: it goes together with the chain of migrations. The owner first brings every Instance to the last migration and moves it to the new baseline (roadmap item 1).
+
+### Y36-2 Band colours of the removed "shelf"
+- Kind: removal
+- What / which older thing it serves: The gallery wall sets `--muted`, `--ctl-line`, `--line-2`, `--on-acc`, `--warn`, `--acc` and `--acc-hover` for its content. They coloured the buttons and secondary text of `.shelf` and `.shelf-lead`, which commit 0bc2eac0 (#1440) removed from these two selectors while it left the declarations.
+- Places: `web/src/library/library-layouts.css:3-7`, `web/src/library/library-gallery.css:21-22`
+- Proof: The selector now matches only `.peek`, `.zero h2` and `.zero > p:first-of-type`. `.peek` holds a picture or cover and a `strong` (`web/src/library/WallPeek.tsx`, `web/src/frame/ItemArt.tsx`), and the other two hold plain text (`web/src/library/EmptyLibrary.tsx`). No rule for these elements reads one of the seven variables: `.it-pic` uses `--surface-2`, `.it-cover` uses `--topic` and `--on-topic-quote`, and the icons use `currentColor`. Found by reading the CSS, not by comparing rendered screens.
+- Keep in the same rules: `--text` (`library.css:445` `.zero h2` reads it), `background`, `color`, and `--acc-ink` (`library-gallery.css:23`, the focus ring of the `h2` with `tabIndex={-1}`). The `--band-*` tokens themselves stay, because `door.css` and `frame.css` read them.
+- Needs a step first: none
+
+### Y36-3 Sweep that opens Digests for Items without one (Grok Bot only)
+- Kind: unsure
+- What / which older thing it serves: Each sweep opens up to 20 Digest jobs for Items with a text, no Digest, no failure marker and no open Digest job while the Grok Bot is chosen. Commit 7b1f9810 (#365) added it beside the real fix, for Items that the faulty build had left without a job, and says that it "also repairs Items an older release left without a job after a rollback".
+- Places: `src/core/digest-state/digest-sweep.ts:16` (`OWED_DIGESTS_PER_SWEEP`), `:22` and `:40-51` (`limit` and its branch), `:60-64` (the call in `sweepDigests`); `test/digest-state.test.ts:79-95`. `expireAiTasks` and `openingTidying` in the same batch stay.
+- Proof: The normal paths do not need it. A stored text opens its Digest in the same batch (`digestAfterFetch`, `digest-opening.ts:61`, from `publish-sequence.ts:53`, `item-publish.ts:77` and `x-redigest.ts:15`). A save of the Provider and the end of a Restore open all others without a limit (`ai-settings.ts:112`, `restore-finish.ts:20`).
+- Why not proven: by reading, one rare state of today's build still reaches it. An Item holds a text and no Digest because no Provider was set. A later fetch gives up (`reason` set, `fetch-result.ts:60`), so the save of the Grok Bot as Provider skips it (`NOT_FAILED`, `digest-sweep.ts:33`). The next fetch ends with a final failure such as `unreadable`, so `settle.ts:87` clears `reason`, and `item-publish.ts:82` opens no Digest. Only this sweep then opens it. With a model Provider nothing does, so this looks like a gap of its own and not like the purpose of the sweep. Not run as a test.
+- Needs a step first: if it goes, save the AI settings once on each Instance, which opens every such Digest (`requeuingDigests`). Decide first whether the state above should open its Digest at the place where it arises.
+
+### Y36-4 Reopening Digests when the Grok Bot's address or key is saved
+- Kind: unsure
+- What / which older thing it serves: A save of the Grok Bot's settings also runs `requeuingDigests` with `grokBotChosen()`. Commit a18fc5a9 (#1326) added it to retry Digests with the markers `key-refused` and `model-unusable`. Commit fdecfec6 (#1447) moved those to `owedReadsDue` and left the call, which now covers only Items without a Digest or with the marker `provider-unset`.
+- Places: `src/features/ai/core/grok-bot-settings.ts:140`; the parameter `provider` and its default in `src/core/digest-state/digest-sweep.ts:74`, which only this call fills
+- Proof: The call acts only while the Grok Bot is already the Provider. Choosing it ran the same query for all Items (`ai-settings.ts:112`), no code deletes the `settings` row, and `provider-unset` is written only while no Provider is set (`digest-opening.ts:84`). So in every normal course it finds nothing.
+- Why not proven: it can still find the rare Item of Y36-3, which the sweep opens anyway. It can also find an Item with a kept Digest whose marker stays `provider-unset` because `gaveUpFetch` closed its reopened Digest job (`fetch-result.ts:69`); the sweep does not open that one.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/schema/guard-tables.ts:8-13`: the number 1 is missing from the refusals because 1 is the value of a guard that holds, not because an old refusal was removed.
+- `src/features/ai/core/expected-bot-release.ts`: names the one bot release that this build expects, for the update notice and the automatic install.
+- `test/ai-task-lifecycle.test.ts:281-290`: `release-wake` and the kept kind `x-intake` are current: the message about a new bot release, and the X reader that outlives a change of the Provider.
+- `src/core/ai-tasks/ai-task-lifecycle.ts`, tested at `test/ai-task-lifecycle.test.ts:124-135`: an error report for a task without `sentAt` is the race between the bot's answer and the write of the send.
+- `test/source-rules.test.ts:47-50` (`isByAuthor` by name): threads from the Grok Bot never carry an account id (`x-wire.ts:103`).
+- `src/core/digest-state/digest-sweep.ts:78` (`provider-unset`): a kept Digest gets this marker today when its text changes while no Provider is set.
+- `src/features/backup/core/export-records.ts:19-40` (`optional`): these fields are absent when an Item has no open work or captured page, not because of an older Export.
+- `web/src/kit/TokenReveal.tsx:29-42`: the branch outside Settings is the bot setup page (`BotSetupToken.tsx:57`).
+- `web/src/library/library-layouts.css:98`: `.it-when` has to be hidden again there, because line 95 shows every child of `.it-facts`.
+- `src/features/item/core/settle.ts:90` (`reason` by `HOLDS_CONTENT`): a failed refresh of an Item that holds content is current behaviour.
+- `src/features/item/core/image-serving.ts:35-37`: the null checks follow from nullable columns of `media` rows that were not stored.
+- `tools/checks/lint/bound-encryption.ts:8`: no code calls `createCipheriv` today, but the rule refuses new unbound encryption and serves no older form.
+- `tools/build-icons.ts:12` (`icon-32.png`): linked beside the SVG icon in `index.html:8` for browsers that take no SVG icon.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/check-writes.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/image-serving.ts: read
+- ~/.cache/threadsift-compat/src/test/export-slices.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/write-deadlines.ts: read
+- ~/.cache/threadsift-compat/src/test/source-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/guarded-delete-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-layouts.css: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/read-again.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/newest-request.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/http/tidying-routes.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/stub-provider.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx: read
+- ~/.cache/threadsift-compat/src/tools/social-preview/build.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-records.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/what-waits.ts: read
+- ~/.cache/threadsift-compat/src/test/migration-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts: read
+- ~/.cache/threadsift-compat/src/test/noted-library.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/bound-encryption.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/settle.ts: read
+- ~/.cache/threadsift-compat/src/test/library-change-triggers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts: read
+- ~/.cache/threadsift-compat/src/tools/build-icons.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/ItemPicture.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/x-reader-columns.ts: read

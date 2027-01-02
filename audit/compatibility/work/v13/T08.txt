@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H08-4 -> R4-T16-1 (`src/features/backup/core/restore-start-clearing.ts:18` and the import in `:4`: delete now; it was merged from this same find). It answers the open question: a Restore starts only without Items, and a task goes with its Item. So only Provider tests and the wake for a new bot release are left at the start, and a late answer changes only its own row. R2-T08-1 changes the same line.
+- H12-26 -> T05-1 (`docs/architecture/ci-releases-and-rollback.md:191-192`, "the rollback floor" in `:141`, the last sentence of `:181`, and `--rollback` in both tools), T05-6 (`:190`, except for the Time Travel command, and `docs/architecture/decisions-and-evidence.md:95`), T05-4 (`docs/architecture/database-and-search.md:44-46`), T05-9 (the automatic way back of the live demo; its advice is also to keep it). The place `tools/checks/migration-dry-run.ts:181` in the script's comment does not exist, because that file has 131 lines. The find means line 181 of the guide.
+- Y02-9 -> T05-2 (the tool and `docs/architecture/ci-releases-and-rollback.md:71-77`, with `:75` and the failure of `--seed` with one baseline), T06-3, which now holds T05-3 (`:64-69`). The step first and the loss are the same there.
+- Y08-5 -> R8-T05-1 (stays, tidying only: `docs/architecture/decisions-and-evidence.md:91-92`), which follows T08-12 (the bullets are dated evidence). The find brings the same two commits and no new fact.
+- Y10-9 -> T01-1 (`test/one-digest-migration.test.ts:1-123`, `test/migration-fixtures.ts:1-85` and the three other conversion tests, as whole files). The find calls the whole file useless with one baseline. T01-1 is more exact: `:98-108` is the only test that a failed migration leaves a container's database whole, and needs a small replacement.
+- Y41-7 -> T01-1 (the chain and the step first), T05-1 and T05-2 (`tools/checks/migration-compare.ts`). The tables `imports` and `bookmark_window` are judged in themes 10 and 18.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

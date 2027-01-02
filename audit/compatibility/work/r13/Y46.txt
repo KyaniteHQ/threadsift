@@ -1,0 +1,100 @@
+# Y46: candidates
+
+### Y46-1 Look: default in place of a stored value that this build does not know
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns an `instance_look` value that is no longer an option (a Style or width that a later build dropped) into the default. It serves only rows that another build wrote.
+- Places: `src/features/access/core/instance-look.ts:3,11-13` (`lookOf`, its only caller), `src/core/contract/look-contract.ts:55-64` (`storedLook`)
+- Proof: The only two writers of `instance_look` are `initializedLook` and `writeLook` in `instance-look.ts`. Both get values that the strict `LookValuesSchema` and `knownLook` have checked (`src/features/access/http/look-routes.ts:29-42`), so today's build never stores an unknown value. Restore does not bring rows either (`test/backup-tables.test.ts:34`, "destination-owns"). Options were really dropped while this code existed (5218ebc4, f2110d1e), which is the case it covers. No test names `storedLook`. Afterwards `lookOf` can use `knownLook(Object.fromEntries(...))`, which leaves an unknown value out; the browser then shows its own cached choice or the default.
+- Needs a step first: delete the `instance_look` rows whose key or value is no longer in `LOOK_SETTINGS`, or pick each shared Look setting once after the update. Without it nothing breaks, but a setting with a stale row is not shared between browsers until he picks it again.
+
+### Y46-2 `partBytes` in the Restore answers
+- Kind: removal
+- What / which older thing it serves: The server tells the browser the part size of a Restore. That mattered when each Restore stored its own part size (column `part_bytes`, dropped in d912940c); now it only serves a tab whose build has another `RESTORE_PART_BYTES`.
+- Places: `src/features/backup/core/restore-state.ts:133` (`uploadingStatus`), `src/core/contract/restore-contract.ts:245,281,283` (status field, `StartedRestoreSchema`, second parameter of `partsOf`), `src/features/backup/core/restore-upload.ts:17,45`, `src/features/backup/http/restore-routes.ts:63,99,108,183`, `src/features/backup/http/restore-route-text.ts:93`, `web/src/settings/restore-upload.ts:31,42,58,79,85,111,113`, `test/restore-fixtures.ts:37-43`, `test/restore-upload.test.ts:66-77`
+- Proof: Both answers always carry the constant `RESTORE_PART_BYTES`, and the server cuts and checks by that constant alone (`partLength`, `restore-source.ts:47-48`, `PART_CAP` in `src/http/access.ts:47`). The browser already uses the same constant before it gets an answer: `prepare` calls `partsOf(file.size)` without the field. d912940c kept the field "because the browser cuts the zip with it", but the browser can import the constant. What goes is only the field: the served API description should then state the number, because three texts say `partBytes`. A wrong part size is still refused (400 for the count or length, 413 for too much).
+- Needs a step first: none for the field. If `RESTORE_PART_BYTES` itself ever changes, finish or cancel an open upload first; the field does not help with that today either, because an open upload already gets the new constant.
+
+### Y46-3 `details` of the X reader
+- Kind: removal
+- What / which older thing it serves: Dead path. `xReader` has a `details` that answers "not requested", only because the type `SourceReader` demands one. No older build is behind it.
+- Places: `src/features/x/core/x-source-reader.ts:59`; the type in `src/features/source/core/source-reader.ts:22-33` (`details` required, `read` optional)
+- Proof: The only call of `details` is `src/features/fetch/core/fetch-read.ts:52`, and line 48 returns before it for every reader that has `read`. `xReader` always has `read`. It was written this way in e6696d51 and never ran. `NOT_REQUESTED` stays, `read` uses it. The type has to become "either `details` or `read`" for the line to go.
+- Needs a step first: none
+
+### Y46-4 `hasThread` in the Item note plan
+- Kind: removal
+- What / which older thing it serves: Dead second check, not tied to an older version. It skips the comments of an Item without a thread, for which there are no comments to skip.
+- Places: `src/features/item/core/thread-read.ts:116-118` (`STORED_THREAD_COLUMNS.hasThread`), `src/features/item-note/core/plan-source.ts:108` (its only reader)
+- Proof: `hasThread` is `readGeneration(items.id, "stored") is not null`. `keptRowsOfItems` joins on `generation = readGeneration(items.id, "stored")` (`thread-read.ts:148`), so without a generation it returns no row, and `commentsViewOf([])` gives no nodes. Both branches answer `[]`. Both came together in d3399189. `threadPublished` stays.
+- Needs a step first: none
+
+### Y46-5 Version tag `v2` on sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: Every sealed value starts with `v2.`, which told it apart from the unbound `v1` form. d912940c removed the reading of `v1`, so one value of the tag is left.
+- Places: `src/core/kernel/sealed-secret.ts:7,38,40,64` (`SEAL_TAG`), `test/grok-bot.test.ts:34` (`startsWith("v2.")`), `test/github-answers.test.ts:335`
+- Proof: Only `seal` writes the tag and only `partsOf` reads it. Without the tag AES-GCM still refuses a damaged value, a value under another key and a value with another binding, including the old `v1` form, which was sealed without the binding; `open` then answers null and Settings shows "unreadable", as now. The checks for a missing or an extra part stay. What he loses: a mark by which a later build could recognise today's form and convert it.
+- Needs a step first: yes. The saved Grok Bot key, GitHub token and X API token carry the prefix. Strip `v2.` from the three columns once with the change, or enter the three secrets again; otherwise they read as unreadable.
+
+### Y46-6 GET on `/share`
+- Kind: unsure
+- What / which older thing it serves: The Share route also answers GET and then reads title, text and url from the query. I found no client of any build that sends it.
+- Places: `src/features/paste/http/share-fields.ts:10-12`, `src/features/paste/http/share-routes.ts` (`app.on(["GET", "POST"], ...)`), `src/features/paste/http/share-trust.ts` (the `method === "POST"` part), `smoke/document-checks.ts:17`, `test/openapi.test.ts:124`
+- Proof: The manifest has declared a POST target since its first version (`web/public/manifest.webmanifest:22-25`, 9bc35fc5), and no page or Extension links to `/share`. So it does not serve an older build. But 9bc35fc5 names GET on purpose as an untrusted arrival that only fills the paste box, and a person can still open `/share?url=...` by hand or from a bookmark. No doc offers that. Without it such a GET would get no redirect to the library.
+- Needs a step first: none; he should check that he has no bookmark or phone shortcut that opens `/share?url=`.
+
+## Looked old but stays
+- `src/features/access/core/instance-look.ts:23` `initializedLook` and `/api/settings/look/initialize`: reads like a move from browser to Instance, but a Look picked while not signed in as the owner (a Demo visitor) is only in the browser cache, and this hands it to the Instance at the next sign-in.
+- `src/http/route-input.ts:22` `?? ""` for a missing library header: refuses an owner's write that names no library; it supports no old client.
+- `src/features/paste/http/share-fields.ts:5` file turned into `""`: today's parser accepts multipart from any sender; this is handling of foreign input.
+- `src/features/backup/core/restore-state.ts:78-84` defaults of 0 and the dropped `RENAMED_TALLY`: the tallies are written only when they happen, and the rename mark is read by `restore-records.ts` during a Restore.
+- `src/features/item/core/item-detail.ts:25` left-out `commentsRead`: a Digest sent with a Paste stores null today (`digest-publish.ts:112`).
+- `src/features/item/core/thread-read.ts` rule "stored" beside "current", and newest beside covered generation: a refresh keeps the thread of the stored Digest until a new Digest covers the new one.
+- `src/features/x/core/x-check-view.ts:25` "claimed" shown as "running": a live state of the scheduled check.
+- `web/src/settings/x-check-line.ts:15` "old" and "recent": the two parts of a large daily check, not older data.
+- `src/targets/node/codex-cli.ts:74-79` no recommendation, first visible model: the owner installs the Codex CLI himself, so its catalog differs from install to install.
+- `src/core/contract/image-size.ts:74` null for AVIF: AVIF is stored today, its size is just not read.
+- `smoke/reader-items.ts:3` `oldname` in the X link: X accepts any name before a post id.
+- `patches/drizzle-orm@0.45.4.patch`: a speed patch for exactly the installed version (`package.json:42`).
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryFilters.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-search-key.ts: read
+- ~/.cache/threadsift-compat/src/smoke/reader-items.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/repository-ref.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-read.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seed-highlights.ts: read
+- ~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/revision-raised.ts: read
+- ~/.cache/threadsift-compat/src/src/features/reddit/core/reddit-reader.ts: read
+- ~/.cache/threadsift-compat/src/src/http/route-input.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/settings.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts: read
+- ~/.cache/threadsift-compat/src/test/search.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-source-reader.ts: read
+- ~/.cache/threadsift-compat/src/tools/repository.ts: read
+- ~/.cache/threadsift-compat/src/vite.config.ts: read
+- ~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts: read
+- ~/.cache/threadsift-compat/src/test/note-conflict.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/instance-look.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/image-size.ts: read
+- ~/.cache/threadsift-compat/src/test/x-check-wire.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/x-check-line.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/signed-in-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-state.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/WallPeek.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/compose/job-handlers.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-view.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/pending-page-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts: read

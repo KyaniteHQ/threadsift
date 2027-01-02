@@ -1,0 +1,134 @@
+# Y13
+
+### Y13-1 Second release check in the middle of a Restore, and the "failed but still holds the library" state
+- Kind: removal
+- What / which older thing it serves: After the `check` phase, every unit compares the zip with the running migration and record layout again. This only matters when another build takes over a Restore that is already running. It also creates a `failed` Restore that still holds the library.
+- Places: `src/core/contract/restore-contract.ts:269` (`holdsLibrary`); `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/features/backup/core/restore-state.ts:176`; the `failed` and `wrote = 1` half of `HOLDS_LIBRARY` in `src/core/library-hold/restore-hold.ts:20`; `web/src/settings/RestoreBlock.tsx:184`; `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel` in `web/src/settings/restore-text.ts`; the `holdsLibrary` and "`failed` after it wrote records" sentences in `src/features/backup/http/restore-route-text.ts:71,73`; `test/restore-holding.test.ts`; `test/restore-steps.test.ts:99-106` ("when an update runs in between"); `test/restore-object-recovery.test.ts:75-76`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:38` ("or while the newest one failed after it wrote rows").
+- Proof: `move: "refuse"` has one source, `refusedUnit`. Its two callers are `checkUnit`, which runs only in the `check` phase, and `verifiedRelease`. `wrote` becomes true only in `libraryWritten`, called only from the `tables` unit (`restore-records.ts:117`). So `failed` with `wrote` needs `verifiedRelease` to find another migration or layout after the same zip passed `checkUnit`. The stored parts do not change, so only another build or a new migration can do that. Commit 5de583c0 (#844) names exactly this cause: "a Restore that a newer migration ended with `other-release` past the check".
+- Keep: the first check in `checkUnit`, which refuses a zip of another build, and the codes `other-release` and `other-build` for it. Keep `releaseFor`, because later units read the directory and manifest from it. Without the special case its error would be thrown, so the job would use up its attempts and the Restore would become `paused`, which still holds the library and can be cancelled. Keep the column `wrote`: `unwrittenCancelled` and `undoStarted` need it.
+- Needs a step first: on every Instance, finish or cancel any Restore (also a `failed` one that holds the library) before the update, and never update while one runs.
+
+### Y13-2 `reddit` in the CHECK of `thread_comments.source`, and the `source = 'x'` filters
+- Kind: removal
+- What / which older thing it serves: Comments of Reddit threads, which older builds stored. Today only X threads have rows here.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), against `THREAD_SOURCES = ["x"]` in `src/core/contract/item-contract.ts:14`; the always true filters in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12` and `src/features/x/core/x-check-locate.ts:86`.
+- Proof: Commit 1a54df54 (#1438) ended the reading of Reddit threads. `migrations/0002_one_digest.sql:153` deletes every `thread_comments` row with `source = 'reddit'`, and that migration narrowed `threads_source_check` to `'x'` but left this CHECK alone. The column is typed with `THREAD_SOURCES`, so no code of today writes another value, and the three filters drop no row.
+- Needs a step first: the library must have run `0002_one_digest.sql`. The CHECK can only change with the new baseline, or with a rebuild of the table.
+
+### Y13-3 The columns `threads.source` and `thread_comments.source`, with `THREAD_SOURCES` and `ThreadSource`
+- Kind: unsure
+- What / which older thing it serves: They told Reddit threads from X threads (4a79c3ab, #685). Now they hold the constant `'x'`.
+- Places: `src/core/contract/item-contract.ts:14-16`; `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/features/item/core/thread-store.ts:90,108`; `src/features/backup/core/backup-tables.ts:36,41`; the unique index `items_id_source` in `src/core/schema/item-tables.ts:72`, which is the parent key of these two foreign keys.
+- Proof: After Y13-2 no query reads either column. The only remaining effect is that the foreign key `(item_id, source)` and the CHECK together refuse a thread on an Item that is not from X. The sibling tables `x_posts` and `x_authors` have no such guard and refer to `items.id` alone. I could not establish whether the owner wants that guard. If not, the columns go, the foreign keys point to `items.id`, and `items_id_source` loses its only purpose that I found.
+- Needs a step first: the new baseline. An Export made before it can no longer be restored.
+
+### Y13-4 Field-by-field repair of a history entry
+- Kind: removal
+- What / which older thing it serves: `.catch(null)` on `back` and on `at`, and `.nullable()` on `at`, accept a browser history entry in which one field is missing or wrong.
+- Places: `web/src/base/routing.ts:39-41` (`EntrySchema`).
+- Proof: `written` (`routing.ts:47-51`) is the only writer of history state in the app. It always writes both fields, and `Write.at` is a `number`. An entry made by the browser (first load, link to a fragment) has the state `null`, which the outer `.catch({ back: null, at: null })` handles. The older form `{ from }` (before 5218ebc4, #1140) gives the same result through the outer catch. So `z.object({ back: z.string().nullable(), at: WholeCount }).catch({ back: null, at: null })` behaves the same for everything today's build can meet. `Entry.at` stays nullable. In `web/src/base/route-state.ts:94` the test `entry.back === null` then follows from `entry.at === null`.
+- Needs a step first: none
+
+### Y13-5 Extension: an address stored without a token, and repeated checks of stored settings
+- Kind: removal
+- What / which older thing it serves: Until c9415780 (#822) the Extension stored the address first (`storeOrigin`) and the token later. The separate optional fields, and a view with an address but no token, describe that state.
+- Places: `extension/lib/credentials.ts:9-12` (two separate `.optional()`), `:40,49` (`instanceOrigin(instance ?? "")`), `:42,50` (`token !== ""`); the same read in `extension/lib/access.ts:26-27`; `ConfigViewSchema` with separate `origin` and `hasToken` in `extension/lib/state.ts`; its uses in `extension/lib/settings.ts:103-105` and `extension/entrypoints/options/settings-section.ts:80-81,265-270`.
+- Proof: `storeConfig` is the only writer. It sets `instance` and `token` in one call, and its only caller (`extension/lib/change.ts:12-18`) passes an origin that `instanceOrigin` just produced. `saveSettings` turns an empty token into `null`, and `change.ts` does not store then. So storage holds nothing, or both values in valid form, and the view is either nothing or an origin with a token.
+- Keep: the schema parse itself, so that empty or damaged storage reads as "not configured", and the refusal `token` when nothing is stored. Only the half-filled state goes.
+- Needs a step first: none. If an Extension still holds only an address, the owner enters address and token once.
+
+### Y13-6 Separate codes and texts for a zip with unknown or missing tables and columns
+- Kind: unsure
+- What / which older thing it serves: `unknown-table`, `unknown-column` and `missing-column` come from the first Restore (ee2b375f, #428), when a difference in tables or columns was how a zip of another build showed itself.
+- Places: `src/core/contract/restore-contract.ts:132-134`; `src/features/backup/core/restore-check.ts:72,98,129`; `src/features/backup/core/restore-registry.ts:202-207`; `web/src/settings/restore-text.ts:109-113,151-153`; `test/restore-check-variants.ts`; `test/record-lines.test.ts:42-43`.
+- Proof: `readRelease` runs before these checks and refuses another migration (`other-release`) and another column layout of a known table (`other-build`, added in b18827cf, #1092). A zip of another build normally stops there. What is left for the three codes is a changed or damaged zip, and a build that differs only by a whole table without a new migration. All of these must still be refused, but `format` ("isn't in the export format, or a record file in it is damaged") would say the same. The checks stay in any case; only the three names and texts are in question.
+- Needs a step first: none
+
+### Y13-7 `partBytes` on the wire, and the second parameter of `partsOf`
+- Kind: removal
+- What / which older thing it serves: The part size once belonged to each Restore, so an upload that began with another size could go on. d912940c (#1400) dropped that, and the server now knows one size only.
+- Places: `src/core/contract/restore-contract.ts:245,281,283`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17,45`; `src/features/backup/http/restore-routes.ts:63,99,108,183`; `src/features/backup/http/restore-route-text.ts:93`; `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`.
+- Proof: Both answers send the constant `RESTORE_PART_BYTES`. `partLength` and the server's `partsOf(bytes)` use that constant and no stored value. The web app already imports the same constant through `partsOf(file.size)` at `restore-upload.ts:69`, before it has any answer. So the value it then reads back differs only when tab and Instance come from different builds.
+- Keep: the size itself as a documented limit. The API text explains it through `partBytes`, so a hand-written client of the owner would need the number in that text instead.
+- Needs a step first: none. Reload open tabs after the update.
+
+### Y13-8 `authors` of a stored thread is optional
+- Kind: removal
+- What / which older thing it serves: The field came with the X author pictures (7112e979, #930), when other threads had no authors. Only X threads exist now.
+- Places: `src/features/x/core/x-thread.ts:182-186` (the only producer); `src/features/source/core/stored-thread.ts:20` (`authors?:`); `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`).
+- Proof: Every `StoredThread` in `src` comes from `parseJoinedXThread`, which always sets `authors`. The fallback to an empty list is never taken. `StoredThread` is a value in memory and is not read from storage.
+- Needs a step first: none
+
+### Y13-9 CSS of the old token list on `.tok-scope`
+- Kind: removal
+- What / which older thing it serves: The line and padding between the scopes of a token, from the Settings page before its redesign (a2cc8b59, #888; replaced in 5218ebc4, #1140).
+- Places: `web/src/access/access.css:97-98` (`padding-block`, `border-block-end` of `.tok-scope`); `web/src/bot-setup/bot-setup-page.css:60-63` (`.bs-token .tok-scope`, which only undoes both).
+- Proof: The class `tok-scope` is used in one place, `web/src/bot-setup/BotSetupToken.tsx:36`, inside `<div className="bs-token">`. There the second rule always sets border and padding to 0. `ScopePicker` in Settings no longer uses the class. Both can go together and nothing changes on screen. The other declarations of `.tok-scope` and `.tok-scope-name` stay.
+- Needs a step first: none
+
+### Y13-10 `name` and `value` of `CheckOption`
+- Kind: unsure
+- What / which older thing it serves: `name="token-scope"` and `value={scope}` are left from the first scope form (935ac07e, #311).
+- Places: `web/src/kit/CheckOption.tsx:31-32,40-41,57-58`; `web/src/settings/ScopePicker.tsx:36-37` (the only caller that passes them).
+- Proof: The choice lives in React state (`checked`, `onChange`). Nothing in `web/src`, `test`, `smoke` or `tools` looks for `token-scope`, and no form with scopes is read through `FormData`. I did not establish whether the browser's own form restoration is meant to use the name.
+- Needs a step first: none
+
+### Y13-11 Wrangler as an example in the check of early migrations
+- Kind: removal
+- What / which older thing it serves: The command line of Wrangler, which the repository dropped in 5ab47c6f (#1269).
+- Places: `test/check-automation.test.ts:81` (`wrangler d1 migrations apply db --remote`).
+- Proof: The pattern `MIGRATION` in `tools/checks/automation.ts` matches `migrations apply` and never names Wrangler, and every other example in the test uses `cf`. This line can use `cf d1 migrations apply live`; the rule itself stays. Related places outside this share that I did not prove: `.wrangler` in `.gitignore:21` and `.dockerignore:20`, which the Cloudflare tools may still write.
+- Needs a step first: none
+
+## Looked old but stays
+- `other-release` and `other-build` at the start of a Restore (`restore-contract.ts:130-131`): they refuse a zip that does not fit the running build. Only the repeated check goes (Y13-1).
+- `code` optional in `RestoreErrorSchema` (`restore-contract.ts:151`): it also describes 400 answers, and an invalid body gives one without a code.
+- `missingFiles`, `queuedDigests` and `unfinished` default to 0 when read: a tally is written only once something was counted.
+- `COMMENT_KINDS` "more" (`item-contract.ts:18`): X threads with missing replies write it (`thread-rows.ts`, `moreNode`).
+- `FAILURE_REASONS` "gave-up" and "rate-limited" (`item-contract.ts:34`): written by `fetch-result.ts`.
+- `value.leftOut ?? 0` and `post.replies === null` (`x-thread.ts:143-144`): a bot answer has no `leftOut`, and the reply count may be unknown.
+- `parseXThread` checks the thread before and after joining (`x-thread.ts:227-237`): joining merges replies into the post, so only the first pass sees all of them.
+- `XBotThreadSchema` beside `XThreadSchema` (`x-thread.ts:198`): the bot may send photos, a caller of the API may not.
+- `EARLY_STALE_DELAYS_MS = [0, 0]` and `MAX_STALE_REQUEUES` (`job-retry.ts:3-7`): a write overtaken by another one is repeated twice at once, then later; a race of today.
+- `"setAccessLevel" in browser.storage.local` (`credentials.ts:30`): a check for what the browser offers, not for an older Extension.
+- `keptComments ?? []` (`digest-publish.ts:114`): optional input of agents that send a Digest.
+- All `REFUSAL_CODES`, `RESET_WAYS` and `CONFIG_HOMES` (`access-contract.ts`): each code is produced by the access routes, and the ways differ by install target.
+- `GROK_BOT_REFUSAL_TEXT` beside `cliRefusalText` (`use-ai-form.ts:22-36`): two kinds of Provider that exist today.
+- `.gh-steps` (`access.css:167-176`): named after the former GitHub guide, but used by `ResetInstructions.tsx:25`. Only the name is old.
+- `post_text_key` and the file case in `test/save-again.test.ts:118-122`: long texts are still stored as files.
+- `DESIGN.md:154` "its spacing scale already held ours": a reason for a present rule, not an instruction for an older look.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-near.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/check-writes.ts: read
+- ~/.cache/threadsift-compat/src/DESIGN.md: read
+- ~/.cache/threadsift-compat/src/extension/lib/credentials.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/jump-to-comments.ts: read
+- ~/.cache/threadsift-compat/src/.vscode/settings.json: read
+- ~/.cache/threadsift-compat/src/web/src/kit/sending-context.ts: read
+- ~/.cache/threadsift-compat/src/test/save-again.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts: read
+- ~/.cache/threadsift-compat/src/test/check-automation.test.ts: read
+- ~/.cache/threadsift-compat/src/test/note-refused-save.test.ts: read
+- ~/.cache/threadsift-compat/src/test/worker-adapters.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/article-extractor.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/access.css: read
+- ~/.cache/threadsift-compat/src/web/src/library/library-gallery.css: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-ai-form.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-selection-draft.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/search-marks.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/routing.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts: read
+- ~/.cache/threadsift-compat/src/test/topic-list.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-page.css: read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/fold.ts: read

@@ -1,0 +1,277 @@
+# U3: conditions that nothing of today's build can reach
+
+Tree: main at d87f10a4. Paths are relative to the repository root. "Same build wrote it" means: only the code of this build writes the value, through the same schema that reads it.
+
+## A. Library data of older builds
+
+### U3-1 Digest ahead of its Item
+- Kind: removal
+- What / which older thing it serves: a stored Digest whose `generation` is higher than the `generation` of its Item. Exports made before 20 Dec 2026 could read the Item before a refresh and its Digest after it, and a Restore then stored that pair.
+- Places: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`), `:77`. Callers: `src/core/compose/owed-reads.ts:43`, `src/core/digest-state/digest-opening.ts:69`, `digest-sweep.ts:35`, `tidying-rows.ts:61`, `src/features/catalog/core/filing.ts:40-41`, `src/features/item-note/core/plan-source.ts:50`, `src/features/item/core/`: `digest-reads.ts:18,32,66`, `highlights-page.ts:149`, `item-selection.ts:58,70`, `made-picture.ts:57`, `publish-sequence.ts:77`, `search-rebuilt.ts:88,125,129`, `search.ts:131,152`, `similar-items.ts:25,38`, `thread-generation.ts:8-33`, `thread-read.ts:116-148`, `thread-store.ts:21-40,68`; `src/features/related/core/`: `related-after-digest.ts:16`, `related-input.ts:51,73`, `related-write.ts:35`. Also `tools/checks/writes/derived-rows.ts:34` `DIGEST_AHEAD` with its two uses near `:251`, and the cases in `test/served-reads.test.ts`.
+- Proof: a Digest is published only while `generationCurrent(item)` holds (`src/features/digest/core/digest-publish.ts:120`) with the Item's own generation, and that generation only rises (`publish-sequence.ts:80`). Since b18827cf (#1092, 20 Dec) every change during an Export goes into the zip, or the Export ends as `library-busy`, so a zip of today cannot hold the torn pair that 654bde46 (#1039, 13 Dec) was written for. What is left: `hasCurrentDigest` becomes `hasDigest`, `digestOn(...)` becomes the plain join on the Item id, and the `rule` parameters go. Keep `hasOlderDigest` (`digest-stored.ts:51`): a Digest behind its Item is normal after a refresh. Keep the comparison of `thread_comments.generation` with the Digest's generation for the same reason.
+- Needs a step first: look for Digests with `digests.generation > items.generation`, and for each one delete it or make it again. Restore no zip made before 20 Dec afterwards.
+
+### U3-2 Older spellings of a stored link
+- Kind: removal
+- What / which older thing it serves: a lookup that finds an Item whose `normalized_url` was stored under an earlier normalization (YouTube links with share parameters, or on `m.youtube.com`). The normalization changed in 72853412 (#899) and 8e9fe1cb (#1424).
+- Places: `src/core/kernel/link-naming.ts:14` (`addresses`), `:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:106-112`, `:130-135` (`firstStored`); `src/core/contract/share-addresses.ts:63-78` `storedAddressPaths`. Callers: `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21`, `page-save.ts:68`, `save-link.ts:98,242`; `src/features/item/core/item-filters.ts:63,95` keeps `namingOf` and `namedItem` in a simple form.
+- Proof: today's build puts every link through `parseLink` before it stores it, so the stored key always equals `parseLink(link).normalizedUrl`. An exact lookup of that key finds the same Item. The function re-parses stored keys (`link-naming.ts:75`) only to recognise keys an earlier parser made.
+- Needs a step first: run `parseLink` over `items.normalized_url` and the links that wait, store the new value, and merge Items that become equal. Restore no older zip afterwards.
+
+### U3-3 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: the reading progress that 0bc2eac0 (#1440) took out of the product. The column, its range check and the check that ties it to `opened` are still there.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,66` (`READING_PROGRESS_*`, `readingProgressColumn`, `items_read_at_end_check`), `src/features/item/core/item-revision-triggers.ts:8` (`reading_progress` in `READING_COLUMNS`), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `tools/checks/writes/derived-rows.ts:320`.
+- Proof: no code in `src` writes or reads the column. Migration `0002_one_digest.sql:212` set every value to NULL, and an Export leaves it out. So every condition on it is always true.
+- Needs a step first: a migration that drops the column and both checks (it has to rebuild the table, because the checks name the column).
+
+### U3-4 Comments of Reddit: the checks on the source
+- Kind: removal
+- What / which older thing it serves: replies under Reddit Items. Comments have existed only for X Items since 1a54df54 (#1438).
+- Places: `src/core/schema/thread-tables.ts:63` (`'reddit'` in `thread_comments_source_check`); the filter `source = 'x'` in `src/features/x/core/x-check-ids.ts:12`, `x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`; the `items.source = 'x'` beside `x_posts` and `digest_x_posts` in `x-check-locate.ts:116,131`, and in `markedXReplies`, `src/features/item/core/withdrawal-read.ts:222`; `src/features/digest/core/digest-model-input.ts:22-24` (the `[]` branch). Web: `web/src/reader/KeptComment.tsx:95,103-107` (`cm-author`, `handleOf`) and the `source` prop that `web/src/reader/Comments.tsx:28-31,44-69,100-117,161` passes down only for it.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), `threads` accepts only `'x'`, only the X readers write a thread, and migration `0002_one_digest.sql:153` deleted the Reddit rows. A query for the comments of any other Item returns no row without the branch too. Keep the check as `= 'x'`.
+- Needs a step first: a migration for the check (table rebuild). Before the filter in `markedXReplies` goes, set `highlights.comment_id` to NULL on Reddit Items: migration 0002 marked those Highlights `gone` but left the id, and the X check would send it to X.
+
+### U3-5 The column `source` on threads and comments
+- Kind: removal, my choice
+- What / which older thing it serves: `threads.source` and `thread_comments.source`, which told Reddit threads from X threads.
+- Places: `src/core/schema/thread-tables.ts:23,31,33,41,61,63`, `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`), `src/features/item/core/thread-store.ts:45,52,62,90,108` (`Owner.source`).
+- Proof: the column holds one possible value. Today it still does one thing: with the foreign key on `(item_id, source)` the database refuses a thread on an Item that is not from X. No code path tries that. You lose that guard; a plain foreign key on `item_id` stays.
+- Needs a step first: a migration that rebuilds both tables. An Export made before it cannot be restored after it.
+
+### U3-6 Agent tokens with unreadable scopes
+- Kind: removal
+- What / which older thing it serves: a token row whose `scopes` text is not a list of today's four scopes, written by an earlier build.
+- Places: `src/core/contract/agent-token-contract.ts:13,18` (`unreadable`, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:43-49,54,222`, `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, the text `SETTINGS.scopesNone` in `web/src/base/access-text.ts`.
+- Proof: same build wrote it; `createToken` stores a list that passed `ScopeListSchema`, and no Export or Restore carries tokens. Afterwards a parse that throws refuses a damaged row: that token gets no access.
+- Needs a step first: open Settings, Agent tokens, and revoke each token that shows no scopes.
+
+### U3-7 Stored Look value that is no option today
+- Kind: removal
+- What / which older thing it serves: a Style or other option that an earlier build saved on the Instance and a later build took away.
+- Places: `src/core/contract/look-contract.ts:55-63` (`storedLook`, the `LOOK_SETTINGS[key].default` branch), used by `src/features/access/core/instance-look.ts:12`.
+- Proof: both writes take a body that passed the strict `LookValuesSchema` (`src/features/access/http/look-routes.ts:29,38`), so a stored value is always an option of this build.
+- Needs a step first: pick each shared Look setting once in today's build, or delete rows of `instance_look` whose value is not an option.
+
+### U3-8 Look values of another build in the browser
+- Kind: removal, my choice
+- What / which older thing it serves: options in `localStorage` that only another build offered.
+- Places: `web/src/look/look-storage.ts:24-31` (the filter per option in `cachedValues`), `:92,100` (the skip of a waiting choice without a known value).
+- Proof: this build stores only values of its own options, so the filter per value never drops one. You lose protection against a value edited by hand, and after a removed Style the page would show a look that does not exist until the next pick. Keep the outer parse: another program or the owner can leave text there that is not JSON.
+- Needs a step first: clear the site's storage in each browser.
+
+### U3-9 First fill of the Look from the browser
+- Kind: removal, my choice
+- What / which older thing it serves: `POST /api/settings/look/initialize` copies a choice that only the browser holds to an Instance that has none. It came with 2c719f20 (#940), which moved the Look from the browser to the Instance.
+- Places: `src/features/access/http/look-routes.ts:24-32`, `src/features/access/core/instance-look.ts:23-31` (`initializedLook`), `web/src/look/look-api.ts:21-26`, `web/src/look/look-queue.ts:43-49,193-203` (`initialized`, `missing`, `filled`).
+- Proof: a signed-in pick goes to the browser's cache and, in the same step, into the queue that saves it on the Instance (`web/src/look/use-settings.ts:118-126`). A pick that could not be saved waits in `localStorage` and is sent by `sendWaiting`, and `firstRead` leaves such a key out. So a cached key is missing on the Instance in three cases only: the Instance got a new, empty database at the same address; the pick was made by a visitor of a demo Instance that later stopped being one; or the browser stored the cache but refused the waiting pick. You lose the automatic fill in these cases: the page keeps showing the browser's own choice, and other browsers show the default until you pick again.
+- Needs a step first: none, if your Look is saved on the Instance. Opening the web app once in today's build does that.
+
+### U3-10 `v2` in front of sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: the format number of a sealed key, which tells today's form from the one before 5edeb461 (#998).
+- Places: `src/core/kernel/sealed-secret.ts:7,38-42,64` (`SEAL_TAG`).
+- Proof: this build writes only `v2`. An older value fails to decrypt anyway, because its bound data differs, and `open` then returns null (`:77`), which shows as `unreadable`. You lose the number as the start of a later conversion. Keep the check on the number of parts.
+- Needs a step first: remove `v2.` from the three stored secrets, or save the Grok Bot key, the GitHub token and the X token again.
+
+## B. Open work of another build
+
+### U3-11 Open bot task that this build cannot read
+- Kind: removal
+- What / which older thing it serves: a row in `ai_tasks` whose `context` or answer an earlier build wrote in another shape.
+- Places: `src/features/ai/core/bot-task-kind.ts:24-26` (`currentOf`, `sql\`0\``), `:90-92`; `src/features/ai/core/bot-task-answering.ts:59` ("context: unreadable"), `:84-86`; `src/features/ai/core/bot-task-apply.ts:19-23` ("no longer fits its task"); `src/features/ai/core/bot-task-send.ts:54-58,88` (`webhookBodyOf` null); `src/features/ai/core/ai-task-read.ts:32-34` (the null that comes from `describe`).
+- Proof: same build wrote it; `startOf` stores `JSON.stringify(context)` of a typed value, and the answer is stored after it passed the same schema that `appliedFor` uses again. `ai_tasks` is not exported. Let the parse throw instead. Keep the refusal of a bot answer that does not fit the schema (`resultOf`), and keep the `unsupported` answer that `/result` gives for an X intake task.
+- Needs a step first: update only while no bot task is open.
+
+### U3-12 X verification that this build cannot read
+- Kind: removal
+- What / which older thing it serves: a row in `x_verifications` with a thread or verdicts in another shape.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28,35-48` (`unreadable`), `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`), `src/features/x/core/x-verify-publish.ts:35`, the cases in `test/x-verifications.test.ts:106-118`.
+- Proof: same build wrote it, and the table is not part of an Export. The row lives only until its job ends. Keep `missing` (the Item or the row can go while the job runs) and keep `withdrawn`, which ends a real verification.
+- Needs a step first: update only while no Item is being checked against X.
+
+### U3-13 Restore that changes builds half way
+- Kind: removal, my choice
+- What / which older thing it serves: the check of the zip's release before every phase, and the state "failed but still holds the library". Both happen only when the Instance is updated while a Restore runs.
+- Places: `src/features/backup/core/restore-phase.ts:14-23,38-48` (`afterRelease`), `src/features/backup/core/restore-check-unit.ts:102-120` (`verifiedRelease`), `src/core/library-hold/restore-hold.ts:20` (`failed` with `wrote = 1`), `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`), `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-180` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`).
+- Proof: the phase `check` refuses a zip of another release or build before one record is written. Later phases read the same zip and the same newest migration, and `verifiedRelease` turns only `other-release` and `other-build` into a refusal; every other error pauses the run. So with one build, `failed` never has `wrote = 1`. Later phases still need the opened release itself (`zip.releaseFor`). You lose the clear message after an update in the middle of a Restore: the steps would fail or write fields the zip does not have. Cancel then still empties the library.
+- Needs a step first: no Restore running or paused when you update.
+
+### U3-14 New daily copy after an update
+- Kind: removal, my choice
+- What / which older thing it serves: the layout digest on each copy, and the wait until the database has this build's newest migration (51d299ff, #1432).
+- Places: `src/features/backup/core/daily-copy-rules.ts:12-18,35` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`), `daily-copy.ts:73,75`, `copy-upload.ts:48`, `export-format.ts:137-141` (`buildLayout`), `src/core/schema/export-tables.ts:44` (`copy_layout`), the help text in `web/src/settings/daily-copy-text.ts`.
+- Proof: with one build, the layout is the same for every copy and the newest migration is always applied. You lose the extra copy right after an update that changes the database; until the next daily run the bucket holds only copies that the new build refuses to restore. You also lose the guard that stops an old Worker isolate from making a copy during a deploy.
+- Needs a step first: none. Keep the marker a Restore sets on earlier copies (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112`; read in `daily-copy-status.ts:44`), for example as a flag of its own.
+
+## C. The Grok Bot's installed skill
+
+### U3-15 Old addresses for the bot
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are answered as `/api/v1/...` for the bot's script.
+- Places: `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`, `getPath`), `src/targets/node/index.ts:7,22`; the script `bot/scripts/threadsift.sh:33-39`.
+- Proof: the script in this repository still calls the three old addresses, so it needs them until it changes; the web app and the Extension do not call them. `roadmap.md:27` plans the removal.
+- Needs a step first: release a bot whose script uses `/api/v1`, and install it.
+
+### U3-16 `tidy` sent as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill does not know the kind `tidy`.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`. In the same release, drop the kinds `topic_overview`, `topic_proposals`, `disagreement_proposals` and `proposals` from `bot/skills/threadsift/SKILL.md:61`; no Instance of this build makes the first three.
+- Proof: the real kind is `tidy`, and the rename only serves the published skill. `roadmap.md:27` plans the removal.
+- Needs a step first: release a bot whose skill accepts `tidy`, and install it.
+
+### U3-17 Update states of the bot
+- Kind: removal, my choice
+- What / which older thing it serves: the report of a bot on another release than the Instance expects: `ahead`, `waits`, `skill-waits` and `refused`, with the switch for automatic installs.
+- Places: `src/features/ai/core/bot-install.ts:24-47,63-76,98-113`, `src/core/contract/bot-install-contract.ts:56` and its neighbours, `src/features/ai/http/bot-install-routes.ts:36`, `web/src/settings/BotUpdateSection.tsx`, `web/src/settings/bot-update-text.ts`.
+- Proof: this is the general way a bot gets a new release; it is no support for one old form. With today's bot and today's Instance only `unreported` and `current` occur. You lose automatic updates of the bot, and the sign that it is behind. To remove only one thing, take `ahead` (`bot-install.ts:40-42`): it needs an Instance that is older than its bot.
+- Needs a step first: none; afterwards you install each bot release yourself in the bot's chat.
+
+## D. Web app and Extension
+
+### U3-18 "This page is from a different version"
+- Kind: removal, my choice
+- What / which older thing it serves: a tab of an earlier build that talks to an updated Instance.
+- Places: `web/src/base/version-message.ts`, `web/src/base/text.ts:327-330`, `web/src/base/calls.ts:171` (keep the throw below it), `web/src/store/delete-api.ts:51-52` (`no-route`), `web/src/store/deletion.ts:16,72-73,115`, `web/src/store/deletions.ts:64-68,146`, `web/src/store/library-deletions.ts:5,32-34`.
+- Proof: a tab and an Instance of one build agree on every route and every schema, and the Instance sends `threadsift-now` on its answers (`src/http/access.ts:173`), so `instanceNow()` is a number before the first Item can show. You lose the hint to reload after an update: the old tab then shows its normal failure texts.
+- Needs a step first: none. Reload open tabs after an update.
+
+### U3-19 Fields that are missing in `history.state`
+- Kind: removal
+- What / which older thing it serves: a history entry whose state lacks `back` or `at`, as an earlier build wrote it.
+- Places: `web/src/base/routing.ts:40` (`.catch(null)` on `back` and on `at`), `web/src/base/route-state.ts:94` (`entry.back === null`).
+- Proof: `written` always stores both fields (`routing.ts:49-50`). An entry the browser made has the state `null`, which the outer `.catch` on line 41 handles, so keep that one. `at === null` then always means `back === null`.
+- Needs a step first: none. A tab from before the change loses at most its way back once.
+
+### U3-20 Restore fingerprints under a key of another form
+- Kind: removal
+- What / which older thing it serves: keys `threadsift.restore.<id>` without a database, from before 5165a806 (#857).
+- Places: `web/src/data/library-entries.ts:6,12-19` (`WHOLE_ID`, the tests on `id` and `rest`), used in `web/src/data/library-switch.ts:16`.
+- Proof: `keyOf` (`:22`) writes only `<prefix><database>.<number>`. The database name is then simply the part before the dot.
+- Needs a step first: none. An old key then counts as one of another database and is deleted at the next change of the library.
+
+### U3-21 A saved reset code that is too short
+- Kind: removal
+- What / which older thing it serves: a shorter code in the tab's storage.
+- Places: `web/src/access/reset-code-memory.ts:28` (`kept.length >= RESET_CODE_MIN`) and its import.
+- Proof: `madeCode` always makes 43 characters from 32 bytes, and only `replaceResetCode` writes the key. Keep `kept !== null`. Origin not linked to a commit; the branch is dead either way.
+- Needs a step first: none
+
+### U3-22 Success answer other than 204
+- Kind: removal
+- What / which older thing it serves: a second path in the web app for a 2xx answer that is not 204. No older form found.
+- Places: `web/src/data/access-api.ts:82-84` (`noContentAnswer`, the `refusalOf` branch), `:30` (`NO_CONTENT`).
+- Proof: `askAccess` calls it only for `response.ok` (`:55`), and its five routes answer success only with 204 (`src/features/access/http/access-contract.ts:85,98`, `passkey-routes.ts:70,84,107`).
+- Needs a step first: none
+
+### U3-23 Required origins of the Extension
+- Kind: removal
+- What / which older thing it serves: fixed host permissions and content scripts, which the manifest had while the Extension read Reddit pages (until 1a54df54).
+- Places: `extension/lib/access.ts:12-23,48,51` (`ManifestSchema`, `requiredOrigins`, `!required.has(origin)`).
+- Proof: `extension/wxt.config.ts:50-51` declares only `permissions` and `optional_host_permissions`, and no entrypoint is a content script, so the set is always empty. Keep the rest of `reconcile`: it drops the access of an address you changed.
+- Needs a step first: none
+
+### U3-24 Extension without `webRequest`
+- Kind: removal
+- What / which older thing it serves: a build in which `webRequest` was not a fixed permission.
+- Places: `extension/lib/instance-call.ts:105`. Keep `NO_WATCH` (`:56`), which line 124 returns when a listener is refused.
+- Proof: `webRequest` is in `permissions` (`extension/wxt.config.ts:50`), so Chrome and Firefox always give the API.
+- Needs a step first: none
+
+### U3-25 Own refusal code for a page of a Reddit link
+- Kind: removal, my choice
+- What / which older thing it serves: `unsupported-reddit`. The commit 1a54df54 names the installed older Extension that still sends such pages.
+- Places: `src/core/contract/supplied-page.ts:14,34`, `extension/lib/refusal.ts:41`, `src/features/paste/http/save-route-text.ts:12`.
+- Proof: today's Extension sends a Reddit link without a page (`extension/lib/save.ts:56`), so its own case is dead: the case in `refusal.ts` exists only because the switch must be complete. The Instance still needs some refusal, or must ignore the page, because any API caller can send one and a Reddit Item holds no text. You lose only the special code; refuse with a general one.
+- Needs a step first: install today's Extension in every browser.
+
+## E. Dead second paths in the server
+
+### U3-26 Table name in the unique-violation patterns
+- Kind: removal
+- What / which older thing it serves: a second spelling of SQLite's message, `exports.` and `restores.`. No older form proven.
+- Places: `src/features/backup/core/export-start.ts:10` (`|exports\.`), `src/features/backup/core/restore-upload.ts:14` (`|restores\.`).
+- Proof: both unique indexes are on an expression (`src/core/schema/export-tables.ts:49`, `restore-tables.ts:64`), and SQLite names the index in that case. Tested on a local SQLite database: `UNIQUE constraint failed: index 'exports_one_live'`. D1 was not tested.
+- Needs a step first: none
+
+### U3-27 Thread from an address that is no X post
+- Kind: removal
+- What / which older thing it serves: threads of Reddit Items.
+- Places: `src/features/item/core/store-media.ts:56` (`statusIdOf(job.address) === null`).
+- Proof: only the X reader makes content of the kind `thread`, and it takes an address only when `statusIdOf(address) !== null` (`src/features/x/core/x-source-reader.ts:58`). Dead since 1a54df54. Keep `postText === null`.
+- Needs a step first: none
+
+### U3-28 Thread without `authors`
+- Kind: removal
+- What / which older thing it serves: a parsed thread without authors, as Reddit's was.
+- Places: `src/features/source/core/stored-thread.ts:20` (the `?`), `src/features/item/core/store-media.ts:62` (`?? []`), `src/features/item/core/x-author-rows.ts:13` (`= []`).
+- Proof: the only maker of a `StoredThread` always sets the field (`src/features/x/core/x-thread.ts:185`).
+- Needs a step first: none
+
+### U3-29 `link` in `detailsOfPage`
+- Kind: removal
+- What / which older thing it serves: a page of a link that is not a plain link; only the title was read then.
+- Places: `src/features/source/core/details.ts:115,120`, `src/features/fetch/core/page-source-reader.ts:36` (`parseLink(address)`).
+- Proof: the page reader gets only what the Reddit, X and GitHub readers leave (`src/features/fetch/core/source-readers.ts:7-10`). Those take every address whose kind is not `link`.
+- Needs a step first: none
+
+### U3-30 `xReader.details`
+- Kind: removal
+- What / which older thing it serves: a method the reader's type asks for. No older form proven.
+- Places: `src/features/x/core/x-source-reader.ts:59`.
+- Proof: `xReader` has `read`, and the fetch calls `details` only for a reader without `read`. To remove it, make the type an alternative of `read` or `details`.
+- Needs a step first: none
+
+### U3-31 Stored photo without a file route
+- Kind: removal
+- What / which older thing it serves: a second path for a file key without a route. No older form proven.
+- Places: `src/features/x/core/x-passage-writes.ts:46` (`route !== null`).
+- Proof: `fileRouteOf` returns a string or throws (`src/core/contract/file-keys.ts:259-261`).
+- Needs a step first: none
+
+### U3-32 Export without a migration
+- Kind: removal
+- What / which older thing it serves: a manifest whose `migration` is null. No older form proven (c069c173, #630).
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`| null`), `:200` (`?? null`), `restore-check.ts:24,39,52` (`migration === null ||`), `restore-job.ts:34,58`, `restore-check-unit.ts:22,28,49,54,74,98`.
+- Proof: both targets run their migrations before they serve a request (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts`), so `max(name)` is never null. A manifest with null then fails the schema and is refused as `format`. Keep the comparison with the running migration.
+- Needs a step first: none
+
+### U3-33 Second filter of a checked Look
+- Kind: removal
+- What / which older thing it serves: none proven; it repeats the check of the schema.
+- Places: `src/features/access/http/look-routes.ts:31,41` (`knownLook(c.req.valid("json"))`), `web/src/look/look-queue.ts:45` (`knownLook(await initializeLook(...))`), and `:199,278`, whose values come from `LookValues` already.
+- Proof: `LookValuesSchema` is strict, so a value it accepts is exactly what `knownLook` returns; only keys with `undefined` differ, and JSON has none. Keep `knownLook` in `look-storage.ts:35`, `look-queue.ts:113` and `use-settings.ts:121`, where it picks the shared keys out of all settings.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `default: ... satisfies never` in every switch: it makes the compiler check that the cases are complete.
+- `hasOlderDigest`, `older` in `withdrawal-read.ts`, and the cause `older` in `comment-view.ts`: a Digest is behind its Item after a normal refresh.
+- `EXPORT_FORMAT = 4`, `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`: they refuse a zip this build cannot read.
+- `ALIAS_RULE` that refuses a Reddit share link as an alias: a check of input.
+- `source === "reddit"` in the Digest instructions, the paste of text and the web app's Reddit texts: a Reddit Item can hold pasted text today.
+- `items.community`: Reddit's oEmbed answer still fills it.
+- `/api/v1`, `GET` on the share address (9bc35fc5), and the kind `more` in comments: current.
+- Claude Code version check, missing CLI recommendation and the documented model list: the owner's installed CLI can be any version.
+- `recommendationFallback` in the AI settings: the same reason.
+- `posts` beside `tweets` in the counted answer of the X API (`x-api-posts.ts:137`): X can send either name; not proven that it never does.
+- `jobId === null` in `x-check-step.ts:138`: a crash between the start of a check and the stored job leaves it.
+- `keptComments` optional in the supplied Digest: a bot answer may leave it out.
+- `activateWithinMs` missing from a reset answer: a tab of the same build can be open while the Instance changes to a configured reset code.
+- `"setAccessLevel" in storage.local` and the missing `navigator.locks`: Firefox, and addresses without HTTPS.
+- `onInstalled` in the Extension: it also repairs a permission change that was cut off.
+- Three date forms in `Retry-After`, ZIP64, Cloudflare error pages, the GitHub limit ceiling: outside services and large zips.
+- `appliedByAnotherIsolate` in the Worker's migration: two isolates of one build race.
+- `?? ""` after `sessionIdOf`, `"closeAllConnections" in server`, `?.` in `served-document.ts:88-113` and `highlight-marks.ts:91-106`: never used, but the types of the libraries ask for them.
+- `thread_comments.score`: `thread-selection.ts` still orders by it.
+- `unreadable` for a sealed key: the owner can change the sealing key.
+
+## Covered
+
+- Method: `src`, `web/src` and `extension` were read whole, feature by feature, in a copy with shortened keywords; the lines above were then looked up in the real tree. Read: `src/core`, `src/http`, all of `src/features`, `src/targets/node`, `worker` and `shared`; `extension`; `web/src` with `base`, `store`, `access`, `app`, `data`, `look`, `reader`, `highlights`, `library`, `paste`, `frame`, `kit`, `settings`, `bot-setup`, `grok-bot`.
+- Compiler: the type-aware rules of oxlint over the three folders gave 115 reports of conditions the types exclude. 104 are `satisfies never` guards. Of the other 11, the ones that are really dead are listed above, and the rest can be reached.
+- Values: a script listed every literal and every enum member and looked for its producer. Every enum member has one.
+- Not proven by a run: the message of U3-26 on D1. The list in U3-1 comes from a search for the names of the helpers; tests were not searched fully for any candidate.
+- Weak spot: a condition on data (not on types) was judged by reading, so a dead one that looks like a normal check could be missed. The name lists of the migrations themselves were not checked for dead SQL.
+- Failed tools: `npx oxlint` was refused by the network; the copy in `node_modules` was used instead.
+- `bot/` was read only where a server condition depends on it.

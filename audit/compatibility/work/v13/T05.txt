@@ -1,0 +1,30 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H09-9 -> T05-6 (section "Rollback", with the Time Travel command kept), T05-1 (`docs/architecture/ci-releases-and-rollback.md:141`, `:181`, `:191-192`), T05-9 (`tools/live-deploy.sh`, `:193`), T05-11 (`:146`, `tools/release.ts`, `tools/release-git.ts`)
+- H10-9 -> T01-1 (the files, `migrations/meta`, the four tests, the fixtures, and the move to the baseline), T06-3 (`docs/architecture/database-and-search.md:34`, `:36-40`; `:35`, `:41` and `:42` stay, so the range `:34-46` of the finder is too wide), T05-4 (`:44-46`), T02-4 (the default of `from_comments`)
+- H11-5 -> T06-3 (both doc lines and the statements in the four migrations), T01-1 (the files). Its "Needs a step first: none" is wrong: the rule protects the one conversion still ahead, as T06-3 says
+- Q10-7 -> T06-3 (`:34`, `:38`), T02-1 and T03-3 (the second sentence of `:38`), T05-4 (`:44-46`)
+- Q13-16 -> T05-9 (script, test `:124-177`, both guide lines, `decisions-and-evidence.md:104`), T05-10 (the separate migration command)
+- U5-11 -> T05-9 (the whole test file is listed there line by line, including the cases at `:135-177` and the fake programs)
+- U5-12 -> T05-11 (`hasCommit`, `fetchTag`, `migrationChanges`, `patchBaseline`, `refuseMigrations`; the refusal in `patchBaseline` stays there too)
+- U6-17 -> T05-11. Its range `tools/release-git.ts:90-118` is too wide: `fileAt` (`:115-117`) stays, `tools/release.ts` reads the files of a release with it
+- Y02-10 -> T05-11 (the plan line `:130` and the call at `:171` are in `tools/release.ts` and are listed there)
+- Y08-6 -> T05-6 (`decisions-and-evidence.md:95`), T05-9, T05-10 and R1-T05-1 (the last sentence of `:104`)
+- Y09-8 -> T05-11
+- Y16-7 -> T05-11
+
+Two raw finds are new and stand below: H02-19 and Y11-9.
+
+## Changes to known entries
+None.
+
+## New entries
+### R12-T05-1 The doc line on what `beforeunload` proves
+- Class: C | Verdict: stays | Merged from: H02-19 | Reason: tidying only. `docs/architecture/decisions-and-evidence.md:109` was measured for the OpenRouter Connect (8dd39c9f, #853, 2026-11-28), which 6a584e54 (#1439, 2026-12-30) removed. But the line names no Connect, is a general fact about browsers, and keeps no old form alive.
+- It also still bears on a choice in today's code: `web/src/store/library-store.ts:53` listens to `pagehide` and then drops every delete that still waits for its Undo time (`web/src/store/deletions.ts:95-97`, `:105-115`). With `beforeunload` in its place, a navigation that the user stops would drop those deletes although the page stays open.
+
+### R12-T05-2 Looser heredoc forms in the test of the bot texts
+- Class: C | Verdict: stays | Merged from: Y11-9 | Reason: tidying only. `test/bot-skills.test.ts:30` and `:33` also accept `<hex>` without a digit and a call without `~/threadsift/`. No older form is behind this: 8994525d (#345, 2026-11-13) added the patterns together with the first two such heredocs, and those already had `<hex1>`, `<hex2>` and the path. The later commits that touch these commands or placeholders in `bot/` bring no other form.
+- The patterns check every present and future bot text for the quoted random delimiter. Making them narrower only changes how strict the test is about spelling; no branch, case or line goes away.
+

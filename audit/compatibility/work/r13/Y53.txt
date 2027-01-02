@@ -1,0 +1,120 @@
+# Finder 13, share Y53
+
+Tree: main at d87f10a4. Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y53-1 The bot gets a Tidying under the removed kind `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the task kind `tidy` to `proposals` in the webhook and in the task read. It serves the already installed bot skill, which knows only the kinds of the removed Proposals feature.
+- Places: `src/features/ai/core/ai-task-read.ts:7`, `:38` (in this share); `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`); `src/features/ai/core/bot-task-send.ts:10`, `:62`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:26`, `:38`; `bot/skills/threadsift/SKILL.md:61`, which lists `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, but not `tidy`
+- Proof: The doc line gives the only reason: "because its installed skill refuses a kind it does not know". Proposals were removed in f83b25e0 (#1435); the alias came with Tidyings in d33f7b97 (#1448). The bot script accepts any kind that matches `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:507`, `:552`), so only the list in SKILL.md refuses `tidy`. No job kind of today is called `topic_overview`, `topic_proposals` or `disagreement_proposals`, so after the change these names and `proposals` can leave the list.
+- Needs a step first: yes. In the same change put `tidy` into the list in SKILL.md, publish that bot release and install it on the Grok Bot before the Instance runs the build without the alias. Otherwise the bot answers each Tidying with `unsupported-kind`. Let an open Tidying end first.
+
+### Y53-2 Parameter `itemId` of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: The optional second parameter asked for the open jobs of an Item named by another table. Its callers were the removed Obsidian copy and the removed wait rule for a caller's Digest.
+- Places: `src/core/jobs/job-rows.ts:50-52` (`hasOpenJob`)
+- Proof: All calls in `src` pass no argument or only a kind (`digest-marker.ts:35`, `:65`, `:86`; `digest-opening.ts:19`, `:53`; `digest-stored.ts:96`; `item-status.ts:13`; `digest-input.ts:57`; `made-picture.ts:33`; `thread-read.ts:73`; `x-owed-reads.ts:27`), and no test calls it. The last callers with a second argument left in 11b9f845 (#1434, `mirrorNotes.subjectKey`) and 6a584e54 (#1439, `CALLER_DIGEST_READY`). Keep the `itemId` of `hasOpenJobOf`: `src/core/jobs/job-engine.ts:72` passes `jobs.itemId`.
+- Needs a step first: none
+
+### Y53-3 `coalesce(…, '[]')` around `json_group_array` in `linkedTagIds`
+- Kind: removal
+- What / which older thing it serves: A fallback for an Item without Tags that no input can trigger. No older version found behind it.
+- Places: `src/core/digest-state/digest-stored.ts:81` (`linkedTagIds`)
+- Proof: The aggregate has no GROUP BY, so it always gives one row, and `json_group_array` over no rows gives `'[]'`, never NULL (run on SQLite 3.54.1: with and without `coalesce` the answer is `[]`). The neighbours `tagIdsInOrder` (`:87`) and `linkedTagNames` (`:91`) have no such fallback. It came with 6e3c4333 and was moved here by b18827cf. The result stays the same text, so the comparison in `src/features/related/core/related-input.ts:51` is unaffected.
+- Needs a step first: none
+
+### Y53-4 Parameter `session` of the smoke helper `libraryHeader`
+- Kind: removal
+- What / which older thing it serves: A default of `"/api/session"` for another session address. Nobody passes one.
+- Places: `smoke/library-header.ts:11`, used at `:13` and `:15`
+- Proof: The only caller is `smoke/saved-item.ts:71`, `libraryHeader(page.request)`. The helper of the same name in `test/instance-session.ts:10` is another function. It came with c93c3c4e (#1043). Put the address in as a constant.
+- Needs a step first: none
+
+### Y53-5 Formatter exception `.claude/skills/**`
+- Kind: removal
+- What / which older thing it serves: It kept oxfmt away from the scripts and JSON files of vendored skills, last those of the skill `impeccable`, which is gone.
+- Places: `.oxfmtrc.json:5`
+- Proof: `git ls-files .claude/skills` holds only `.md` files, which `**/*.md` in the same line already ignores, and three files named `LICENSE`, which oxfmt does not format. The only tracked files there that it ever could format were in `.claude/skills/impeccable/scripts/` (`.js`, `.json`). 5a4f4fcb (#1430) removed the sibling entry `.agents/skills/impeccable/**` and left this one. He loses only a guard for a skill with code that someone may add later.
+- Needs a step first: none
+
+### Y53-6 Doc rule: a changed column needs a migration that converts the stored rows
+- Kind: removal, my choice
+- What / which older thing it serves: The sentence "The file that defines the columns of a table, with their checks, is the stored format, so a change to it needs a migration that converts the stored rows" tells agents to write conversions of old data. It serves data that an earlier build stored.
+- Places: `docs/architecture/repository-layout.md:15` (the sentence after the list of what must stay; that list also names "the kinds of job" and "the names of stored files" as things that must stay)
+- Proof: It describes no behaviour of today's build. Starting from empty storage, a new baseline creates the changed column and there is no row to convert. It came with 5a4f4fcb (#1430). What stays true: a change of these files needs a new generated schema, and a rewrite of the inside of a module must keep what other code of the same build uses. He loses the reminder that his own library has to be converted once whenever the schema changes, so the rule is needed again from the first release with users.
+- Needs a step first: none for the sentence. Decide it together with the single baseline (roadmap item 1).
+
+### Y53-7 Answer `unsupported` when the bot reads a task
+- Kind: unsure
+- What / which older thing it serves: `GET` of an AI task answers 400 `unsupported-task` when the build does not know the kind of the task or cannot parse its stored `context`. Both point to a task that another build started.
+- Places: `src/features/ai/core/ai-task-read.ts:22`, `:32-34`; `src/features/ai/http/ai-task-routes.ts:26-29`, `:70-71`; the null of `botKindOf` and `describerOf` in `src/features/ai/core/bot-task-kinds.ts:29-40`
+- Proof: For: `BotTaskKinds.work` is a full record of the work kinds, `x_intake` has its own describer, and a task of any other purpose gets the sample, so a task of today's build always finds a describer. Its `context` is written as `JSON.stringify` of the value that the same schema types (`src/features/ai/core/bot-task-kind.ts:34`), and a task that ended is refused one line earlier. I found no path of today's build to this answer. Against: `kind` and `context` are free text in the table, so the check also refuses a damaged row, and some answer must remain for that. If he removes it, a plain failure is enough. Keep `unsupported` in `src/features/ai/core/bot-answer.ts:46` and `src/http/task-answer.ts:17`: an `x_intake` task sent to the `/result` route, or another kind sent to the X route, reaches it today.
+- Needs a step first: let open Grok Bot tasks end, or stop the Instance, before the update
+
+### Y53-8 Token state "scopes can't be read"
+- Kind: unsure
+- What / which older thing it serves: The token list has a second form of `scopes`, `{"kind":"unreadable"}`, with its own sentence on the screen. In practice it shows a token whose stored scope names belong to another build.
+- Places: `web/src/settings/TokenRow.tsx:248-249` (in this share); `web/src/base/access-text.ts:200` (`scopesNone`); `web/src/settings/token-marks.ts:11`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:54`; `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:242-286`
+- Proof: For: only `createToken` writes `scopes`, from a list that the request schema checked (`tokens.ts:84`, `:94`), and Export and Restore leave `agent_tokens` out. So today's build cannot produce the state. The scope `digest` was renamed to `change` in `migrations/0007_agent_change.sql:13`, and that statement skips a list with an unknown name, which then shows as unreadable. Against: 84605e5b (#668) added the tolerant read for any damaged value, because one bad row made the whole token list answer 500. The refusal must stay in any case: `scopesOf(...) ?? []` in `tokens.ts:222` gives such a token no access. Without the special state the list would have to show an empty list of scopes, so that the token can still be revoked.
+- Needs a step first: look at Settings, Agent tokens, and revoke each token that shows this sentence
+
+## Looked old but stays
+
+- `src/core/schema/note-tables.ts:15` index `notes_updated_at`: SQLite uses it to read the Notes of the Highlights page in date order (`src/features/item/core/highlights-page.ts:94`; seen in the query plan for the first and the next page).
+- `src/core/digest-state/digest-stored.ts:47`, `:64` (`hasAheadDigest`, `aheadDigestDeletes`) and the `<=` in `:24`: a Digest can be ahead of its Item after a Restore, when a refresh ran between the Export's read of the Item and of the Digest (654bde46).
+- `src/core/digest-state/digest-stored.ts:27` `DigestRule` "stored": Export notes, filing and Tidyings read the stored Digest, the screens the current one.
+- `src/core/digest-state/digest-stored.ts:51` `hasOlderDigest`: the daily X check uses it for a Digest of an earlier text of the same Item (`src/features/x/core/x-check-refresh.ts:60`).
+- `web/src/reader/official-box.ts:48` `xNote === null` with `not-requested`: with the reader on "auto" and none set up, today's build stores no note (`NO_READER`, `src/features/x/core/x-reader.ts`).
+- `web/src/reader/official-box.ts:15` the `_/` part of the Reddit path: it is today's address of a comment (`redditLink` in `src/core/contract/links.ts`).
+- `src/core/contract/official-box.ts:1` `platform.twitter.com` and `twttr.*`: X serves its box and messages under these names today.
+- `src/features/item/core/item-publish.ts:62` content kind `unread`: a page too large to read keeps the saved text (`src/features/source/core/details.ts:63`).
+- `src/features/item/core/item-publish.ts:30`, `:99` `replaced` left out: the rebuild after a lost race compares again without it.
+- `src/core/jobs/job-rows.ts:72` `attemptGeneration` and `attemptSupplied`: they separate two attempts of one job and reset the count when the input changed.
+- `tools/extension-alone.ts`: uploads of the Extension alone are the way of today until the release 1.0.0; the file is dead from then on.
+- `tools/extension-chrome-item.ts:28-48` optional fields: the Chrome Web Store leaves them out today.
+- `extension/entrypoints/pages.css:95-103` `@supports (position-area)`: Firefox from 140 is supported (`extension/wxt.config.ts:14`) and got `position-area` only later.
+- `web/src/reader/reader-layouts.css`: every class is still drawn and every variable it sets is read.
+- `src/targets/node/ports.ts:54` `sizedBody: (body) => body`: the Worker target needs the other form.
+- `tools/ui-notes/dev-server.ts:16` `/share`: today's share target of the web app.
+- `extension/store-listing.md:42` "Since 2026-12-07 the item is opted in": it states how the store item is set up now.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/refresh-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/repository-layout.md`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-layouts.css`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/dev-server.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/list-counts.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/official-box.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts`: read
+- `~/.cache/threadsift-compat/src/test/opening-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/official-box.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/ports.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-alone.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/restore-flow.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-planner.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenRow.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/pages.css`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ai-buttons.ts`: read
+- `~/.cache/threadsift-compat/src/.oxfmtrc.json`: read
+- `~/.cache/threadsift-compat/src/smoke/library-header.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/method-refusals.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/library-articles.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/file-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowTitle.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-waiting-links.ts`: read
+- `~/.cache/threadsift-compat/src/test/job-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/extension/store-listing.md`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/note-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx`: read

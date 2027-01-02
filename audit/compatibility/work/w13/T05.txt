@@ -1,0 +1,18 @@
+## Kept
+None.
+
+## Changes kept
+None.
+
+## Tidying only
+None judged.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R12-T05-1 (verdict "stays", not judged; cited code places opened and they match), R12-T05-2 (verdict "stays", not judged; cited code places opened and they match). "Changes to known entries" is empty.
+

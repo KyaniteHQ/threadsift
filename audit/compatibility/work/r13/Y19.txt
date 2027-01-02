@@ -1,0 +1,128 @@
+# Y19
+
+### Y19-1 Letters, lower-casing and the limit 29 in comment ids
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters in either case and lower-cases them. That form is Reddit's base-36 comment id; since 30 December 2026 (1a54df54, 71e9f1fc) the only stored comments are X replies, whose ids are digits.
+- Places: `src/core/contract/comment-id.ts:3-9` (`COMMENT_ID_MAX`, `CommentId`); users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`; the limit is borrowed by `src/core/contract/x-wire.ts:9` (`X_STATUS_ID_MAX`)
+- Proof: `saveThread` (`src/features/paste/core/thread-paste.ts:43`) refuses every link but an X post, and X ids pass `StatusIdSchema` (`src/core/contract/x-wire.ts:11`, digits only, no leading zero). Commit c41ba5df added `.toLowerCase()` for Reddit ids and says "X reply ids are digits, so they keep their value". The letters and the lower-casing can go, so that a comment id is a `StatusIdSchema`, which then refuses any other id. The upper limit itself stays as a bound; the number 29 came with de5a7793, which took Reddit's `t1_` prefix off the stored ids.
+- Needs a step first: yes. `migrations/0002_one_digest.sql:149` keeps the Highlights of old Reddit comments as `gone`, with their letter ids in `highlights.comment_id`. Delete those rows or turn them into another form first, or the Item answer and the Restore of an Export that hold them can fail the stricter schema. Check `supplied_digests.kept_comments` for such ids too.
+
+### Y19-2 Token scopes that are "unreadable"
+- Kind: removal
+- What / which older thing it serves: an answer form, a log event and a Settings text for a stored token whose scope list holds a value this build does not know, such as `reddit` (removed by 1a54df54) or `digest` (renamed by fc8e5564).
+- Places: `src/features/access/core/tokens.ts:13,46,54` (`UNREADABLE_SCOPES`, `token-scopes-unreadable`); `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:255-285`
+- Proof: the only insert is `createToken` (`tokens.ts:88-97`), which writes `JSON.stringify` of scopes that the schema or `botTokenScopes` supplied. No update touches the column, and a Restore does not write `agent_tokens`. So today's build alone never stores an unreadable list. The refusal stays: `verifyToken` must still grant nothing for a list it cannot parse (`tokens.ts:222`, `?? []`, or a throw), which also covers a damaged row. Only the special display goes.
+- Needs a step first: yes. `migrations/0007_agent_change.sql:13` skips every token whose list holds an unknown value, so a token that had `reddit` is still unreadable. Revoke and recreate each token that Settings shows with this text. Otherwise the token list may fail to load.
+
+### Y19-3 The refusal `no-route` of a delete and its "different version" message
+- Kind: removal
+- What / which older thing it serves: a page whose Instance runs another build, without the route `POST /api/items/{id}/delete`, gets the message "This page is from a different version of Threadsift."
+- Places: `web/src/store/library-deletions.ts:5,32-34`; `web/src/store/delete-api.ts:51-52`; `web/src/store/deletion.ts:16,115`; `web/src/store/deletions.ts:65,146` (only the `silence` call in line 146; `silence` has other callers)
+- Proof: today's route never answers 404. A missing Item is 200 `gone`, and the declared refusals are those of the access check, 409 and 412 (`src/features/item/http/guarded-delete-route.ts:54-66,80-103`). Without the case, a 404 falls into the default `refused` of `delete-api.ts:55-58`, and the Item is kept with its "failed" message. The same refusal is also the answer of the check in Y19-4, so remove both together. `parsedBody` in `web/src/base/calls.ts:171` uses the same message as a general mechanism and is not part of this entry.
+- Needs a step first: none. During an update an open tab of another build shows only the failed delete; reload it.
+
+### Y19-4 A delete without the Instance's time
+- Kind: removal
+- What / which older thing it serves: two fallbacks for an Instance that does not send the header `threadsift-now`. `press` refuses with the version message, and `Deletion.instanceNow` takes the browser's clock.
+- Places: `web/src/store/deletions.ts:64` (`this.calls.instanceNow() === null`); `web/src/store/deletion.ts:72-74` (`?? this.calls.now()`); the port `web/src/store/library-deletions.ts:58`; `web/src/base/instance-clock.ts:4,12-14`
+- Proof: `applyClock` stamps every answer that passes the access middleware (`src/http/access.ts:173`), and `asked` reads it from every answer (`web/src/base/calls.ts:137`). The library is drawn only after the session answer, so the time is known before an Item can be deleted. The value never returns to null (`instance-clock.ts:6-10`), so the second fallback is dead even as the code stands: `press` has already refused null. Keep one place that fails when the time is missing, such as a throw. The `signIn === null` half of the same condition is there for the type: a page of a signed-in owner has one.
+- Needs a step first: none
+
+### Y19-5 HTTP dates in `Retry-After`
+- Kind: unsure
+- What / which older thing it serves: three date formats, with two-digit years, written as one reader for "GitHub, the Vault mirror and Reddit" (9027e347) and later also used for HTTP Providers (08148083). The Vault mirror, the Reddit reading and the HTTP Providers are gone (1a54df54, 6a584e54).
+- Places: `src/core/kernel/retry-after.ts:8-77,81-82` (`IMF_FIXDATE`, `RFC850_DATE`, `ASCTIME_DATE`, `MONTHS`, `DateFieldsSchema`, `twoDigitYearOf`, `httpDateAt`); `test/kernel-reads.test.ts:200-215`
+- Proof: the one remaining caller of `retryAfterMs` is `src/features/github/core/github-rate-limit.ts:34`, and the repository's GitHub tests send whole seconds only. Not established: whether GitHub, or a proxy in front of it, can send a date on a limited answer. HTTP allows it. Without the date branch such a header counts as absent, and the limit falls back to its own wait.
+- Needs a step first: none
+
+### Y19-6 `dailyBudget` may be left out of `POST /api/tokens`
+- Kind: unsure
+- What / which older thing it serves: a caller that creates a token without naming a budget. No client of today's build does so.
+- Places: `src/core/contract/access-wire.ts:86`; the default at `src/features/access/core/tokens.ts:75`
+- Proof: the route takes only the owner's session, and the web app always sends a number or null (`web/src/settings/use-token-create.ts:68`, `web/src/data/access-api.ts:141-146`). The internal caller `createBotToken` (`src/features/ai/core/bot-install.ts:83`) does leave it out, so the constant 200 stays; that call could name it. CHANGELOG.md:36 made `scopes` of the same request required. Not established: that the option was ever meant for an older client. It came with the field itself (c7e750ab) and may be plain API convenience. Some tests leave it out (`test/agent-token.ts`).
+- Needs a step first: none
+
+### Y19-7 The wrapper `auto: { because }` in the X settings answer
+- Kind: unsure
+- What / which older thing it serves: `auto` was an object with more fields (e6f10e3a). d912940c, "drop support for older builds", cut it to one field and left the object around it.
+- Places: `src/core/contract/x-settings-contract.ts:21`; `src/features/x/core/x-settings.ts:74`; `web/src/settings/XReaderChoice.tsx:22,30`
+- Proof: no reader uses anything but `auto.because`, and the web app is the only client. A plain field would do. The value itself is needed for the text under the choice. This may count as shape only, not as burden.
+- Needs a step first: none
+
+### Y19-8 The second reading of the breakpoints on `load`
+- Kind: unsure
+- What / which older thing it serves: no older build. It is a possible dead fallback from the first version of the page (d30ec59a): when the style sheet is not applied at the first layout, the breakpoints are read again on the window's `load` event.
+- Places: `web/src/app/bands.ts:14,18` (`null` limits), `:28` (`let`), `:39-44,48` (`remeasure`)
+- Proof: the breakpoints are constants in `design/system/tokens.css:122`, and the app's CSS is imported by `web/src/main.tsx:2-6`. A built page should link that CSS in its head, and a module script waits for such a style sheet, so the first reading should always succeed. I did not build the page or test this in the supported browsers.
+- Needs a step first: none
+
+### Y19-9 `0005_search_vocab.sql` as a migration of its own
+- Kind: removal
+- What / which older thing it serves: the chain of migrations. The file exists only to add the table to a database that a build before it had made.
+- Places: `migrations/0005_search_vocab.sql:1`, its entry in `migrations/meta/_journal.json`
+- Proof: a new database needs the same statement in the single baseline. The table itself is needed: `src/features/item/core/search-near.ts:80-87` reads it for close matches.
+- Needs a step first: every Instance has to be at the last migration before the baseline replaces the chain.
+
+## Looked old but stays
+- `src/core/digest-state/supplied-digest.ts:22,94`: a caller may send a Digest without `keptComments`, a paste may come without a Digest, and an X verification row may hold none.
+- `src/core/digest-state/supplied-digest.ts:26` `readSuppliedDigest`: refuses stored text that does not parse; it recognises no old form.
+- `src/features/item/core/content-withdraw.ts:49-59` `olderThreads`: the thread behind the published Digest while a newer one waits, a state of today's build.
+- `src/features/x/core/x-owed-reads.ts:18` `OWES_A_READER`: an X Item without a note comes from today's route without a reader (`src/features/x/core/x-reader.ts:37`, `x-source-reader.ts:71`).
+- `src/features/x/core/x-check-manual.ts:40-44,162-178` `previous`, `continuedManual`: the run before this one, and a run that a stopped process left.
+- `src/targets/node/codex-home.ts:14-24,76` the "empty" entries: the placeholders that the last start of the same build made, or a second process made meanwhile.
+- `src/features/backup/core/restore-start.ts:92-104`: resuming a paused Restore, and a second tab that started a newer one.
+- `web/src/access/LogWriteSection.tsx:16` status `history`: a reset code that this browser asked for before a reload.
+- `web/src/settings/AiModelFields.tsx:44-50`: a model that the CLI does not list, or a CLI that names no default.
+- `src/features/paste/core/bookmark-window.ts:24-40`: the insert is the first save, the `updatedAt` check a second run.
+- `src/features/item/core/notes.ts:29,43`: an Item without a Note has no row.
+- `src/features/access/core/tokens.ts:205-216` `lastUsedAt` null: a token that was never used.
+- `test/typing.ts:2-6` `attachEvent`, `detachEvent`: for React in the test DOM, not for an older Threadsift.
+- `tsconfig.json:4` `esnext.typedarrays`: needed for `Uint8Array.fromBase64` and `fromHex` (`src/core/contract/encoding.ts:42-54`).
+- `extension/entrypoints/popup/index.html:2` `data-theme="system"`: read by `design/system/tokens.css:76`.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts
+- read: ~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-writes.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/use-masthead-fit.ts
+- read: ~/.cache/threadsift-compat/src/test/declared-answers.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-flow.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/LogWriteSection.tsx
+- read: ~/.cache/threadsift-compat/src/test/digest-model.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/highlight-anchoring.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/paste-outcome.ts
+- read: ~/.cache/threadsift-compat/src/test/sign-out-all.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx
+- read: ~/.cache/threadsift-compat/src/tools/readme-images/views.ts
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html
+- read: ~/.cache/threadsift-compat/src/test/typing.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-owed-reads.ts
+- read: ~/.cache/threadsift-compat/src/test/session-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/bands.ts
+- read: ~/.cache/threadsift-compat/src/test/screens-owner.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0005_search_vocab.sql
+- read: ~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-records.ts
+- read: ~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts
+- read: ~/.cache/threadsift-compat/src/tsconfig.json
+- read: ~/.cache/threadsift-compat/src/test/loopback-server.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/GrokBotSection.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/ItemGroups.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/store/waiting-api.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts
+- read: ~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/AiModelFields.tsx
+- read: ~/.cache/threadsift-compat/src/test/x-check-charge.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/ResetInstructions.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/notes.ts

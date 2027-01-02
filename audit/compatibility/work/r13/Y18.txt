@@ -1,0 +1,103 @@
+# Y18: candidates
+
+### Y18-1 The placeholder `(No text content)` of the Grok CLI tools
+- Kind: removal
+- What / which older thing it serves: the Grok CLI reader's tools `x_thread_fetch` and `x_keyword_search` returned this text for a post without words. `NO_TEXT` and `withoutPlaceholder` turn it back into an empty text, and `hasText` skips such a reply.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59-63` (`withoutPlaceholder`); users `src/features/x/core/x-replies-ranked.ts:6`, `:25` (second half of `hasText`), `:171`, `:175`, `:179`. The unrelated `NO_TEXT` in `src/features/item/core/settle.ts:27` stays.
+- Proof: 8fbc3197 and cc91bdfd added it for the CLI tools' output, and c8dedb30 (#1002) removed that reader but not this. `rankedThread` has two sources today: `threadOf` (`src/features/x/core/x-api-map.ts`), which copies X API text, and the Grok Bot's answer, which `bot/skills/threadsift/SKILL.md:66` builds from `get_posts_by_id` and `search_posts_all`, copied verbatim. The bot has used those tools since its first version (f2fc4bc3), and `git log -S x_thread_fetch -- bot` is empty. No test, smoke file or tool contains the string. Today its only possible effect is to drop a reply whose author really typed these words. Keep `trimmed !== ""` and the empty-text case of `withImages`: a post with only photos has an empty text.
+- Needs a step first: none
+
+### Y18-2 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: the esbuild Worker build (`tools/build-worker.ts`) and, before it, the alias in `wrangler.jsonc`. Both resolved an alias from the project root, so both packages had to be direct dependencies.
+- Places: `package.json:36`, `package.json:51`, and their two importer entries in `pnpm-lock.yaml` (`:220`, `:265`). The sentence in my share that keeps them alive is Y18-3.
+- Proof: 77519df1 states that reason ("esbuild resolves aliases from the project root, so both packages are direct dependencies"). 3e2dc7b1 (#1219) deleted `tools/build-worker.ts` with the alias and left the packages. Nothing in the repository imports either name; `defuddle` brings `turndown` as its own optional dependency, and `turndown` brings `domino`. Tried in a copy: `vite build` with both root links deleted gives a Worker bundle whose 22 files (source maps left out) equal those of the normal build byte for byte, and `extractArticle` still returned Markdown, both from that bundle run in Node and from the source. Not tried: a fresh `pnpm install` without the two entries, workerd, and the container image (`pnpm install --prod`; nothing there passes `--no-optional`).
+- Needs a step first: none (regenerate the lockfile)
+
+### Y18-3 Doc line about the Worker build and `turndown`
+- Kind: removal
+- What / which older thing it serves: it describes the alias of the deleted esbuild build.
+- Places: `docs/architecture/fetchers.md:21`
+- Proof: no build file names `turndown` or `domino` any more (`vite.config.ts`, `vite.web.config.ts`, `cloudflare.config.ts`); 3e2dc7b1 removed the alias. The bundle gets the Node build without it: Vite's main fields for a server build leave out `browser` (`DEFAULT_SERVER_MAIN_FIELDS`), and the built `article-extractor` chunk contains `domino`. The fact that workerd needs the Node build remains true, but nothing in this repository sets it.
+- Needs a step first: none
+
+### Y18-4 Parameter `buttonClass` of the retry regions
+- Kind: removal
+- What / which older thing it serves: the look before the six Styles, whose Reader passed `btn btn-block`.
+- Places: `web/src/frame/RetryRegions.tsx:7`, `:12`, `:16`, `:23`, `:35`, `:44`, `:65`, `:75`; callers `web/src/reader/ReaderNotices.tsx:31`, `:37`, `web/src/reader/ReaderUnread.tsx:22`
+- Proof: all three callers that pass it pass `"btn"`, which is also the default, and the others leave it out. 5218ebc4 (#1140) replaced the only other value. Write `className="btn"` in `RetryButton`.
+- Needs a step first: none
+
+### Y18-5 Named import cursors (`GET /api/imports/{name}` and `import` of a batch)
+- Kind: unsure
+- What / which older thing it serves: older bot scripts stored the cursors `x-bookmarks` and `x-bookmarks-all` here. Today's bot keeps only the bookmark window, which has its own routes and table.
+- Places: `src/features/paste/http/import-route.ts:1-40` (whole file), `src/core/contract/import-contract.ts:11-39` and `ImportStateSchema`, `src/features/paste/core/import-cursor.ts`, `import` in `src/features/paste/http/batch-routes.ts:41`, `:71`, `:92`, the cursor part of `src/features/paste/core/batch-paste.ts:286-301`, the table `imports`. `BOOKMARK_IMPORT` and the bookmark window stay.
+- Proof: no client in this repository uses it. `bot/scripts/threadsift.sh:35-36` calls only `/api/imports/x-bookmarks-marker`, `bot/CHANGELOG.md:8` says that Import all "stores no second cursor", and neither the web app nor the Extension sends `import`. What speaks for it: the OpenAPI text of the batch route offers it to any agent that calls the API, and ac93e6a2 built it as a general feature. The owner has to say whether he wants it for agents. If it goes, an agent has to remember its own place in a long import.
+- Needs a step first: update the Grok Bot to the current script, and make sure that no script of the owner sends `import`
+
+## Looked old but stays
+- `src/features/x/core/x-passage-withdraw.ts:37-45` (fetch the Item again when `passageWrites` gives `null`): no link to an older build. Restore checks the shape of an `x_posts` row but not its place against the text (`X_POST_RULE`), and a text file leaves `post_text` null, so a deletion by X still needs a safe way out.
+- `src/features/x/core/x-passage-withdraw.ts:47` (`older`): means a Digest of an earlier generation of the same Item, which a refresh makes today.
+- `src/features/paste/core/short-link-aliases.ts:13` (`holdsNoRival`): two first saves of one short link can race and reach different Items.
+- `src/features/x/core/x-replies-ranked.ts:39` (the reply's own `replies`): came with the Grok CLI, but the X API reader fills it today (`x-api-map.ts:183`).
+- `web/src/settings/restore-fingerprint.ts:7` (`inPage`): `writeFingerprint` can fail, for example when the browser blocks storage, and the upload goes on in this page.
+- `src/features/backup/core/export-changes.ts:76` (`Math.max(changes.from, slice.floor)`): the tally starts at `from: 0`, and the floor is where this Export began.
+- `src/features/backup/core/export-refusal.ts:21` beside the `refused` tally: one stops the Export for a captured page that Restore cannot read, the other counts rows that Restore would refuse.
+- `src/features/backup/core/restore-check-scan.ts:237` (`rowsMatch`) and the `missing-column` and `unknown-column` verdicts: they refuse a mismatch and convert nothing.
+- `src/targets/node/environment.ts:34` (`withoutEmpty`): container tools pass an unset variable as an empty text today.
+- `src/core/kernel/public-host.ts:12` (`own` optional): the shared transport calls it without `own`, the container with it.
+- `src/features/github/core/github-rate-limit.ts:22` (`FALLBACK_DOUBLINGS`): GitHub names no time on some secondary limits.
+- `web/src/base/unavailable.ts:39`: a gateway can answer 503 without the restoring code.
+- `extension/lib/address-check.ts:60` and `:56` (`not-instance`): any other website at the typed address answers like this.
+- `src/core/contract/provider-families.ts:6` (`blankAsUnset`): an empty field of the form means unset.
+- `tools/worker-headers.ts:26` (rule for `/`): Cloudflare serves the document without the Worker.
+- `.agents/resume:14-21`: runs at every start of an Amp orb, so the marker check prevents a second entry. It serves no older setup.
+- `.mcp.json`: X's docs server, for work on today's X API reader.
+- `docs/architecture/fetchers.md:46-50`: measured facts that the current X API counter relies on, although the probe script is gone.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/contract/x-images.ts: read
+- ~/.cache/threadsift-compat/src/test/file-store-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts: read
+- ~/.cache/threadsift-compat/src/.mcp.json: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/environment.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/host-reach.ts: read
+- ~/.cache/threadsift-compat/src/test/waiting-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-rate-limit.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts: read
+- ~/.cache/threadsift-compat/src/test/reader-steps.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/worker-headers.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/fetchers.md: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts: read
+- ~/.cache/threadsift-compat/src/test/fake-model.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/unavailable.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-rows.ts: read
+- ~/.cache/threadsift-compat/src/test/database-calls.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/holds-content.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts: read
+- ~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-list-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/first.mts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-scan.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-deletion.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/supplied-digest-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx: read
+- ~/.cache/threadsift-compat/src/extension/lib/address-check.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/item-focus.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/screens.ts: read
+- ~/.cache/threadsift-compat/src/.agents/resume: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-lookup.ts: read

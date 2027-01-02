@@ -1,0 +1,115 @@
+# Finder 13, share Y44
+
+Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y44-1 Lookup of other stored spellings of a YouTube address
+- Kind: removal
+- What / which older thing it serves: every save, batch, list filter and token budget looks for Items stored under a non-canonical YouTube address (`m.youtube.com/...`, or extra query fields). Only builds before #899 (72853412, 1 December) and, for one query shape, before #1424 (8e9fe1cb, 29 December) could store such an address.
+- Places: in the share `docs/architecture/speed.md:35` ("every stored spelling of the address, best first"). Code: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-103` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:106-118` (`addresses` of `Naming`), `:130` `firstStored`. Callers: `src/features/paste/core/page-save.ts:68`, `save-link.ts:98,242`, `links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`. Same assumption, a second `parseLink` over a stored key: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`, reached from `src/features/backup/core/export-record-line.ts:38`) and `src/core/contract/link-place.ts:14`. Tests: `test/kernel-reads.test.ts:238-277`, `test/item-list-order.test.ts:122-143`.
+- Proof: `items.normalized_url` is written from `parseLink(...)`, `xNormalizedUrl`, an address this lookup found, or a Restore. `youtubeAddress` (`share-addresses.ts:43`) now reads the video id again after filtering, so `parseLink` is idempotent: 1.5 million generated YouTube addresses (hosts, ports, paths, odd queries) gave none for which `parseLink(parseLink(x))` differed from `parseLink(x)`. For every other host `storedAddressPaths` already returns `[]`. d912940c kept the lookup for "only the spellings a Paste can store"; #1424 removed the last such spelling a day later and changed the test text "a Paste can store the mobile address". The tests insert the old rows by hand.
+- What stays: one exact match on `normalized_url`, the alias branch of `namingOf` / `namedItem`, and the guard for an Item deleted while the list is read. Restore accepts any `normalized_url` without credentials (`restore-cell-schemas.ts:57`), so an old Export can bring an old spelling back.
+- Needs a step first: on each Instance, rewrite every `items.normalized_url` on a YouTube host to `parseLink(normalized_url).normalizedUrl`, and join two Items that then share one address. Then make a fresh Export and drop the older ones.
+
+### Y44-2 "Unreadable" state of a stored X check
+- Kind: removal
+- What / which older thing it serves: the X check job has its own ending for a row of `x_verifications` whose thread or verdicts do not parse. It was made for a row that another build wrote.
+- Places: in the share `src/features/x/core/x-verify-job.ts:59-63`. Also `src/features/x/core/x-verify-publish.ts:35`; `src/core/x-verifications/x-verification-read.ts:25-50` (kind `unreadable`, the `safeParse`, and a digest that fails to parse read as null); the default `note = null` of `withdrawn` (`x-verify-publish.ts:25`), which only these two callers use; `test/x-verifications.test.ts:96-127`.
+- Proof: before d912940c the test was called "is unreadable when another version of the app wrote its thread or its verdicts". That commit only renamed it and added a thread without picture lists, which is an older form. The only writers are `verificationStarted` and `verificationAdvanced`, with a typed thread from `XBotThreadSchema`, typed verdicts and a parsed Digest. No Export or Restore carries the table.
+- What refuses such a row afterwards: a plain `parse` throws, the job retries, and its `exhausted` handler (`x-verify-job.ts:77`) ends the check through the same `unreadableWrites`, with the note `x-unconfirmed`. Keep `missing`, which a race reaches.
+- Needs a step first: let open X checks finish before the update (no rows in `x_verifications`).
+
+### Y44-3 Clearing the result of AI tasks that already ended
+- Kind: removal
+- What / which older thing it serves: when X withdraws a reply, `sentRepliesCleared` also empties `result` and `inputs` of Digest tasks that are done or failed. Only builds before d33f7b97 (30 December) left a result on a finished Digest task.
+- Places: in the share `test/ai-task-texts.test.ts:13,66-75` (`ENDED`, the two "words" rows, the check of the results). Code: `src/core/ai-tasks/ai-task-text.ts:28` (`result: case when ENDED ...`) and the ended rows that `not(stillUsable)` at `:30` still selects; `ENDED` in `ai-task-state.ts:28` has no other use in `src/core/ai-tasks`.
+- Proof: every move to `done` or `failed` in `ai-task-lifecycle.ts` empties `inputs` (`moved`, `:71`), and `completedAiTask`, `failed` and `abandonedBotTasks` set `result: null`. `chargedAiTask` starts from `reported`, whose result is already null. The one ending that keeps a result, `answerWithoutJob`, is for tasks without a job; those have no Item either (`NO_JOB`, `bot-task-start.ts:40`), and this statement asks for the Item. Until d33f7b97 `completedAiTask` stored the result. For open tasks the `case` writes the value back unchanged.
+- What stays: dropping `inputs` of an open Digest task that is not `stillUsable`.
+- Needs a step first: `update ai_tasks set result = null, inputs = '' where state in ('done','failed')` on each Instance, or those rows keep words of withdrawn replies.
+
+### Y44-4 First link or button as focus target of a panel
+- Kind: removal
+- What / which older thing it serves: `FIRST_CONTROL` focuses the first link or button of a panel that has no chosen radio. It came with cdc7d942 (#887), when the Instance menu with its links was such a panel too.
+- Places: `web/src/kit/panel-dom.ts:22` and the last `??` branch at `:128`.
+- Proof: `showPanel` is reached only through `usePanel`, whose one caller is `web/src/look/LookPanel.tsx:50`. That panel always draws the Style radios inside `.st-body`, and one is always checked (`choiceOf`, `web/src/look/look-row.ts:35`), so `FIRST_CHOICE` always matches first. The menu is now a Base UI menu (`web/src/frame/Menu.tsx`).
+- Needs a step first: none
+
+### Y44-5 `[role="listbox"]` in the panel selector
+- Kind: removal
+- What / which older thing it serves: nothing that exists; the selector for "a panel is open" also names a list box.
+- Places: `web/src/kit/panel-dom.ts:14`.
+- Proof: no element of `web/src` has this role, and no Base UI part that makes one (select, combobox, autocomplete) is imported, now or in the history of `web/`. The app's selects are native `<select>` elements, which carry no `role` attribute. The string came with 5218ebc4 and is its only occurrence. `menu` (`Menu.tsx`) and `dialog` (`Dialog.tsx`, `FilterDialog.tsx`) come from Base UI and stay.
+- Needs a step first: none
+
+### Y44-6 Filter for the setup code in the sample Instance's error text
+- Kind: removal
+- What / which older thing it serves: `withoutSetupCode` takes lines with "Setup code" out of the error output of a sample Instance that exited. No such line can be there; origin in an older build not shown.
+- Places: `tools/sample-instance/instance.ts:90-95`, used at `:160`.
+- Proof: the server prints that line with `console.log`, so to stdout (`src/targets/node/setup-code.ts:12`), and only for a code it generated itself. This tool always sets `SETUP_CODE` (`instance.ts:109`), ignores stdout (`stdio`, `:130`) and keeps only stderr.
+- Needs a step first: none
+
+### Y44-7 Export checks of a captured page that Restore would refuse
+- Kind: unsure
+- What / which older thing it serves: an Export stops with `record-refused` when a stored captured page does not parse or does not belong to the link of its Item.
+- Places: `src/features/backup/core/export-record-line.ts:19,34-36` (`PendingPageCell`) and `:38-43` (`capturesItsItem`).
+- Proof: no current writer makes such a row. `savePage` (`page-save.ts:52-73`) applies the same rules for host, kind of link, page size and link length, `holdsShortAddress` guards the stored link, and Restore applies the same checks before `pagesRestored`. No statement changes `original_url` later. Against removal: it is a check that refuses corrupt data and not the reading of an old form, and without it a bad row would make an Export that cannot be restored. The size check at `:58-63` is not part of this; I did not prove it unreachable.
+- Needs a step first: if removed, make one Export with the current build and see that it does not end as `record-refused`.
+
+### Y44-8 Doc sentence on the three old bot addresses
+- Kind: removal
+- What / which older thing it serves: the sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES` ..." exempts the three addresses outside `/api/v1` that the bot script still calls.
+- Places: in the share `docs/architecture/extension-and-threadsift-bot.md:3`. The code is `src/http/app.ts:15-23`; the same exemption stands in `AGENTS.md:46`, and `roadmap.md:27` plans the removal.
+- Proof: the script of this repository still uses the old addresses, so today's bot needs them until the script moves. Nothing else does: the routes themselves are registered under `/api/v1`.
+- Needs a step first: move `bot/scripts/threadsift.sh` to `/api/v1`, release it and update the Grok Bot.
+
+## Looked old but stays
+- `src/features/x/core/x-passage.ts:54,69,121` (answers null when the text does not fit the stored places): today's writers always fit, but `X_POST_RULE` checks only that the places are numbers, so an edited Export can bring others. The post is then fetched again instead of cut wrongly.
+- `src/features/ai/core/bot-step.ts:32,153` (`context ?? ""`): the column is null for tests of the connection and for ended tasks, so the type needs it.
+- `src/features/ai/core/bot-step.ts` steps `resend`, `expire`, `charge`: a crash before the send, a silent bot and a reported error reach them today.
+- `docs/architecture/extension-and-threadsift-bot.md:3` (sentences of three 403 answers must not change): `refused_with` in today's bot script compares them.
+- `docs/architecture/extension-and-threadsift-bot.md:35-37` (fixed file names, no older release, script newer than its skill): describes how today's bot updates itself.
+- `test/cli-sign-in.test.ts:66` (recommended model from Claude Code 2.1.354 on): the owner installs that CLI himself, so its version varies.
+- `tools/extension-chrome-upload.ts` (older review cancelled, second read before the upload, optional store fields): states of the Chrome Web Store.
+- `web/src/store/queries.ts:94,195` (`search = null`, `itemRevision: null`): a list without words has no `search`, and deleting a Highlight that is already gone has no revision.
+- `web/src/data/reset-retry.ts`: a new secret or reset code takes a while to reach the running Instance.
+- `test/official-box.test.ts` (answers as text and as an object): the boxes of X and Reddit are outside services.
+- `src/core/contract/body-text.ts` (unknown charset read as UTF-8): web pages send such names.
+- `test/reddit-link.test.ts:40` (a Reddit link with a page or a thread is refused): refusal of input, not support.
+- `test/restore-search.test.ts:142` (stale parts in the index before a step): a repeated step of a Restore.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/sample-instance/instance.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-search.test.ts: read
+- ~/.cache/threadsift-compat/src/test/reddit-link.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/body-text.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/speed.md: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-upload.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx: read
+- ~/.cache/threadsift-compat/src/test/list-copies.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/stop-deadline.ts: read
+- ~/.cache/threadsift-compat/src/test/official-box.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-step.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx: read
+- ~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md: read
+- ~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/queries.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/LoginScreen.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsPage.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/arrival-cancel.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-marks.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-selector.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/serve.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderPane.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts: read
+- ~/.cache/threadsift-compat/src/test/library-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-note.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-reader.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seeded.ts: read

@@ -1,0 +1,34 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-22 -> T18-1 (`src/core/contract/import-contract.ts:72`, "nothing uses it already today")
+- H08-2 -> T18-1
+- H10-6 -> T18-1 (its "unsure" is the question that "my choice" puts to the owner)
+- H12-13 -> T18-1
+- Q11-6 -> T18-4 (names only; the reserved name goes with T18-1)
+- Q14-10 -> T18-1
+- Q14-21 -> T18-3 (`ItemList`, `HighlightsPage`) and T18-1 (`ImportState`)
+- Q4-10 -> T18-1
+- Q5-6 -> T18-1
+- U1-1 -> T18-1 (`BatchInvalidSchema.field` keeps its number, as in T29-15)
+- U2-1 -> T18-1
+- U6-6 -> T18-1
+- Y06-1 -> T18-1
+- Y06-3 -> T18-4 (the address is the only one; the word "marker" in the 409 text at `src/features/paste/http/bookmark-window-route.ts:71` is naming only)
+- Y06-4 -> T18-1 (`src/core/contract/import-contract.ts:11-19`; it stays if the cursor stays, which T18-1 says too)
+- Y17-1 -> T18-1
+- Y18-5 -> T18-1
+- Y27-7 -> T18-1 (two claims are wrong: `GET /api/imports/{name}` is not in the served document, see `src/http/served-document.ts`; and a row `x-bookmarks-marker` is no expected leftover, because `migrations/0025_bookmark_window.sql` of b18827cf deleted it)
+- Y37-2 -> T18-1 (also the texts in `restore-route-text.ts:41,71` and the row that blocks a Restore)
+- Y41-1 -> T18-1
+- Y43-3 -> T18-1
+- Y48-3 -> T18-1 (`src/features/backup/core/restore-registry.ts:176` derives its tables from `BACKUP_TABLES` and needs no change)
+
+The places outside the known entries are wider ranges around places that T18-1 lists (`batch-paste.ts`, `import-contract.ts`, `batch-routes.ts`), or the status code 400 that the script read as a line number. A new search over the repository for the symbols, the address, the table and the words "import cursor" found no place that T18-1 lacks. A text check of the nine main files found no import or local name left without a user after the listed deletions. No type check or test was run in this round.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

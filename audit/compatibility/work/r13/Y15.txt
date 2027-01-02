@@ -1,0 +1,113 @@
+# Finder Y15
+
+Base: d87f10a4efd9d31225bddd3fbb5e70bf36aca144
+
+### Y15-1 Test of the conversion 0006
+- Kind: removal
+- What / which older thing it serves: The whole file builds a library of the schema before `0006_tidy.sql` (`NEXT = "0006"`) and converts it. It proves only that jobs of the older build keep their numbers, that an open Export of it ends, and that an unfinished Restore of it stops the conversion.
+- Places: `test/tidy-migration.test.ts:1-63`. Its helpers are in `test/migration-fixtures.ts:17-85` (`olderLibrary`, `converted`, `OPEN_RESTORES`, `FAILED_RESTORE`, `assertRefusedWhole`), shared with `test/one-digest-migration.test.ts`, `test/highlight-note-migration.test.ts` and `test/change-scope-migration.test.ts`.
+- Proof: An empty database takes every migration in one run, so no library can stop before 0006. The subject of the test disappears when the chain of migrations becomes one baseline. Nothing else imports the file. The helpers go with the last of the four tests.
+- Needs a step first: bring every own Instance to the newest migration (0008) with today's build, before the chain is replaced by one baseline. Until then the test protects that conversion.
+
+### Y15-2 Bot state `ahead`
+- Kind: removal
+- What / which older thing it serves: The state of a bot that runs a newer release than the Instance expects. It was made for an Instance that was rolled back to an older build.
+- Places: `src/features/ai/core/bot-install.ts:40-42` (branch in `stateOf`), `src/core/contract/bot-install-contract.ts:56`, the words "`ahead` (it runs a newer release, which it keeps)" in `src/features/ai/http/bot-install-routes.ts:36`, `BOT_UPDATE_TEXT.stateAhead` and the `case "ahead"` in `web/src/settings/bot-update-text.ts`, the `ahead` row in `test/bot-install.test.ts:57`. The bot's half of the same case is the outcome 7 / word `older` in `settled` and `followed` of `bot/scripts/threadsift.sh`, `told_once older` at `:881`, and the word `older <tag>` in `bot/update.md:6`, `bot/skills/threadsift/SKILL.md:43` and `bot/skills/threadsift-setup/SKILL.md:23`. The rule that the bot never moves back stays; only the special word and notice go.
+- Proof: The bot installs only the release the Instance names (`bot/update.md:2`), so with today's build of both parts its number is never above `EXPECTED_BOT_RELEASE`. Commit d64a5542 gives the reason: "An Instance rolled back to an older build cannot move the bot back by itself ... and Settings says the bot runs a newer release". The states `waits`, `skill-waits` and `refused` belong to the normal update and stay. `releaseNumber` stays too, because `bot-release-wake.ts` uses it.
+- Limit of the proof: a bot set up from a newer template on an Instance that was not updated also lands here. That is again a newer part beside an older build. Without the branch such a bot shows as `waits` ("on an older release"), which would be wrong for it.
+- Needs a step first: update every own Instance to the build that expects the release his bot runs. Take the bot's half out in a bot release of its own.
+
+### Y15-3 `ArticleReadingSchema` and `MarkdownImageSchema` as Zod schemas
+- Kind: removal
+- What / which older thing it serves: Runtime schemas that parse nothing. They are left from the earlier page reader, which parsed each reply of its worker thread.
+- Places: `src/core/kernel/article.ts:19-28` (`ArticleReadingSchema`), with the import of `MarkdownImageSchema` at `:16` (`z` stays for `PublishedSchema`); `src/core/kernel/markdown-images.ts:33-43` (`MarkdownImageSchema`), and its import of `z` at `:3`.
+- Proof: `ArticleReadingSchema` is not exported and its only use is `z.infer` at `article.ts:28`. `MarkdownImageSchema` is used only inside it and in `z.infer` at `markdown-images.ts:43`. Commit dab4b3f3 (#524) removed the last `ArticleReadingSchema.parse(...)` from the page reader ("Use typed messages across the internal page-reader channel"). Two plain types `ArticleReading` and `MarkdownImage` keep everything that is used. No stored or received data goes through either schema.
+- Needs a step first: none
+
+### Y15-4 Table argument of the trigger generator
+- Kind: removal, my choice
+- What / which older thing it serves: The optional list of tables prints the triggers of only some tables. That is needed only for a migration that adds or rebuilds single tables in an existing database.
+- Places: `src/features/backup/core/library-change-triggers.ts:105-115` (parameter `tables`, its default, the lookup and the error "logs no library change"), `tools/checks/library-change-triggers.ts:4-8` (`process.argv`, the second branch), `src/features/item/core/item-revision-triggers.ts:107-115` (parameter `tables`, the filter).
+- Proof: The only caller that passes tables is the tool, from its command line. Both tests call the functions without an argument (`test/library-change-triggers.test.ts:65`, `:150`), and a baseline needs the full list. Without the parameter the function is `CHANGE_SOURCES.flatMap(triggersOf)`.
+- What he loses: for a later migration of one table he picks that table's triggers out of the full output by hand. The tool itself stays, because the baseline needs its output and `docs/architecture/export-backup-and-restore.md:11` names it.
+- Needs a step first: none
+
+### Y15-5 `ownerKey` in the info file of the screenshot server
+- Kind: unsure
+- What / which older thing it serves: A field that is written and required but that no code reads. No older version is known that it serves.
+- Places: `tools/screenshots/serve.ts:37`, `tools/screenshots/info.ts:11`.
+- Proof: `shoot.ts` is the only reader of the file and takes `base`, `cookie`, `ids` and `empty`. The skill `layout-check` describes only the session cookie of the file. Commit ea72726c added the field on purpose ("writes the owner key of its sample library into its info file"), perhaps for a sign-in by hand or by an agent, which the repository cannot show. `Instance.ownerKey` itself stays, because `tools/ui-notes/serve.ts:26` uses it.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/ai/core/bot-install.ts:25-32`, `unreported` and the nullable report columns: a bot token exists before the bot's first report.
+- `src/features/ai/core/bot-install.ts:36-46`, `waits`, `skill-waits`, `refused`: the normal update of the bot, and a download whose hash is wrong.
+- `src/targets/node/claude-models.ts:15-20`, optional `resolvedModel`, `displayName`, `supportedEffortLevels`: the answer comes from a Claude Code program that the owner installs, in any version.
+- `src/targets/node/claude-models.ts:34`, `DOCUMENTED_MODELS`: used when that program gives no list, fails or is too slow.
+- `src/features/backup/core/library-changes.ts:43-52`, key from a unique index: `item_tags` has no primary key today.
+- `src/features/backup/core/library-changes.ts:98`, `sharing` / `orderedPerItem`: the order of an Item's Tags is their row order, so a change of one logs all.
+- `src/features/backup/core/restore-rows.ts:70`, `null` for a column the Export lacks: `waiting_links` leaves out `next_try_at`, `claim` and `added_by_token` today.
+- `src/features/backup/core/restore-rows.ts:82-89`, second source for one large row: a limit on the size of a bound value, not an older form.
+- `src/features/backup/core/restore-rows.ts:103-152`, pending pages of `items`: an Export taken while a captured page still waits for its fetch job.
+- `src/features/backup/core/export-change-files.ts:147-157`, a missing file that no row names: an Item deleted while the Export runs.
+- `src/features/x/core/x-check-lookup.ts:28`, `resource_id ?? value`: two forms of X's own error answer.
+- `src/core/contract/comment-node.ts:20-25`, `dropped`, `not-kept`, `not-saved`, `more`: all are made by `comment-view.ts` or stored by a fetch today.
+- `src/http/access.ts:63-64`, `also`: `digest-retry-route.ts:20` needs two scopes.
+- `src/http/access.ts:172`, `no-store` in demo mode: demo mode is a current setting.
+- `src/http/task-credential.ts:60`, "an earlier send of this task": a task of today's build is sent again with a new credential.
+- `src/core/kernel/article.ts:147-157`, missing author or date of a supplied page: today's Extension and agents leave them out.
+- `src/core/jobs/job-waiting.ts`: every function and option has a caller today, `except: "fetch"` included.
+- `extension/lib/save-request.ts:33-36`, a 429 whose body is no budget refusal: a proxy in front of the Instance can send it.
+- `web/src/base/reset-messages.ts:16`, `history`: a reload of the reset page after a code was written.
+- `web/src/library/library-field.css`: every class and attribute is still drawn by `web/src`.
+- `test/browser-storage.ts:37-44`, `ownKeys` trap: `library-switch.ts` and `look-storage.ts` list the keys of the storage today.
+- `test/library-storage.ts:16`, an entry of another tab: a race of two tabs of the same build.
+- `test/demo-jobs.test.ts`: a demo can start on a library that holds open jobs.
+- `test-worker/instance.ts:47`, header `threadsift-database`: it protects against a tab that was open during a Restore.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/short-link-alias.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/demo-jobs.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/head-label.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/check-automation.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-worker.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-withdraw-files.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/keyed.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/item-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/library-storage.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/style-pictures.ts`: read
+- `~/.cache/threadsift-compat/src/test/screens-tokens.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/save-request.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-toggle.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-field.css`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/library-change-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/test/reading-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/LibraryScreen.tsx`: read
+- `~/.cache/threadsift-compat/src/test/share.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rows.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-headings.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/gecko-id.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/claude-models.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts`: read
+- `~/.cache/threadsift-compat/src/test/browser-storage.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/reset-messages.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/access.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/check-screens.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/task-credential.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/instance.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/article.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/serve.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BackupSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-files.ts`: read

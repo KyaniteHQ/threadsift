@@ -1,0 +1,126 @@
+# Y03
+
+### Y03-1 `revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: the settings view sends the AI settings revision to the browser. Its only readers were the model list and the "Connect" flow of the HTTP Providers, which are gone.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`AiSettingsViewSchema.revision`), `src/features/ai/core/ai-settings.ts:39` (`aiView`)
+- Proof: No file in `web/src/settings` or `web/src/data/ai-api.ts` holds the word `revision`, and no test, smoke test or tool reads it from this answer. Commit 6a584e54 (#1439) removed the last readers (`use-ai-fields.ts`, `use-connect.ts`). No write sends it back: `AiSettingsInputSchema` and `LanguageSettingSchema` have no such field. Only the API field goes. The table `ai_settings_revision` and `LoadedAi.revision` stay, because `settingsAsLoaded` guards saves and AI runs with them (`ai-settings.ts:84`, `ai-kind-model.ts:59`).
+- Needs a step first: none
+
+### Y03-2 The coloured dot and hue of a Tag, which is always hidden
+- Kind: removal
+- What / which older thing it serves: each Tag in the Reader computes a hue and draws a dot. The dot belonged to the look before the Styles of #1140 and to the list rows of that time.
+- Places: `web/src/reader/reader.css:244-246` (`.rd-filed .tag-dot { display: none }`), `web/src/reader/Tags.tsx:3,11,12` (`tagHue`, `data-tag`, `<i className="tag-dot" />`), `web/src/reader/tag-hue.ts` (whole file), `design/system/components.css:52` (`.tag-dot`), `design/system/tokens.css:9-10` (comment), `:48` (`--tag-c`), `:86-94` (`[data-tag]`), `--mark` in `tokens.css` (its only reader is `.tag-dot`)
+- Proof: `<Tags>` is rendered in one place, `ReaderFiled` (`web/src/reader/ReaderDigest.tsx:27`), always inside `.rd-filed`, and there the dot is `display: none` in every Style and width. No other rule names `.tag-dot`, and only `.tag-dot` reads `--tag`. Commit 5218ebc4 (#1140) added the hiding rule. `.tag`, `.tags` and the Tag names stay. With the dot gone, `.tag`'s `gap` in `components.css:51` has one child left.
+- Needs a step first: none
+
+### Y03-3 `--highlight-flash` in every Style
+- Kind: removal
+- What / which older thing it serves: the colour of a flash on a revealed Highlight. Nothing reads it.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: `git grep highlight-flash` finds only these four definitions. The last reader was the theme entry `--color-highlight-flash`, removed in b3a62fcb (#1416). `use-reveal.ts` scrolls and focuses, and sets no colour.
+- Needs a step first: none
+
+### Y03-4 `word-spacing: 0` on quotes and Notes in the Reader
+- Kind: removal
+- What / which older thing it serves: these lines cancelled `word-spacing: var(--body-word-spacing)` on `.reader`, which only the removed Style Ink set to something other than 0.
+- Places: `web/src/reader/reader.css:633` (`.hl-quote`), `:900` (`.nt-text`); the same line in `web/src/reader/post-text.css:10`
+- Proof: f2110d1e (#1145) removed Ink, the variable and the line on `.reader`. The only `word-spacing` left is `--display-word-spacing`, set on titles and headings. In `reader.css` that is `.rd-title`, and `.rd-h` gets it in `components.css:109`. `.hl-quote` and `.nt-text` are never inside one of those. `.md` (`post-text.css:10`) is drawn only by `PostText.tsx:55`, in a comment (`KeptComment.tsx:71`) and in the Post section (`OriginalPost.tsx:38`), never inside a heading.
+- Needs a step first: none
+
+### Y03-5 `.nt-field + .nt-text`
+- Kind: removal
+- What / which older thing it serves: a margin for a saved Note text directly after the Note field. No screen has that order.
+- Places: `web/src/reader/reader.css:902` (the first of the two selectors; `.reader .rd-h + .nt-text` stays for `PublicNote`)
+- Proof: `nt-text` is drawn in three places: `HighlightAction.tsx:89` (in a popover without a field), `NoteBox.tsx:40` (inside `.nt-newer`) and `ReaderMine.tsx:13` (after `.rd-h`). `nt-field` is followed by `.nt-acts` in `NoteBox` and `PastedText`, and by the `AssertiveNote` regions in `HighlightNote`. The selector came with 5218ebc4 (#1140).
+- Needs a step first: none
+
+### Y03-6 `scrollbar-gutter: auto`, written for a deleted check
+- Kind: removal
+- What / which older thing it serves: `auto` is the initial value. The lines exist because the CSS check of 5122ec31 (#1389) demanded an explicit value on every scrolling box.
+- Places: `web/src/reader/reader.css:356` (`.rd-contents ul`), `:786` (`.hl-pop-list`); outside the share `web/src/reader/reader-layouts.css:19`, `web/src/app/messages.css:12`, `web/src/paste/paste.css:135`, `design/system/components.css:61,70`, `web/src/base/float.ts:34`
+- Proof: `tools/css-rules.ts` at 5122ec31 says "Set scrollbar-gutter: stable, or auto when its content stays the same", and #1389 is the commit that added the two lines of `reader.css`. 5a4f4fcb (#1430) deleted that tool and its test. The property is not inherited, and no rule in `web` or `design` sets `stable` on `.rd-contents ul` or `.hl-pop-list`. For the places outside the share, check first that no `stable` is overridden. The `stable` lines stay.
+- Needs a step first: none
+
+### Y03-7 Class names without a rule: `rd-count` and `cm-by`
+- Kind: removal
+- What / which older thing it serves: `rd-count` was the styled comment count of the earlier Reader. `cm-by` never had a rule.
+- Places: `web/src/reader/ReaderColumn.tsx:31`, `web/src/reader/KeptComment.tsx:108` (only the `className`; the spans and their text stay)
+- Proof: `git grep` over `web`, `design` and `tools` finds each name only in that TSX line. 5218ebc4 (#1140) deleted the `.rd-count` rule and introduced `cm-by` without one.
+- Needs a step first: none
+
+### Y03-8 Migration 0007
+- Kind: removal
+- What / which older thing it serves: part of the chain that becomes one baseline. It refuses an unfinished Restore, ends running and uncopied Exports, empties `library_changes`, closes their jobs, adds two columns and turns the token scope `digest` into `change`.
+- Places: `migrations/0007_agent_change.sql:1-13`; its test `test/change-scope-migration.test.ts`; its entry in `migrations/meta/_journal.json`
+- Proof: on an empty database only the two `ALTER TABLE ... ADD` lines have an effect, and `tidyings.caller` and `tidied_items.title` belong in the baseline. The other statements change rows that an earlier build wrote. The CHECK `guards_restore` (`migrations/0000_library.sql:241`) that line 1 uses stays: `src/core/kernel/guards.ts` uses it for the refusals of today's Restore hold (`src/core/library-hold/restore-hold.ts`).
+- Needs a step first: every Instance has to run migrations 0000 to 0008 once. Then its migration records are rewritten to the baseline, and a fresh Export is made, because older ones no longer restore (roadmap item 1).
+
+### Y03-9 `-webkit-mask-image` beside `mask-image`
+- Kind: unsure
+- What / which older thing it serves: a handwritten prefix for browsers such as Chrome before 120.
+- Places: `web/src/reader/reader.css:568` (`.cm-fold.folded`), `web/src/reader/post-text.css:145`
+- Proof: `vite.web.config.ts` sets no target, so Vite 8.4.6 uses its default, which starts at Chrome 111. The repository's Lightning CSS, run on a sample with targets set by hand (Chrome and Edge 111, Firefox 114, Safari 16.4), adds the prefixed line by itself and gives the same output with and without the handwritten one. Not verified: a full production build, and the development server, which may not add it. The prefixes `-webkit-box`, `-webkit-line-clamp` and `-webkit-box-decoration-break` are not part of this.
+- Needs a step first: none; compare the built CSS before and after
+
+### Y03-10 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: a second way into the share route that nothing of today's build uses. No older client is known either.
+- Places: `src/features/paste/http/share-trust.ts:9` (`c.req.method === "POST"`), `src/features/paste/http/share-routes.ts:80` (`["GET", "POST"]`), `src/features/paste/http/share-fields.ts` (the query branch of `fieldsOf`), `test/openapi.test.ts:124`
+- Proof: `web/public/manifest.webmanifest:22-27` has declared `POST` since the route was added (9bc35fc5, #84), `test/share.test.ts` only posts, and no link, guide or client in the repository uses GET. It can still be reached by hand, for example from a bookmark or a phone shortcut with `/share?url=...`, which fills the paste box and saves nothing. The app has the address `/?link=...` for the same result. If GET goes, the method test in `isTrustedShare` is always true and goes too.
+- Needs a step first: the owner checks that he has no bookmark or shortcut on `/share?...`
+
+## Looked old but stays
+- `src/features/item/core/thread-store.ts:25-41,67-83` rule `"stored"` against `"current"`: a Digest can belong to another generation of the same Item after a refetch. This is not a data format.
+- `src/core/compose/owed-reads.ts:43` `isNotNull(commentsRead)`: null marks a Digest that came with a Paste (`digest-publish.ts:112`), so it does not prove that the Provider works.
+- `src/core/contract/ai-settings-contract.ts` optional `label`, `runs`, `unset.id`, `unset.efforts`, `typedEfforts` and `source: "fixed"`: Claude Code and Codex really differ, and `fixed` is the list used when the program names no models.
+- `src/core/contract/ai-settings-contract.ts:84` `home-refused`, `catalog-refused`: written today by `src/targets/node/codex-cli.ts:247,256`.
+- `src/http/task-answer.ts` `unsupported-task`: an answer sent to the wrong route for its task reaches it today (`x-intake-answer.ts:100`).
+- `web/src/base/x-text.ts` notices: each `XReadNote` has a writer today; `bot-failed` and `bot-timed-out` come from `x-intake-state.ts:9`.
+- `web/src/settings/settings-reads.ts:21` `botUpdate`: the normal update of the Bot, with the owner's choice `autoInstall`.
+- `tools/image-digest.sh:14` "name unknown", "denied", "unauthorized": a commit without an image, or a registry without the package, is the normal first run of the publish job.
+- `test/export-secrets.test.ts:16` `NOT_IN_USE`: columns that this test leaves empty, not columns without use.
+- `web/src/reader/reader.css:307` `font-style: normal` on `.rd-note`: overrides the italic of `components.css:110`, which `RetryRegions.tsx` still shows outside the Reader.
+- `web/src/reader/reader.css:853` `@supports (field-sizing: content)`: a difference between current browsers.
+- `src/features/item/core/article-images.ts:190` `withSavedImages`: keeps the stored picture when a refetch loses it.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-environment.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/resolved-elsewhere.case.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-image-objects.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader.css`: read
+- `~/.cache/threadsift-compat/src/web/src/base/x-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BackupState.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-prompt.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Tags.tsx`: read
+- `~/.cache/threadsift-compat/src/test/restore-visits.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ports.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/ai-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/setting-context.ts`: read
+- `~/.cache/threadsift-compat/src/tools/image-digest.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-reveal.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-secrets.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-store.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-use.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/desk.css`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/share-trust.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/owed-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/task-answer.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/article-images.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokensSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql`: read

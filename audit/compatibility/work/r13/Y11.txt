@@ -1,0 +1,137 @@
+# Finder 13, share Y11
+
+### Y11-1 Restore checks the migration again after its check phase
+- Kind: removal
+- What / which older thing it serves: Each unit of the phases `tables`, `files`, `search`, `highlights` and `finish` compares the zip's migration and layout with the running build again. It ends the run as `failed` with `other-release` or `other-build`. That serves only a Restore that an older build started and that an update overtook.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `:22` and `:49-67` (`releaseFor(migration)`, a cache keyed by migration), `:96-100` (`UnitInput.migration`); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`); `src/features/backup/core/restore-job.ts` (`Standing.migration`, `migrationRead` in `standingReads`, which re-reads it with every saved unit); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"); tests `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between", and "and after an update" in the cancel test) and `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files").
+- Proof: The check phase has already compared the same zip with the same build through `environment` -> `readRelease`. The parts are fixed once the run is `running`, because `partSelected` needs `uploading`. Inside one build neither the newest row of `d1_migrations` nor `BACKUP_TABLES` changes, so the `refused` branch of `verifiedRelease` cannot be reached. Both tests reach it only by inserting `9999_newer.sql` into `d1_migrations`. The message of a155b0fb names the case: "or the running migration moves away from the export's between two units".
+- Keep: the comparison in the check phase, and opening the directory and manifest in later phases (`tables`, `files` and `finish` use them). A missing uploaded part still throws and is retried.
+- Needs a step first: finish or cancel every Restore (also `paused` and `failed`) before an update. Without the check, a new build would go on writing rows that were checked against the old schema.
+
+### Y11-2 A `failed` Restore that still holds the library
+- Kind: removal (together with Y11-1)
+- What / which older thing it serves: The state "failed, but records were written", with its own hold, API field, undo path and two long messages. Only the refusal of Y11-1 creates it.
+- Places: `src/features/backup/core/restore-check-unit.ts:118` (the only producer); `src/core/library-hold/restore-hold.ts:20` (`or (state = 'failed' and wrote = 1)` in `HOLDS_LIBRARY`); `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`); `src/features/backup/core/restore-lifecycle.ts:16` (`failed` in `STOPPABLE`, as far as the move `undo` uses it); `web/src/settings/restore-text.ts:132-160,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, all of `heldRefusalLabel`); `web/src/settings/RestoreBlock.tsx:184`; "or it failed after it wrote records" in `src/features/backup/http/restore-route-text.ts:49,71` and `src/http/openapi.ts:96`; `docs/architecture/export-backup-and-restore.md:38` ("or while the newest one failed after it wrote rows"); tests `test/restore-holding.test.ts` (whole file), `test/library-hold.test.ts:35`, and the `holdsLibrary` assertions in `test/restore-object-recovery.test.ts:76`, `test/restore-check.test.ts:47`, `test/restore-upload.test.ts:126`.
+- Proof: The move `refuse` is sent only by `refusedUnit`, which has two callers. `checkUnit` runs in the phase `check`, before `libraryWritten` (the only writer of `wrote = true`, called from `restore-records.ts` in `tables`). The other caller is `verifiedRelease` (Y11-1). `refuseStart` runs from `uploading`, also before any write. An error in a later phase is thrown, retried and ends in `paused`, which holds the library through `HOLDING_RESTORE_STATES`. Commit 5de583c0 added all of this for "A Restore that a newer migration ended with `other-release` past the check".
+- Keep: the column `wrote`. Cancel uses it to choose between `cancelUnwritten` and `undo` for a `paused` run, `restore-undo.ts:48` reads it, and so does `CURRENT_RUN` in `item-file-objects.ts`. Keep `failed` for `cancelUnwritten` too: cancelling a run that the check refused is current behaviour.
+- Needs a step first: cancel a Restore that stands as `failed` with `wrote = 1`. Otherwise its half-restored rows would count as the library.
+
+### Y11-3 `partBytes` in the Restore API and the upload
+- Kind: removal
+- What / which older thing it serves: The server tells the client the part size, in case the client was built with another one.
+- Places: `web/src/settings/restore-upload.ts:31,42,58,79,85,111-113`; `src/core/contract/restore-contract.ts:245` (uploading status), `:281` (`StartedRestoreSchema`), `:283` (second parameter of `partsOf`); `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17,45`; the texts in `src/features/backup/http/restore-routes.ts:63,99,108,183` and `restore-route-text.ts:93`; `test/restore-fixtures.ts:37-43`; `test/restore-upload.test.ts:66-77`.
+- Proof: The value is always the constant `RESTORE_PART_BYTES`, which the web app shares through `partsOf`. `prepare` has to cut by that constant before it gets any answer (`createRestore(file.size, partsOf(file.size))`), and the server refuses any other count as `wrong-parts`. So the answer can never tell a client of this build something new. The stored per-run value (`run.partBytes`) was already dropped in d912940c "drop support for older builds"; these fields are what was left.
+- After the removal the route text should name the number of bytes, as `restore-routes.ts:99` already does. A script of the owner that reads `partBytes` would have to use that number.
+- Needs a step first: none (finish an open upload before the update and reload the tab)
+
+### Y11-4 `parts` sent, stored and answered beside `bytes`
+- Kind: removal, my choice
+- What / which older thing it serves: The client sends the number of parts although it follows from `bytes`. The comparison can fail only for a client that cuts by another part size.
+- Places: `web/src/settings/restore-upload.ts:69` (sends it), `:42,58,85` (`target.parts`); `src/core/contract/restore-contract.ts` (`NewRestoreSchema.parts`, `RESTORE_MAX_PARTS`, `parts` of the uploading status); `src/features/backup/core/restore-upload.ts:18,26` (`wrong-parts`); `src/features/backup/http/restore-routes.ts:45,65,184`; `restore-route-text.ts:93`; the column `restores.parts`, written in `restoreCreated` (`restore-lifecycle.ts`).
+- Proof: `createRestore` refuses unless `parts === partsOf(bytes)`, so the stored value is always `partsOf(bytes)`, and every reader (`selectedParts`, `storePart`, the status) can derive it. The web app computes it with the same function and constant.
+- What he loses: an early 400 for a caller that cuts wrongly. `storePart` still refuses each part of a wrong length (`wrong-length`), and a start with missing parts is still refused.
+- Needs a step first: dropping the column belongs to the next baseline. Finish or cancel an open upload before it.
+
+### Y11-5 `other-build`: the record layout in the manifest and its comparison
+- Kind: removal, my choice
+- What / which older thing it serves: Every Export writes `columns` and `optional` for each table, only so that a Restore can recognise a zip of another build that has the same migration and the same `EXPORT_FORMAT`.
+- Places: `src/features/backup/core/restore-check-unit.ts:6,32-39`, and `:116` (`other-build`); `src/features/backup/core/export-format.ts:29-30` (manifest fields), `:143-159` (`sameNames`, `tableOfOtherBuild`), `:193` (`...layoutOf(table)` in `manifestFile`); `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts:107,135,142`; `docs/architecture/export-backup-and-restore.md:36`; `test/restore-check-variants.ts:138`.
+- Proof: With one build both sides come from the same `BACKUP_TABLES`, so they are always equal. Nothing else reads the two manifest fields. Without the check, `lineVerdict` (`restore-registry.ts:204-207`) still refuses each record with `unknown-column` or `missing-column`, and `readManifest` still refuses another migration and another format. Added in b18827cf: "name each table's columns in the Export manifest and refuse a zip of another build".
+- Keep: `layoutOf` and `buildLayout`, because the Daily copy hashes them (`daily-copy-rules.ts:17`).
+- What he loses: one early, clearer refusal. A zip whose layout differs only in a table without rows would be accepted, which does no harm.
+- Needs a step first: take a fresh Export after the change if the manifest or `EXPORT_FORMAT` changes.
+
+### Y11-6 Second executor check on a bot answer
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR` answers `unsupported-task` for a callback task that does not belong to the bot. No such task exists. The origin goes back to the first bot callback (5cc6509f); no older build that needed it was found, so this is a dead second check.
+- Places: `src/features/ai/core/bot-answer.ts:46` (only the first half of the condition) and the import at `:4`.
+- Proof: The route gets its task from `callbackTaskOf` (`callback-credential.ts`), which matches `callback_hash`. Only `startBotTask` and the bot's resend (`credentialRenewed`) write a hash, both for bot tasks. The other caller of `insertTask` (`ai-tasks.ts:61`) writes `callbackHash: null`.
+- Keep: `kind === null` and the answer `unsupported`. An `x_intake` task has a credential and can be posted to this route.
+- Needs a step first: none
+
+### Y11-7 Resets of columns that are already empty in the AI task moves
+- Kind: removal
+- What / which older thing it serves: Moves that clear columns which their own `from` state never fills. They come from the time when the writes had no state condition of this kind (90b752c2, carried on by e4b4e0c3 and 37d4adba).
+- Places: `src/core/ai-tasks/ai-task-lifecycle.ts:184-185` (`refusal: null, status: null` in `completedAiTask`), `:150` (`status: null` in `abandonedBotTasks`), `:124` (`result: null` in `reportedAiTask`).
+- Proof: `complete` and `abandon` move only from `running`. `refusal` and `status` are set only by moves to `reported` or `failed`, and no move in `MOVES` leads back to `running`; `NewTask` in `ai-task-writes.ts` cannot set them either. `report` moves only from `UNANSWERED`, and `result` is set only together with `answeredAt` (`answeredAiTask`).
+- Keep: `result: null` in `completedAiTask`, `abandonedBotTasks` and `failed`, because these also end answered tasks.
+- Needs a step first: none
+
+### Y11-8 Test name that speaks of the old "failed, gave up" state
+- Kind: removal (words only)
+- What / which older thing it serves: The name says "while a failed run that gave up holds the library". A run that gave up has been `paused` since the stage of a Restore moved into its state (b18827cf); before, it was `failed` with the failure `gave-up` (see 5de583c0).
+- Places: `test/restoring.test.ts:115`
+- Proof: The test itself stages `"paused"` (`:118`), and `RESTORE_REFUSALS` has no `gave-up`. The behaviour it tests is current; only the words are old.
+- Needs a step first: none
+
+### Y11-9 Heredoc forms in the bot text test that no bot text uses
+- Kind: unsure
+- What / which older thing it serves: The patterns also accept the placeholder `<hex>` without a digit and a call without `~/threadsift/`. No older bot text with these forms was traced, so this may be plain tolerance.
+- Places: `test/bot-skills.test.ts:30` (`[12]?`), `:33` (`(?:~\/threadsift\/)?` and `[12]?`)
+- Proof: The files in `DOC_PATHS` hold two heredocs, `bot/skills/threadsift/SKILL.md:22` and `:29`. Both use `~/threadsift/threadsift.sh` and `<hex1>` or `<hex2>`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/restore-check.ts` `other-release` in the check phase: it refuses a zip whose migration is not the running one, and nothing later could refuse it safely. Only the repeat (Y11-1) goes.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:227` `ABANDONED_AFTER_MS`: an Instance that was off for a day can still hold an answered or bot task, and the sweep ends it.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:126` `coalesce(sentAt, now)`: the bot can report an error before the send is recorded, and `bot-verify-wait.ts` and the release wake read `sentAt`.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:82` keeps the refusal of a `reported` task: a bot error that is given up later keeps its reason today.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:143` `keeping`: leaving the Grok Bot as Provider keeps its X link tasks; replacing its address or key drops them all.
+- `src/features/item/core/thread-generation.ts` `DigestRule` `stored` / `current`: two readings of a Digest that several current modules choose between, not an old form.
+- `test/bot-release-wake.test.ts` and `wakeBotForRelease`: this is the normal update of the bot. Roadmap item 3 only replaces its sample task with a ping.
+- `web/src/bot-setup/bot-setup-text.ts:48` "An earlier token keeps working": several tokens can live at once today.
+- `src/targets/node/slotted-cli.ts:109` `config.model ?? recommendation?.model`: `custom` may set only an effort today (`CliPreferenceSchema`).
+- `web/src/access/use-log-reset.ts:82` `activateWithinMs === null`: a configured reset code has no time limit; `issuedAt === null` means every live code was used.
+- `web/src/settings/restore-upload.ts:50` match `unknown`: an upload that another browser started.
+- `src/core/contract/share-address.ts` `saved`, `refreshed`, `link`, `notice`: the share route writes all four today.
+- `src/core/contract/import-list.ts` `permalink`, relative links, the byte order mark and the Netscape header: forms of files that Reddit and browsers export today.
+- `src/features/backup/core/restore-cell-schemas.ts` and `restore-item-cells.ts`: bounds that refuse a hostile or damaged zip; none accepts an older form.
+- `tools/screenshots/session.ts:24-27`: the full cache and the pending choices are two current entries of the browser storage.
+- `.github/workflows/gate.yml:282-287` "Look up the image of this commit": a repeated run of the same commit, not an older build.
+- `test/node-job-loop.test.ts:117` "the last process": a restart of the same build.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/restoring.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-lifecycle.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-skills.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-generation.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/age-groups.ts`: read
+- `~/.cache/threadsift-compat/src/tools/screenshots/session.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/pressed-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-context.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/extension-files.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/FileButton.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/guides/x-api-token.md`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/main.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/gate.yml`: read
+- `~/.cache/threadsift-compat/src/test/bot-release-wake.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/access/use-log-reset.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-job-loop.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/own-answers.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/share-address.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiNotes.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-service-trouble.ts`: read
+- `~/.cache/threadsift-compat/src/test/exported-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/media-writes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts`: read
+- `~/.cache/threadsift-compat/src/test/route-state.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/tidying-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/import-list.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/PrimaryNav.tsx`: read
+- `~/.cache/threadsift-compat/src/smoke/worker-server.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-dropped.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Masthead.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts`: read

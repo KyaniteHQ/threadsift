@@ -1,0 +1,170 @@
+# Y17
+
+### Y17-1 Named import cursor (`import` of a batch, table `imports`, `GET /api/imports/{name}`)
+- Kind: removal
+- What / which older thing it serves: a caller stores a cursor of its own under a name together with a batch. It served the old bookmark sync of the Grok Bot and the former Import screen of the web app.
+- Places: `src/features/backup/core/backup-tables.ts:151-156` (`imports`); `test/batch.test.ts:6`, `:19` (half of the title), `:25-32`, `:37-51`, `:77`, `:84`, `:161-190`, `:205`, `:218`. Outside the share: `src/core/schema/import-tables.ts:7` (`imports`), `src/core/contract/import-contract.ts` (`GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `StoredCursorSchema`, `ImportStateSchema`, `ImportNameSchema` with its refusal of the reserved name), `src/core/contract/batch-wire.ts:17`, `:21` (`"import"`), `:33`, `src/features/paste/core/import-cursor.ts`, `src/features/paste/core/batch-paste.ts:266-288`, `src/features/paste/http/import-route.ts`, `src/features/paste/http/batch-routes.ts:41` (text), `:62`, `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`, `migrations/0000_library.sql:289` and its three `library_changes_imports_*` triggers (`:1163-1173`), `docs/architecture/export-backup-and-restore.md:44` ("the import cursor"), cases in `test/restoring.test.ts`, `test/token-budget.test.ts`, `test/token-scopes.test.ts`, `test/waiting-links.test.ts`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: no client of today's build sends `import` or reads `/api/imports/{name}`. The web app posts only links (`web/src/paste/batch-api.ts:23`). The bot's batch body is `{"links": ...}` only (`bot/scripts/threadsift.sh:237`), and its bookmark run uses the separate table `bookmark_window` at `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`). The Extension and `skills/threadsift-api/SKILL.md` name neither. Commit 623d12bd says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but d912940c had already removed `body["import"]` from the bot script. The only remaining sign of a use is the text of the batch route in the public API document, which an agent could follow to write a cursor; the route that reads it back is not in that document (`served-document.ts:84-89` lists only `/api/v1/`).
+- Stays: `bookmark_window`, `BookmarkWindowSchema` and the routes at `x-bookmarks-marker`.
+- Needs a step first: update the Grok Bot, and check that no script of the owner sends `import`. The table leaves the Export, so make a new Export after the change.
+
+### Y17-2 `'reddit'` as a source of a stored comment
+- Kind: removal
+- What / which older thing it serves: the CHECK of `thread_comments` still admits comments of Reddit threads, which builds before 1a54df54 stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), reached through `src/features/backup/core/backup-tables.ts:36-57`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the sister CHECK on `threads` allows only `'x'` (`thread-tables.ts:33`), and only the X readers build a thread. Migration `0002_one_digest.sql:153` deletes the Reddit comments but rebuilds only `threads` (`:163-177`), so the wider CHECK stayed on the other table. A narrower CHECK refuses such a row afterwards.
+- Needs a step first: none beyond the migrations the owner runs anyway (0002 deletes the rows); part of the new baseline.
+
+### Y17-3 Conditions `threadComments.source = 'x'` that are always true
+- Kind: removal
+- What / which older thing it serves: they kept the comments of Reddit threads out of the X check and out of the removal of X replies.
+- Places: `src/features/x/core/x-check-ids.ts:12` (the ids that `x-check-step.ts:105` uploads), `src/features/x/core/x-check-locate.ts:86`, `src/features/item/core/thread-removal.ts:40`.
+- Proof: as in Y17-2, every row of `thread_comments` belongs to an X Item. The condition `kind = 'comment'` beside them is needed, because the row "more" has no post id.
+- Needs a step first: same as Y17-2.
+
+### Y17-4 Column `source` of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: it told a Reddit thread from an X thread. Today it holds one value.
+- Places: `src/features/backup/core/backup-tables.ts:36`, `:41`; `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/features/item/core/thread-store.ts:90`, `:108` and `Owner.source` (`:45`, `:52`, `:62`); `items_id_source` (`src/core/schema/item-tables.ts:72`); `THREAD_SOURCES`, `ThreadSource`.
+- Proof: no query reads the column except the three conditions of Y17-3. What it still does: with the foreign key on (`item_id`, `source`) and the CHECK, the database refuses a thread under an Item that is not from X, for example from a forged Restore zip. Whether that refusal is wanted enough to keep a column for it is the open question. Without it, a plain foreign key on `item_id` is enough, and `items_id_source` has no user left.
+- Needs a step first: Y17-2; changes the Export layout.
+
+### Y17-5 Comments of a source other than X in the Reader
+- Kind: removal
+- What / which older thing it serves: the head line `u/<author>` of a saved Reddit comment.
+- Places: found from the comment tests of the share: `web/src/reader/KeptComment.tsx:95`, `:103-107` (`source !== "x"`, `cm-author`, `handleOf`) and its `source` prop; `.cm-author` in `web/src/reader/reader.css:534`. `handleOf` itself stays, because `kept-strip.ts` and `item-note.ts` use it.
+- Proof: comments come only from X threads (Y17-2), so `source` is always `"x"` here.
+- Needs a step first: same as Y17-2.
+
+### Y17-6 A comment without an author
+- Kind: removal
+- What / which older thing it serves: a deleted Reddit author, stored as null.
+- Places: `src/core/contract/comment-node.ts` (`author: z.string().nullable()` of the kind `comment`), `web/src/reader/KeptComment.tsx:95` (`comment.author !== null`), `src/features/item-note/core/item-note.ts` `commentLines` (`handle === ""`), fixture `test/comment-view.test.ts:127` (`author: null`).
+- Proof: every comment node gets `entry.author`, a string (`src/features/source/core/thread-parse.ts`, `ReplyEntry`), and an X reply always has one (`author: XHandle`, `src/core/contract/x-wire.ts`). Only the row "more" has a null author (`thread-rows.ts` `moreNode`), and it becomes a node without that field. The column must stay nullable for it, so `nodeOf` needs a check or an exact row type. Restore has no cell rule for `thread_comments`, so add one that refuses a comment without an author; otherwise a forged zip would make the answer fail.
+- Needs a step first: same as Y17-2.
+
+### Y17-7 A row "more" below a parent
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more" entries, which stood below a comment.
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`), under test in `test/comment-view.test.ts`.
+- Proof: the only producer is `moreNode`, with `parentId: null` and `depth: 0` (`src/features/source/core/thread-rows.ts:14-30`), appended once at the end of an X thread. The second half of the condition came with the Reddit threads (cc67dbce) and cannot be reached. `kind === "more"` alone is enough.
+- Needs a step first: same as Y17-2.
+
+### Y17-8 Parent that is missing from the list of nodes
+- Kind: removal
+- What / which older thing it serves: a dead fallback: a reply whose parent is not in the list is shown at the top level.
+- Places: `web/src/reader/use-comment-pages.ts:18-19` (`parentOf`, `positions.has(node.parentId)`), used at `:24`, `:30`, `:48`, `:85`.
+- Proof: the server never sends such a node. `visibleNodes` puts a stub with the id of the parent before the first reply whose parent is not shown (`src/core/contract/comment-view.ts`, reason `not-saved`), and shown ancestors are in the list themselves. So `positions.has` is always true for a parent that is not null, and `node.parentId` does the same. The stub is older (02cf270d, 18 November) than this check (72853412, 1 December).
+- Needs a step first: none
+
+### Y17-9 Names of a database and a bucket that differ from the Worker's
+- Kind: unsure
+- What / which older thing it serves: a Worker that was first deployed with names from a Wrangler file or from `cloudflare.names.json`, before b51bfc0e named every resource after its Worker.
+- Places: `docs/guides/self-hosting.md:234` (whole paragraph); `cloudflare.config.ts:20-21` (`THREADSIFT_DATABASE`, `THREADSIFT_BUCKET`); `test/cloudflare-config.test.ts:64-69`, `:73-74`.
+- Proof: a first deploy of today's build always names them `<Worker>` and `<Worker>-files`. b51bfc0e added the two variables in place of the names file and used them in its steps for moving an older copy; the test calls them "old-library" and "old-files". Against a removal: an owner who renames the Worker today, or who moves the library to another D1 database by hand, also needs them, and nothing else covers that.
+- Needs a step first: read the names under **Bindings** of the owner's Worker. If they differ, move the library with Export and Restore into an Instance with the standard names before the variables go. Otherwise the next deploy starts with an empty library.
+
+### Y17-10 Restore of a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: zips that a build before 71e9f1fc made.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change" to "deploy the new release to the same Worker."
+- Proof: the sentences only tell how to start the image `sha-0bc2eac...` and let a later start convert the library. With one baseline no start converts it. The sentence before them (same database, restore first and update afterwards) explains a refusal of today's Restore and stays.
+- Needs a step first: restore any old zip that is still wanted, convert it and make a new Export.
+
+### Y17-11 Daily copy starts again after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: no particular build. The layout of a copy is stored, so that a copy of an older database does not count as the good one of today.
+- Places: `docs/guides/self-hosting.md:147` (last sentence); `src/features/backup/core/daily-copy-rules.ts:16` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:75`; `copy_layout` in `src/core/schema/export-tables.ts:22`, `:44`.
+- Proof: within one build the layout is a constant, so the comparison separates only copies of different builds. But `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112-117`) writes `""` into the same column to say that a copy is outdated, and `daily-copy-status.ts:44` and the comparison in `daily-copy.ts:75` read that after a Restore. This mark is current behaviour and needs a column or a state of its own.
+- What he loses: after an update that changes the database, up to a day passes in which the newest copy cannot be restored into the running build.
+- Needs a step first: none
+
+### Y17-12 Version tag `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: the tag told `v2` values from the unbound `v1` values, which d912940c stopped reading.
+- Places: `src/core/kernel/sealed-secret.ts` (`SEAL_TAG`, its check in `partsOf`, its use in `seal`); `test/sealed-secret.test.ts:54`, `:61` (`"v0"`), and `tag` in `:58-65`.
+- Proof: one tag exists, and every value gets it. Without it AES-GCM still refuses a `v1` value, because its additional data differ (`boundTo`), and `partsOf` still refuses a wrong number of parts.
+- What he loses: a mark to tell a later sealing format from this one.
+- Needs a step first: save every secret again in Settings after the change, or keep the tag.
+
+### Y17-13 CHECK of `attempt_supplied` inside the column type
+- Kind: removal
+- What / which older thing it serves: the form that `ALTER TABLE ... ADD` needs. Migration 0015 of b18827cf added the column to an existing table, and the schema had to produce the same text.
+- Places: `src/core/schema/job-tables.ts:5` (`customType`), `:30-33` (`attemptSuppliedColumn`), `:60`. The same pattern outside the share: `item-tables.ts:22`, `:30`; `export-tables.ts:20`; `ai-settings-tables.ts:46`; `digest-tables.ts:17` (there only the CHECK in `dataType`; the conversion of the JSON stays).
+- Proof: `git grep attempt_supplied b18827cf -- 'migrations/*.sql'` shows the `ALTER TABLE jobs ADD`. In a baseline that creates the table at once, `integer("attempt_supplied")` and a `check(...)` beside `jobs_values_check` say the same. The rule itself (only a Digest job holds the value) stays.
+- Needs a step first: part of the new baseline, because it changes the text of the table.
+
+### Y17-14 `revokeTokens` may be absent in a reset of the owner key
+- Kind: unsure
+- What / which older thing it serves: a caller that does not know the field, which 15e9d695 added to an existing route.
+- Places: `web/src/data/access-api.ts:99-100` always sends it. `src/core/contract/access-wire.ts:43-48` (`optional`, "Defaults to false"), `src/features/access/http/access-routes.ts:145` (`?? false`), `test/owner-key-reset.test.ts:22`, `:50` (optional parameter).
+- Proof: both reset forms send a boolean (`use-configured-reset.ts:59`, `use-log-reset.ts:82`), and the route is not in the public API document. Open: whether a hand-written call may rely on the default.
+- Needs a step first: none
+
+### Y17-15 `fill: true` and a list as `content` in the batch test
+- Kind: removal
+- What / which older thing it serves: two request fields of the Reddit time: `fill` asked for the text from an archive, and `content` as a list held the parts of a Reddit thread. 1a54df54 removed both forms.
+- Places: `test/batch.test.ts:197-198`.
+- Proof: nothing in `src`, `web`, `extension`, `bot` or `skills` has a field `fill`. An entry of a batch knows only `url` and `digest` (`src/core/contract/batch-wire.ts`, `z.strictObject`), so both lines test only that an unknown field is refused. One entry with any unknown field keeps that proof.
+- Needs a step first: none
+
+### Y17-16 Test that `folded` may not be null
+- Kind: unsure
+- What / which older thing it serves: d912940c added it when it made the folded text of a search part required.
+- Places: `test/search-chunks.test.ts:47` (first half of the title), `:51` (`string | null`), `:59`.
+- Proof: it repeats the plain NOT NULL of one column, and no current write sends null. It tests a refusal, so it may stay. The rest of the test (the text never changes, and the search reads `folded`) is current.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/data/access-api.ts:69` (`"activateWithinMs" in body`): a configured code typed into the log form gives a key without a time limit (`owner-keys.ts` `resetKeyAnswer`).
+- `web/src/data/access-api.ts:82` (`noContentAnswer`): a proxy's sign-in page can answer 200.
+- `web/src/data/access-api.ts:124`, `:165`, `:171` (tolerated 401, 409, 404): a second tab signed out, or changed or revoked the tokens.
+- `extension/entrypoints/background.ts:14` (`onInstalled`): an update or a reload can stop the worker in the middle of a Save and leave access to a host that is not stored (12ade1e9).
+- `web/src/settings/PasskeyPart.tsx:65` (`origin`): the Instance moved to another address.
+- `docs/guides/self-hosting.md:179` (deploy without `--force`): the button's form offers that command, and the owner has to change it.
+- `docs/guides/self-hosting.md:242` (copy without an update workflow): the button made a copy without workflow files on 2026-11-19 (3454599e). It is not about the age of the copy.
+- `docs/guides/self-hosting.md:169` (copies made before a move): a move of the same build.
+- `src/core/schema/job-tables.ts:81` (`jobs_by_item`): the deletion of an Item finds its finished jobs through it; the unique index holds open jobs only.
+- `src/core/schema/job-tables.ts:95-97` (three cursors): `items/`, `objects/` and the table of restored files are three current places.
+- `src/core/schema/job-tables.ts:58` (`stale_requeues`): the Digest job counts its own repeats with it.
+- `src/features/backup/core/backup-tables.ts:29` (`item_aliases`): a short link still stands beside its Item.
+- `src/features/item/core/thread-selection.ts:68`, `:73` (`body` not null): an eligible comment always has a body, but the column is nullable for dropped ones, the type needs the check, and Restore has no rule for it.
+- `src/features/item/core/thread-selection.ts:88-95` (other generations): a refresh keeps the thread of the last Digest until the new Digest is stored.
+- `test/comment-view.test.ts:166` (`"older"`): a Digest of an earlier text of the same Item.
+- `test/comment-view.test.ts:142` (parent that was not saved): an X answer can lack the parent of a reply.
+- `src/core/x-verifications/x-verification-rows.ts:47` (`revision: null`): a job that ends before it read a revision.
+- `src/features/x/core/x-check-step.ts:138` (`jobId === null`): a run that is claimed and has no job at X yet.
+- `test/route-auth.test.ts:43` ("documents the result route once"): the wording since the first version of the test (5cc6509f), and its assertion checks a current route.
+- `tools/extension-store-tags.ts:35` (`supersedingTag`): an older release run that is started again must not upload over a newer one.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-tags.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-step.ts`: read
+- `~/.cache/threadsift-compat/src/test/sealed-secret.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts`: read
+- `~/.cache/threadsift-compat/src/docs/guides/self-hosting.md`: read
+- `~/.cache/threadsift-compat/src/test/comment-view.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-selection.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PlainSelect.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/page-answer.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-comment-pages.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/x-live-thread.json`: read
+- `~/.cache/threadsift-compat/src/test/deleting-page.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/PasskeyPart.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/data/access-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/RowMatch.tsx`: read
+- `~/.cache/threadsift-compat/src/test/search-chunks.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/route-auth.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/held-activation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/background.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidying.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-input.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/ResetParts.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-library-paste.ts`: read

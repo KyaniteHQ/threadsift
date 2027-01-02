@@ -1,0 +1,150 @@
+# Finder 13, share Y14
+
+### Y14-1 Lookup of Items under older YouTube addresses
+- Kind: removal
+- What / which older thing it serves: a saved link is looked up not only under its own key but also under other stored ways to write a YouTube address (`m.youtube.com/watch?…`, `youtube.com/watch?…&t=…`). This serves Items stored before commit 72853412 (1 December 2026) changed the YouTube key, and to a small degree before 8e9fe1cb (29 December, `?t=1&?v=`).
+- Places:
+  - In my share: `test/item-list-order.test.ts:122-142` ("hold the next Item that an address names when the first is deleted…"). It stores `https://m.youtube.com/watch?v=abc123` and the same with `&z=1`, two keys that today's code never writes.
+  - `src/core/contract/share-addresses.ts:63-80` `storedAddressPaths`
+  - `src/core/kernel/link-naming.ts:22-99`: `storedAddressesRead`, `storedAddresses`, `matchingAddresses` (the range condition on `path || '?'` and the second `parseLink(key)`), `addressesOf`, `storedLink`. Also `addresses` in `Naming` and `namingOf` (`:12-14`, `:101-113`) and `firstStored` (`:130-132`).
+  - Callers that then use `parseLink` and one exact key: `src/features/paste/core/links-held.ts:21`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63,95`.
+  - `src/features/item/core/captured-page.ts:43`: the second half `|| identity === parseLink(key).normalizedUrl` accepts a page for an Item with an old key.
+  - `test/kernel-reads.test.ts:238-277`, `docs/architecture/speed.md:35` ("passes every stored spelling of the address, best first").
+- Proof:
+  - The message of 72853412 states the purpose: "When only older spellings exist, reuse the lowest matching Item id… Keep stored keys and aliases intact so Restore preserves… existing duplicates."
+  - Every key that today's build gives a new Item comes from `parseLink(...).normalizedUrl`. I ran `parseLink` on 114,688 YouTube addresses (7 hosts, 8 paths, every mix of 11 query parts): applying it to its own result changed none. So a stored key always equals the key of the address that names it, and the exact comparison finds it.
+  - `items.normalized_url` is unique, so one address then names at most one Item, and the "next Item" of the test cannot exist.
+  - Keep the exact lookup, the Short-link aliases (`aliasedItemsRead`, kind `alias`) and `youtubeAddress`. All three serve today's Pastes.
+- Needs a step first: yes. In each Instance, rewrite every `items.normalized_url` with a YouTube host (`youtube.com`, `m.`, `music.`, `youtu.be`, `youtube-nocookie.com`) to `parseLink(key).normalizedUrl`. Where two Items get the same key, decide which one stays, because the column is unique. Without this, pasting such a link again makes a second Item, and the address filter does not find the old one. Make a fresh Export afterwards, because an older Export brings the old keys back.
+
+### Y14-2 `kindForBot`: `tidy` is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the skill of the released bot (`bot-v24`) does not know the kind `tidy`, so the Instance sends the name of a kind that no longer exists.
+- Places: `src/features/ai/core/bot-task-send.ts:10,62`; `src/features/ai/core/bot-task-kinds.ts:25-27`; `src/features/ai/core/ai-task-read.ts:7,39`; the kind list in `bot/skills/threadsift/SKILL.md:61`. `bot/VERSION:1` rises with the release.
+- Proof: no task of today's build has the kind `proposals`, and `migrations/0002_one_digest.sql:97` deletes the old ones. The name lives only in the skill's list. Roadmap item 3 plans the same removal.
+- Needs a step first: yes. Add `tidy` to the skill, release the bot, and update the owner's Grok Bot to that release. Until then today's bot needs the renaming.
+
+### Y14-3 Check for an unreadable context before a bot task is sent
+- Kind: removal
+- What / which older thing it serves: `webhookBodyOf` parses the task's `context` again and fails the send as `refused` when it does not parse. It is left over from the webhook body that carried the instructions, and could only matter for a context that another build stored.
+- Places: `src/features/ai/core/bot-task-send.ts:54-67` (`webhookBodyOf`, the `describe` check at `:58` and the `null` result), `:72,78` (parameter `kind`), `:88` (`body === null`). Callers pass `kind` only for this: `src/features/ai/core/bot-step.ts:42`, `src/features/ai/core/bot-verify-task.ts:26`. `context` in `SentTask` (`src/features/ai/core/ai-kind-types.ts:74`) goes too.
+- Proof: the result of `describe` is thrown away; only `null` counts. There are three ways to reach the send, and none can give `null`:
+  - New task: the context was just written by `JSON.stringify` from a value of the same schema's type (`bot-task-kind.ts:30-35`).
+  - Resend: `botStep` has already run `guardHolds(kind.current(context))`, and `current` gives `sql\`0\`` for a context that does not parse (`bot-task-kind.ts:19-28`, `bot-step.ts:151-156`). An old context ends there.
+  - Verify and wake: `taskAnswering(...).describe` ignores the context and never gives `null`.
+  - Commit f2fc4bc3 took instructions, input and schema out of the webhook body; the call to `describe` stayed.
+- Needs a step first: none. `describe` itself stays for `GET` of the task (`ai-task-read.ts:32`), and the key `refused` stays in `REFUSAL_OF_RESULT`, because `postToGrokBot` gives it.
+
+### Y14-4 Clearing the answer of AI tasks that have already ended
+- Kind: removal
+- What / which older thing it serves: `sentRepliesCleared` also rewrites ended Digest tasks and sets their `result` to null. Until commit d33f7b97 (30 December 2026) a completed task kept its answer.
+- Places: `src/core/ai-tasks/ai-task-text.ts:28` (`result: case when ENDED then null…`) and the import of `ENDED` at `:6`; `src/core/ai-tasks/ai-task-state.ts:28` `ENDED`, which nothing else uses. The condition at `:30` can name `UNANSWERED` rows only. `test/ai-task-texts.test.ts:13,66-67,70-75` builds ended tasks with `result: "words"`, which no code writes for an Item's Digest.
+- Proof:
+  - Every move to `done` or `failed` of a task with a job sets `inputs` to `""`, `context` to null and `result` to null (`ai-task-lifecycle.ts:69-85,150,181-187`; `charge` starts from `reported`, which already has no result).
+  - Only `answerWithoutJob` ends with a result. Its tasks have no `itemId` (`bot-task-start.ts:40`), so the condition on the Item never matches them.
+  - For all other rows the expression writes back the value they have. In an answered open task, `inputs` is already empty.
+- Needs a step first: yes, once in each Instance: `update ai_tasks set inputs = '', context = null, result = null where state in ('done', 'failed') and item_id is not null`. Otherwise an older ended task can keep words of a reply that X later reports gone.
+
+### Y14-5 Rest of `sentRepliesCleared`
+- Kind: unsure
+- What / which older thing it serves: without Y14-4 the function may have almost no work left, because `supersededTasks` runs just before it in the same batch.
+- Places: `src/core/ai-tasks/ai-task-text.ts:16-31`; `src/features/x/core/x-derived-withdraw.ts:26-30`; `test/ai-task-texts.test.ts`.
+- Proof: `supersededTasks(db, holdsSentReply(...))` already ends and empties every unanswered task that holds the reply. What is left are unanswered tasks of an older `generation` that do not hold the reply by its id. I did not establish whether emptying those protects anything.
+- Needs a step first: the one of Y14-4.
+
+### Y14-6 Two lists only to keep the order of the fetch results
+- Kind: removal
+- What / which older thing it serves: `GUARD_FAILURES` is split into a leading and a trailing list so that the `fetch` enum in the OpenAPI document keeps the order it had before commit a399794a.
+- Places: `src/core/contract/fetch-results.ts:1-10`: `LEADING_GUARD_FAILURES`, `TRAILING_GUARD_FAILURES` and their use in `FETCH_FAILURES`. One list `GUARD_FAILURES`, spread into `FETCH_FAILURES`, is enough.
+- Proof: the commit says so: "two lists only so that `FETCH_FAILURES` keeps `redirect-stopped` and `unresolved` between them: the order of the served `FETCH_RESULTS` enum in the OpenAPI document stays the same". `unresolved` no longer exists. `FETCH_RESULTS` is used only as a set of allowed words (`item-wire.ts:55`, `item-tables.ts:57`), never by position. All words stay.
+- Needs a step first: none
+
+### Y14-7 `topicColor` handles negative Topic ids
+- Kind: removal
+- What / which older thing it serves: a dead fallback, not linked to an older version. `((id % 8) + 8) % 8` differs from `id % 8` only for a negative id.
+- Places: `src/core/contract/topic-color.ts:15`
+- Proof: both callers pass `topics.id` (`catalog-tables.ts:12`, `digest-stored.ts:111`), which is `INTEGER PRIMARY KEY AUTOINCREMENT` and never set by hand. Restore refuses a primary key below 1 (`restore-cells.ts:41`).
+- Needs a step first: none
+
+### Y14-8 Second removal of duplicates in `openOperationsCell`
+- Kind: removal
+- What / which older thing it serves: a dead second check. The names of the open jobs are made unique although the query has already done it.
+- Places: `src/core/contract/open-work.ts:32`, the `new Set(...)`. The sort can stay: it gives the cell one fixed order.
+- Proof: the only caller is the Export (`export-record-line.ts:17,32`), and the cell comes from `group_concat(distinct …)` in `openItemJobKinds` (`src/core/jobs/job-rows.ts:69`). Both came in the same commit 49a5577f. The check for duplicates in `OpenOperationsSchema` (`open-work.ts:28`) refuses a forged Export and stays.
+- Needs a step first: none
+
+### Y14-9 `revokeTokens` may be left out of a reset
+- Kind: unsure
+- What / which older thing it serves: an optional request field with the default false. It was added to an existing reset route by commit 15e9d695, so a caller from before that commit would have left it out.
+- Places: `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`); `src/core/contract/access-wire.ts:43-48` (`optional()`, "Defaults to false."); `test/owner-key-reset.test.ts:22,50`, where the argument is optional.
+- Proof: the only client, the web app, always sends it (`web/src/data/access-api.ts:99-100`, `use-log-reset.ts:82`, `use-configured-reset.ts:59`). Only tests leave it out. The commit does not say that the default is for older callers, and the owner may call the route by hand, so this is not proven.
+- Needs a step first: none
+
+### Y14-10 `dailyBudget` may be left out when a token is made
+- Kind: unsure
+- What / which older thing it serves: the same pattern. The budget came to an existing route with commit c7e750ab, and the server fills in 200 when the field is missing.
+- Places: `src/features/access/http/access-routes.ts:177-179`; `src/core/contract/access-wire.ts` `CreateTokenRequestSchema` (`optional()`); `src/features/access/core/tokens.ts:75` (`= DEFAULT_TOKEN_BUDGET`); the sentence "it defaults to" in `src/features/access/http/access-contract.ts:191`.
+- Proof: the web app always sends a number or null (`web/src/data/access-api.ts:144-146`), and so does `tools/extension-save-target.ts:142`. Only tests leave it out. The default is documented, and no source calls it support for older callers. `DEFAULT_TOKEN_BUDGET` itself stays, because the form shows it.
+- Needs a step first: none
+
+## Looked old but stays
+- `web/src/settings/restore-api.ts:27` (`code === undefined`): every refusal the web app handles has a code, but `RestoreErrorSchema` also describes the 400 for an invalid id, which has none.
+- `src/features/ai/core/bot-task-send.ts:58` and `bot-step.ts` `task.context ?? ""`: a Verify task has a null context today. The one in `bot-task-send.ts` goes with Y14-3.
+- `src/core/contract/highlights-page-wire.ts:25` (optional `counts`): only the first page carries counts.
+- `src/core/contract/batch-wire.ts:21,29` (optional `field` and `code`): an error can concern the whole body, and a refused host has no code.
+- `src/core/contract/error-wire.ts:39-48` (optional `code` and `scope`): many current refusals carry neither.
+- `src/core/contract/open-work.ts:21-29` (`OpenOperationsSchema`): Restore refuses a forged cell with it.
+- `src/features/backup/core/restore-digest-cells.ts` and `export-refused-records.ts`: they refuse or count invalid records and read no older form.
+- `src/features/ai/core/ai-run.ts:23` (`recommendation === undefined`): the installed Claude Code or Codex can lack the recommended model.
+- `docs/guides/providers.md:41,60` (Opus 4.6, Sonnet 4.6, npm 12, aliases when the program gives no list): about outside programs, not older builds of Threadsift.
+- `test/codex-pictures.test.ts` (folder `older`, login texts): pictures of other Codex runs, and what the Codex CLI prints.
+- `tools/extension-store-error.ts` (three error forms): the Chrome Web Store, Google's token address and Mozilla's store answer differently today.
+- `extension/store-public-key.pem`: read by `tools/extension-files.ts:38` for the signed Chrome upload.
+- `web/src/base/use-form.ts:104` (`within === undefined`): `BudgetEdit.tsx:48` and `TokenRow.tsx:61` pass no element.
+- `web/src/data/database-context.ts:32` (`?.viewer`): pages without a Library, such as sign-in, have no context.
+- `test/session-first-read.test.ts` ("before", "after"): a Restore in a second tab and a clock that was set back, both current races.
+- `test-worker/migrate.test.ts`: tests the migration runner and also holds with one baseline.
+- `src/core/contract/setup-code.ts` (status `short`): the container refuses to start with a short code, but a Worker starts and shows it.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts: read
+- ~/.cache/threadsift-compat/src/extension/store-public-key.pem: read
+- ~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/markdown-escape.ts: read
+- ~/.cache/threadsift-compat/src/src/http/item-view.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/settings-section.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/log-recovery.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryPaste.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts: read
+- ~/.cache/threadsift-compat/src/test-worker/migrate.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-store-error.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LoadingLibrary.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-refused-records.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-run.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/open-work.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts: read
+- ~/.cache/threadsift-compat/src/test/hook-page.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/passkey-site.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderOriginal.tsx: read
+- ~/.cache/threadsift-compat/src/CLA.md: read
+- ~/.cache/threadsift-compat/src/test/session-first-read.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/database-context.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-form.ts: read
+- ~/.cache/threadsift-compat/src/test/item-polling.test.ts: read
+- ~/.cache/threadsift-compat/src/test/codex-pictures.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts: read
+- ~/.cache/threadsift-compat/src/bot/VERSION: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-path.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/providers.md: read
+- ~/.cache/threadsift-compat/src/test/item-list-order.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts: read

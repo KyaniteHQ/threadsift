@@ -1,0 +1,129 @@
+# Y09
+
+### Y09-1 `storedLook` replaces a stored Look value it does not know by the default
+- Kind: removal
+- What / which older thing it serves: a row of `instance_look` whose value today's enums no longer hold: the Styles `library`, `broadsheet`, `workbench` (before #1140) and `ink`, `reading-room` (before #1145). The separate reader `storedLook` exists only for this.
+- Places: `src/core/contract/look-contract.ts:55-64` (the branch is line 61); its one caller `src/features/access/core/instance-look.ts:3,11-13`. `LOOK_SETTINGS[...].default` itself stays, the web app uses the defaults.
+- Proof: The only product writers of `instance_look` are `initializedLook` and `writeLook` (`instance-look.ts:23,34`). Both are reached only through routes that parse the body with `LookValuesSchema`, a partial strict object of the same enums (`src/features/access/http/look-routes.ts:29,38`), so today's build can never store a value that fails the parse. A Restore does not write the table (`instance_look: "destination-owns"`, `test/backup-tables.test.ts:34`). The commit message of 5218ebc4 gives the reason: "The stored rows of removed values stay in the database, so an earlier release shows its own look again after a rollback." No test covers the branch. Afterwards the server can read the rows with a strict parse, which refuses a corrupt value, or with `knownLook`, which drops it. With `knownLook`, a browser's first read fills the missing key again through `/initialize`.
+- Needs a step first: in every Instance, delete the rows of `instance_look` with a `style` outside marker, desk, field, gallery, and the rows with a key outside theme, style, images, width (`font`, `accent`, `density`, `hyphenation`, `justify`). No migration deletes them. With a strict parse, a leftover Style row makes the Look read fail.
+
+### Y09-2 `revokeTokens` is optional on the owner key reset
+- Kind: removal
+- What / which older thing it serves: a caller of `POST /api/owner-key/reset` that does not send the field. It was added as an optional field to an existing route (15e9d695, #927).
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false"), `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`). Tests that leave it out: `test/owner-key-reset.test.ts:22,50,63` (optional parameters and "by default" in the title), `test/passkeys.test.ts:276`.
+- Proof: The web app is the only client of the route in the repository and always sends a boolean (`web/src/data/access-api.ts:99-100`, `web/src/access/use-configured-reset.ts:59`, `web/src/access/use-log-reset.ts:82`). No guide, script, Extension or bot file calls the route. Without the default, a body that lacks the field gets 400 from the schema. What is lost: a hand-written request has to state the choice. The behaviour that tokens survive when the box is not checked stays.
+- Needs a step first: none (reload open tabs)
+
+### Y09-3 `copy_layout` as a hash that recognises a Daily copy of another build
+- Kind: removal, my choice
+- What / which older thing it serves: a Daily copy, finished or running, that a build with another newest migration, `EXPORT_FORMAT` or column list made. It makes the first tick after an update start a new copy, and ends a copy that another build started.
+- Places: `migrations/0001_daily_copy.sql:3-4` (column and its part of the CHECK), `docs/architecture/export-backup-and-restore.md:26` (first two sentences). Followed: `src/core/schema/export-tables.ts:22,44`, `src/features/backup/core/daily-copy-rules.ts:18-20,35` (`currentLayout`, `copyIsCurrent`), `src/features/backup/core/daily-copy.ts:75`, `src/features/backup/core/export-format.ts:137-141` (`buildLayout`), `src/core/export-runs/export-state.ts:75`, `docs/guides/self-hosting.md` ("An update that changes the database starts a new copy at once"), `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:186-201`.
+- Proof: `currentLayout` is computed from the migration journal and constants of the build, so within one build every non-empty value is equal and the comparison can differ only for a row of another build. **One current behaviour shares the column and must stay:** the start of a Restore sets it to `''` (`copiesNoLongerCurrent`, `export-state.ts:112-117`), so that Settings (`daily-copy-status.ts:44`) and the due check (`daily-copy.ts:75`) ignore copies of the library from before the Restore. That needs one bit, not a hash. The bucket check in `copyIsCurrent` also stays, because the owner can change the bucket.
+- What he loses: after an update that changes the database, the newest good copy can be one that only the previous build restores, for up to a day.
+- Needs a step first: none for the data if the column becomes a flag in the new baseline (`''` means from before a Restore, anything else current). Let no Daily copy run during the update.
+
+### Y09-4 The Daily copy check that the database is of this build
+- Kind: removal
+- What / which older thing it serves: an older build that still runs while a newer one has already migrated the database (deploy overlap).
+- Places: outside the share, found from `docs/architecture/export-backup-and-restore.md:28`: `src/features/backup/core/daily-copy-rules.ts:14` (`DATABASE_IS_OF_THIS_BUILD`), `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`, and the test "is not counted as good, and starts no other, by a build that is older than the database" (`test/daily-copy-races.test.ts:203`).
+- Proof: Both targets apply the pending migrations before they serve (CHANGELOG.md, "Before you update"), so for the build that runs alone the newest applied migration is the newest of its journal. The test has to insert `9999_next.sql` by hand to reach the other case. `NEWEST_MIGRATION` itself stays for the Export and Restore checks.
+- What fails in the overlap: the old build could mark a copy as good that the new build cannot restore. Instead the owner stops the Instance, or lets no Daily copy run, during an update.
+- Needs a step first: none
+
+### Y09-5 Doc sentences on taking an old Export through the build that made it
+- Kind: removal
+- What / which older thing it serves: zips of an earlier build, and an Export made by the previous Worker during a deploy.
+- Places: `docs/architecture/export-backup-and-restore.md:36`, from "So a new migration makes every earlier Export unusable by the new build." to the end: "The build that made it still restores it, and an update then converts that library (steps)" and "On Cloudflare, take an Export only after the new Worker serves traffic." The linked steps in `docs/guides/self-hosting.md` ("Bring a copy back", with the image tag `sha-0bc2eac0...`) belong to the same chain.
+- Proof: The sentences describe only how to use another build. The refusal itself (`other-release`, `other-build`, the first sentence) stays, because it rejects an incompatible zip. No code depends on the rest.
+- Needs a step first: convert every Instance and make a fresh Export or Daily copy of each that restores on the new baseline. Until then the old zips need this path.
+
+### Y09-6 The rule that a migration refuses to run over an unfinished Restore
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that the previous build started and left unfinished, or that failed after it wrote rows, when a later build converts the library.
+- Places: `docs/architecture/export-backup-and-restore.md:38`. The same rule is in `docs/architecture/database-and-search.md:34`, and the statement is line 1 of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql` and `0008_highlight_note.sql`, which go with the chain.
+- Proof: The insert runs only inside a migration, so a fresh database never has a row it could refuse. The CHECK `guards_restore` stays: `restoreGuard` uses it in every `heldBatch` (`src/core/library-hold/restore-hold.ts:41-43`).
+- What he loses: a later migration no longer stops by itself when a Restore is unfinished. The owner has to finish or cancel it before each update.
+- Needs a step first: every Instance has run the last migration of the chain with no unfinished Restore.
+
+### Y09-7 `0001_daily_copy.sql` as a migration of its own
+- Kind: removal
+- What / which older thing it serves: a database that `0000_library.sql` built before the Daily copy existed. It drops and rebuilds `exports_one_live` and adds three columns.
+- Places: `migrations/0001_daily_copy.sql:1-5`
+- Proof: A new database needs only the final form of `exports`, which the one baseline can create directly (roadmap.md, item 1). `copy_url`, `copy_state`, their CHECK and the index on `copy_url is null` serve the current Daily copy and move into the baseline. For `copy_layout` see Y09-3.
+- Needs a step first: update every Instance through the whole chain, then rewrite its migration records to the new baseline, and make a fresh Export.
+
+### Y09-8 The release check that a patch release carries no migration
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance of an earlier patch release that follows an image tag such as `1.4`.
+- Places: `tools/release-git.ts:8` (`MIGRATION_FILES`), `:83-113` (`hasCommit`, `fetchTag`, `migrationChanges`), and with them the callers in `tools/release.ts` (`refuseMigrations` with its calls in `planRelease` and `check`). Rule: `docs/architecture/ci-releases-and-rollback.md:146`.
+- Proof: These three functions have no other caller (`git grep`), and their result only compares `migrations/*.sql` with those of the earlier release. Nothing in a build or in its data uses it. The check is also idle now: `check()` returns early while the patch number is 0 or no stable release exists. `patchBaseline` also refuses a patch number with no matching stable release. That part is version order and can stay.
+- What he loses: nothing stops a patch release with a migration, so following `1.4` can then change the database.
+- Needs a step first: none
+
+### Y09-9 `requireResidentKey: true` beside `residentKey: "required"`
+- Kind: unsure
+- What / which older thing it serves: browsers that know only WebAuthn Level 1, where `residentKey` did not exist.
+- Places: `web/src/data/passkey-api.ts:71`
+- Proof: The browser target is Baseline Widely available (`AGENTS.md:56`), and the web app calls `Map.groupBy` (`web/src/library/age-groups.ts:26`), which a Level 1 browser does not have. So no supported browser should need the field. Not established: whether a passkey provider that answers in place of the browser (a password manager) reads only the old field, and the WebAuthn specification still advises sites to set it with `residentKey: "required"`. I ran no browser test.
+- Needs a step first: none
+
+## Looked old but stays
+- `knownLook` (`look-contract.ts:44`): the web app filters browser storage with it, which can hold anything. On the server, after the strict schema, it only turns `undefined` into an absent key for the types.
+- `POST /api/settings/look/initialize` and its test: began as the move of the look from the browser to the Instance (#940), but today a demo visitor's choice is kept in the browser alone and is taken over when the owner signs in there.
+- `copiesNoLongerCurrent` and the empty `copy_layout`: a Restore in today's build needs it (see Y09-3).
+- "Restore refuses an id below 1. No build gives an Item such an id" (`export-backup-and-restore.md:39`): refuses invalid input.
+- `ResetKeyResponseSchema` with and without `activateWithinMs`: the two reset ways of today, log code and configured code.
+- `acceptIntake` answers `unsupported` for another task kind: the bot can post any task's credential to the intake address.
+- `EMPTY_ANSWERS`, `picture:` and `picture-pause` rows in `made-picture.ts`: today's limits on tries.
+- `sweepOwedReads` and `enqueueDue` in `sweep.ts`: they recover from failed services and lost queue messages, not from old runs.
+- `/v/`, `/embed/` and `platform.twitter.com/embed/Tweet.html` in `article-embed-links.ts`: forms that web pages still hold.
+- The optional `displayName` and `profileImageUrl` in `x-author-sources.ts`: the Grok Bot's thread never has them, the X API's does.
+- `view=read` in `test/item-views.test.ts:140`: a plain invalid value. The views were `to-read`, `started` and `all`, never `read`.
+- "An older revision" in `test/guarded-delete.test.ts` and "old session" in `test/owner-key-reset.test.ts`: races and sign-outs of today's build.
+- The shallow fetch in `tools/release-git.ts:94-99`: about the clone, not about a version. It goes only with Y09-8.
+- `.agents/setup`: the compare of `state/source` and the delete of the old profile serve a second run after `devenv.lock` changed, which is the normal update of the tools.
+- `bot/README.md`: the update text is the normal update, "never moves back" is a refusal, and the dated findings explain current steps.
+- `checked === null ? "check-failed"` in `extension/lib/change.ts:63`: the browser storage can fail or be cleared between the write and the read.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/http/session-cookie.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts`: read
+- `~/.cache/threadsift-compat/src/.agents/setup`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/kept-globals.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts`: read
+- `~/.cache/threadsift-compat/src/test/owner-key-reset.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/show-link.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/batch-results.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/PageGhost.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx`: read
+- `~/.cache/threadsift-compat/src/extension/lib/change.ts`: read
+- `~/.cache/threadsift-compat/src/bot/README.md`: read
+- `~/.cache/threadsift-compat/src/test/session-unreachable.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/library-hold.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/sweep.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/passkey-challenge.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts`: read
+- `~/.cache/threadsift-compat/src/test/instance.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/data/passkey-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/database.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql`: read
+- `~/.cache/threadsift-compat/src/smoke/places-flow.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-views.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-git.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/write-rules.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/similar-items.ts`: read
+- `~/.cache/threadsift-compat/src/test/check-writes-guards.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/look-contract.ts`: read

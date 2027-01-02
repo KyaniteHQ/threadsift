@@ -1,0 +1,140 @@
+# Finder 13, share Y27
+
+### Y27-1 The state "a Digest ahead of its Item" and the two Digest rules
+- Kind: removal
+- What / which older thing it serves: The rule that a Digest counts only when `digests.generation <= items.generation`, the second rule `"stored"` beside `"current"`, and the clean-up of an ahead Digest. They serve libraries restored from Exports that were made before the change passes existed.
+- Places: in the share `test/served-reads.test.ts:20,34-37,70-115` (case "shows no Digest that is ahead of its Item") and `test/served-reads.test.ts:118-147` ("keeps a restored Digest ahead of its Item out of AI tasks until replaced"). Code: `src/core/digest-state/digest-stored.ts:23-32,39-49,55-75` (`coversGeneration`, `DigestRule`, `digestOn`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`); `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/thread-generation.ts:8-33`; `src/features/item/core/thread-store.ts:21-41`; `src/features/item/core/search.ts:131,152`; `src/features/item/core/search-rebuilt.ts:88,125,129`; `src/features/catalog/core/filing.ts:40-41`; `src/features/item/core/item-selection.ts:58,70`; `src/features/item/core/digest-reads.ts:18,32,66`; `src/features/item/core/thread-read.ts:50-51,116-148`; `src/features/related/core/related-input.ts:51,73`; `test/digest-state.test.ts:138-158`; `tools/checks/writes/derived-rows.ts:34-35,251-252` (`DIGEST_AHEAD`); `docs/architecture/module-rules.md:45`.
+- Proof:
+  - Origin: commit 654bde46 (13 Dec 2026) names one cause: "the Export read the Item row before a refresh and the Digest after it". The repository's own check says the same: "exists only after a Restore" (`tools/checks/writes/derived-rows.ts:35`).
+  - The cause is gone: change passes came a week later (b18827cf, 20 Dec). Triggers log each write while an Export runs, changed rows are written again, and the batch that makes the Export `ready` requires that no change is left (`export-changes.ts:78-79`, `export-checkpoint.ts:22-39`). A library that stays busy fails the Export (`ExportLibraryBusy`).
+  - Restore takes only a zip of the same migration and layout, and inserts only the last version of each row (`survivingRows`, `restore-changes.ts`), so a Restore that is half done does not show the state either.
+  - Normal writes cannot make it: `items.generation` is only ever raised by 1 (`publish-sequence.ts:80`, `item-withdrawal.ts:60`, `content-withdraw.ts:194`), and a Digest is stored with the generation it read, guarded by `generationCurrent` (`digest-publish.ts:83,120`, `digest-input.ts:54`). Both tests make the state with a direct `update digests set generation = generation + 1`.
+  - Keep: `digests.generation` itself, `hasOlderDigest`, `digestCarried`, and the comparison of the generations of Digest and thread (`publishedGeneration`). A Digest of an OLDER text is current behaviour. After the removal both rules mean "the Digest of this Item".
+  - Not covered by a check: a zip edited by hand can still hold such a row, because no Restore rule compares the two tables. That is invalid input, not an older form.
+- Needs a step first: yes. In each real library, `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation` must return nothing. Delete such a Digest (with its `item_tags`) or make it again before the code goes.
+
+### Y27-2 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position, removed on 30 Dec 2026 (0bc2eac0). The column is always null.
+- Places: in the share `src/features/backup/core/backup-item-table.ts:31` (`leftOut`). Also `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (two constants, the column type, the column, CHECKs `items_reading_progress_check` and `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (the name in `READING_COLUMNS`; `opened` stays); `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`, both entries); `tools/checks/writes/derived-rows.ts:320`; `docs/architecture/database-and-search.md:38` (second sentence).
+- Proof: No code in `src` or `web/src` reads or writes it. `docs/architecture/database-and-search.md:38` says it stays "always null, because a table CHECK names it", only because a migration must not rebuild `items`. A new baseline creates the table without it.
+- Needs a step first: yes, the move to the new baseline (roadmap item 1), because `items` cannot be rebuilt in place.
+
+### Y27-3 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Stored Reddit comments. Since 1a54df54 and 71e9f1fc (30 Dec 2026) a Reddit Item has no thread.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, while `threads` at `:33` already allows only `x`); `docs/architecture/database-and-search.md:38` (end of the sentence). In the share, `test/table-rows.ts:50-72` holds only `x` rows.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and is the type of both columns. Only `thread-store.ts` inserts threads, and only X content reaches it. The doc line says the CHECK "still names Reddit" because of the rebuild rule. `test/restore-row-rules.test.ts:40` leaves `reddit` out for this table; add it there, as the `threads` row above it has.
+- Needs a step first: yes, the new baseline. First check that `select count(*) from thread_comments where source = 'reddit'` is 0.
+
+### Y27-4 DEFAULT `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The rows that existed when migration 0002 added the column; SQLite needs a default to add a NOT NULL column.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`.default(sql`'[]'`)`), `migrations/0002_one_digest.sql:206`. In the share, `test/table-rows.ts:103` sets the value itself.
+- Proof: The only insert is `digestReplaced`, called only by `digestWrites`, whose input is `Omit<typeof digests.$inferSelect, "id">`, so `fromComments` is always given (`digest-writes.ts:16,29`; a caller's Digest passes `[]` at `digest-publish.ts:108`). Restore names every column. The repository's rule is "Give a column a DEFAULT only when an insert leaves it out" (`docs/architecture/database-and-search.md:42`). Several tests insert Digests in SQL without the column and need the value then, for example `test/digest-placed.test.ts:28`, `test/topic-fixtures.ts:18`, `test/tidying.test.ts:133`.
+- Needs a step first: none for the data; it goes with the new baseline.
+
+### Y27-5 `DATABASE_IS_OF_THIS_BUILD`: the Daily copy of an old Worker beside a new one
+- Kind: removal
+- What / which older thing it serves: Deploy overlap. It stops a build from starting or finishing a Daily copy when a newer build has already migrated the database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; uses at `src/features/backup/core/daily-copy.ts:73` and `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:212` and its case. In the share, `test/daily-copy.test.ts:36-46` tests the constant `NEWEST_MIGRATION` behind it, which Y27-6 uses too.
+- Proof: Each target applies all its migrations before it serves (`src/targets/worker/handlers.ts:32`, `migrate.ts:60-71`), so within one build the newest applied migration always equals `NEWEST_MIGRATION`. It differs only when another build migrated the database. The test has to insert `9999_next.sql` by hand. Keep the rest of the condition in `copy-upload.ts:48` (the run is still `ready` and `open`); cancels and Restores need it.
+- What fails in those minutes: the old Worker can start or finish a copy whose records have the old columns and whose manifest names the new migration. Restore refuses it (`other-build`) when the columns differ. With Y27-6 in place the new build makes its own copy at once; without it, the next one comes after a day.
+- Needs a step first: none. At an update with a migration, let no Daily copy run, or start a new one afterwards.
+
+### Y27-6 `exports.copy_layout` as a hash of the build
+- Kind: removal, my choice
+- What / which older thing it serves: A later build: after an update that changes the migration, `EXPORT_FORMAT` or the exported columns, a new Daily copy starts at once and not after a day.
+- Places: in the share `test/daily-copy.test.ts:9,36-46` (`NEWEST_MIGRATION`) and `:85,97-99` (`copy_layout = 'of the build before'`, and "after an update of the database" in the title). Code: `src/features/backup/core/daily-copy-rules.ts:4,12,16-18,35`; `src/features/backup/core/daily-copy.ts:69,75,80,89`; `buildLayout` in `src/features/backup/core/export-format.ts:137-141`; `src/core/export-runs/export-state.ts:43,70-76`; `src/core/schema/export-tables.ts:22,44`; `docs/architecture/export-backup-and-restore.md:26`; last sentence of `docs/guides/self-hosting.md:146`.
+- Proof: Within one build the hash is a constant. Commit 51d299ff gives the reason: "at once when the newest migration or the exported columns differ … because a Restore refuses a zip of another build".
+- Keep: a mark that a copy belongs to the library before a Restore. Today that is the empty string in the same column (`copiesNoLongerCurrent`, `export-state.ts:112-117`; read at `daily-copy-status.ts:44`, and through the comparison of layouts at `daily-copy.ts:75` and `daily-copy-rules.ts:35`). It can become a yes/no column. A new bucket also still starts a copy, through `inBucket`.
+- What he loses: for up to a day after an update with a migration, the newest copy in the bucket can be restored only by the previous build.
+- Needs a step first: none.
+
+### Y27-7 Import cursors under a free name (`imports`)
+- Kind: unsure
+- What / which older thing it serves: A named cursor that `POST` of a batch stores and `GET /api/imports/{name}` reads. It was built for an agent's import run (ac93e6a2); the Threadsift bot now keeps its place in `bookmark_window` instead.
+- Places: in the share `test/table-rows.ts:137`. Also `src/core/schema/import-tables.ts:7-11`; `src/core/contract/import-contract.ts:5,11-38`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts`; `import` in `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/core/batch-paste.ts:284-288`; `src/features/backup/core/backup-tables.ts:151-156`.
+- Proof: Nothing of today's build calls it: the bot's script uses only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), and the web app, the Extension, `skills/` and the guides do not name it. But both routes are in the served API document, so an agent or script of the owner can use it as a current feature. Within it, `previous` may be left out, which overwrites without a check (`import-contract.ts:32-36`, `import-cursor.ts:30-34`); I found no caller for that form either.
+- Needs a step first: the owner says whether a script of his stores a cursor: `select name, updated_at from imports`. A row named `x-bookmarks-marker` there is a leftover, because today's build refuses that name (`import-contract.ts:17`).
+
+### Y27-8 `"calls"` in `recordOf`
+- Kind: removal
+- What / which older thing it serves: A second export name that a test helper accepts; no test passes it. Left from an earlier set of plug-in tests (451aeae6).
+- Places: `test/fetcher-record.ts:9-16` (parameter `name: "asked" | "calls"`).
+- Proof: The only call is `recordOf(MODULE, "asked")` (`test/fetcher-private-host.test.ts:34`). `test/batch.test.ts:9` imports `calls` of `fetchers/batch.mts` directly. The parameter can go, with `asked` as the fixed name.
+- Needs a step first: none
+
+### Y27-9 `lease` and `sequence` in the pattern `VARIES`
+- Kind: removal
+- What / which older thing it serves: Column names that the test leaves out of its comparison, but that no table has.
+- Places: `test/x-withdraw-order.test.ts:29-30`.
+- Proof: I matched the pattern against every column of `migrations/meta/0008_snapshot.json`. `at`, `expires`, `until`, `callback_hash`, `deadline` and `sealed_` each match a column; `lease` and `sequence` match none. I did not trace which earlier table had them.
+- Needs a step first: none
+
+### Y27-10 `"default"` as a declared answer
+- Kind: removal
+- What / which older thing it serves: A second way for a route to pass the check that its status is declared. No route uses it, and I found no link to an older version.
+- Places: `test/declared-answers.ts:81-82` (`|| declared.includes("default")`).
+- Proof: No route in `src/http` or `src/features/*/http` declares a `default` response; the `default:` lines there are branches of a `switch`. So the second half of the condition is always false. It also weakens the check for a later route.
+- Needs a step first: none
+
+## Looked old but stays
+- `digest_marker` value `interrupted` (`src/features/backup/core/backup-item-table.ts:25`): written by today's Restore for work that an Export caught unfinished (`restore-rewrites.ts:55`).
+- `optional: OPEN_WORK_FIELDS` (`backup-item-table.ts:32`): not optional for an older zip; an Item has these fields only while work is open.
+- `items.added_by_token` in `leftOut` (`backup-item-table.ts:31`): the Daily budget reads it; agent tokens are not exported.
+- `items.community` (`backup-item-table.ts:17`): filled from Reddit's oEmbed answer (`oembed-details.ts:52`).
+- `thread_comments.score`, `.eligible`, `.by_author`, `.kind` (`test/table-rows.ts:56-72`): all written for X replies and read for the order, the filter, the author label and the "more" row.
+- DEFAULT 0 of `highlights.note_revision`: the insert leaves it out (`highlight-save.ts:51`).
+- `highlights.status` `gone` and `ambiguous` beside the API's `unattached`: `gone` is read by `placeWithdrawn` (`highlight-places.ts:39`), and `anchorIn` returns `ambiguous` for a repeated passage.
+- `digests.id` and `supplied_digests.id` although each Item has one: they tell a replaced Digest from its successor (`related-input.ts:51`, `tidying-rows.ts:88`, `supplied-digest.ts:35`).
+- A Digest older than its Item, in the same case as Y27-1 (`test/digest-state.test.ts:138`): a refresh that changes the text leads to it today.
+- The cursor of `saved-newest` without a word in front (`src/core/contract/item-cursor.ts:31-33,60`): it is the form today's build writes, with no second form beside it.
+- `jobs.stale_requeues` in the fixtures: counts the waits of a Digest job whose catalog changed (`job-retry.ts:21-27`).
+- `phase: "unknown"` in `web/src/kit/use-countdown.ts:12,49`: a clock that jumped, or a reset code written before this page was opened (`use-log-reset.ts:17`).
+- `fallsBack` and `unavailable` in `web/src/settings/AiProviderFields.tsx:68-72,105-121`: a CLI without a recommendation, and a Provider that this install target cannot run.
+- `demoLine` in `web/src/kit/EmptyState.tsx`: demo mode is current (roadmap item 2).
+- `replaces` in `src/features/paste/core/paste.ts:18,45`: "Fix address" of a Waiting link sends it (`WaitingLinks.tsx:39`).
+- `wake` and `enqueue` in `src/core/kernel/job-queue.ts`: the container uses `wake`, and on Cloudflare it does nothing; the targets really differ.
+- "older answer" and "older read" in `test/library-list.test.ts`: races of one build.
+- "version 1 is not released yet" in `docs/guides/install-with-an-agent.md:15`: true today; roadmap item 5 takes it out.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`.
+- `~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx` — read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-inline-room.ts` — read
+- `~/.cache/threadsift-compat/src/test/fetcher-record.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/base/blur-on-escape.ts` — read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-fixtures.ts` — read
+- `~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts` — read
+- `~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx` — read
+- `~/.cache/threadsift-compat/src/web/src/library/waiting-text.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/store/view-text.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/frame/PageFrame.tsx` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts` — read
+- `~/.cache/threadsift-compat/src/test/daily-copy.test.ts` — read
+- `~/.cache/threadsift-compat/src/test/reader-text.test.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiProviderFields.tsx` — read
+- `~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx` — read
+- `~/.cache/threadsift-compat/src/test/table-rows.ts` — read
+- `~/.cache/threadsift-compat/src/test/served-reads.test.ts` — read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts` — read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md` — read
+- `~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx` — read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts` — read
+- `~/.cache/threadsift-compat/src/test/token-controls.test.ts` — read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-cursor.ts` — read
+- `~/.cache/threadsift-compat/src/test/declared-answers.ts` — read
+- `~/.cache/threadsift-compat/src/test/bookmark-window.test.ts` — read
+- `~/.cache/threadsift-compat/src/test/library-list.test.ts` — read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts` — read
+- `~/.cache/threadsift-compat/src/src/core/contract/pasted-text-contract.ts` — read
+- `~/.cache/threadsift-compat/src/test/passkey-device.ts` — read
+- `~/.cache/threadsift-compat/src/web/src/base/use-polling.ts` — read
+- `~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md` — read
+- `~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts` — read

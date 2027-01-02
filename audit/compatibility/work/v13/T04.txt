@@ -1,0 +1,14 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- Q13-25 -> T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`), R5-T31-951 (`GLOSSARY.md:107,171`), R1-T04-3 (`roadmap.md:3,83`, already judged "stays"). The find brings no new fact about the roadmap: the two lines still lead to the criteria of work that is not built yet.
+- Y47-2 -> R1-T04-1 (the same rows, with the same step first). The two places outside its list need no change: `src/core/schema/media-tables.ts:7,28` keeps both values for the made picture, and the entry already keeps every filter `outcome = 'stored'`, so also `src/features/item/core/x-reader-columns.ts:10`. Dropping the test there would need another condition in the `where` in its place. A Restore can also still bring a row with the role `author-picture` and the outcome `failed`, because the rules for a Restore accept it.
+
+## Changes to known entries
+None.
+
+## New entries
+### R12-T04-1 The image-route check on the picture of an X author
+- Verdict: stays. Class: C. Merged from: Y10-6. Places: `web/src/reader/XPostByline.tsx:77` (`isImageRouteOf(profile.picture, scope.itemId)`), with `:3` (import), `:24` (`itemId`), and `web/src/reader/ReaderContent.tsx:41` (`itemId: id`).
+- Reason: tidying only; a defensive refusal of a malformed address, with no older form behind it (it came with the feature, 7112e979, #930). The facts of the find hold by reading: the server builds the address from a key of the same Item (`src/features/item/core/x-reader-columns.ts:10`), a fetch writes only keys with the prefix of its own Item (`src/features/item/core/article-images.ts:161`), and Restore refuses a foreign key (`src/features/backup/core/restore-registry.ts:209-215`). So only a damaged or hand-edited row fails the check, and then the person icon is shown in place of a foreign picture. The CHECKs of the table `media` do not test the form of the key, and the contract takes any text (`src/core/contract/x-attribution.ts:11`). R9-T28-1 was judged the same way. Nothing was run for this entry.
+

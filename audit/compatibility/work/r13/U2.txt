@@ -1,0 +1,129 @@
+# U2: parameters, options, defaults and results
+
+### U2-1 The named import cursor of the batch call
+- Kind: removal
+- What / which older thing it serves: `POST /api/v1/items/batch` takes an optional `import` (`name`, `cursor`, `previous`, `previousUpdatedAt`) and always answers `import`; `GET /api/imports/{name}` reads it back. It served the web page `/import`, which #1443 (623d12bd) removed, and the bot before its bookmark window (#911, a6bbff8a).
+- Places: `src/core/contract/import-contract.ts:12-37` (`ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`), `ImportStateSchema`, `ImportWrite`, `StoredCursor` and `ImportState` in the same file; `src/core/contract/batch-wire.ts:17`, `:21` (`field: "import"`), `:33`; `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/http/batch-routes.ts:41` (description), the 429, 400 and 503 texts, `:62`, `:92`; `src/features/paste/core/batch-paste.ts:39`, `:266`, `:284-303` (`pasteLinksThenSaveCursor`); table `imports` in `src/core/schema/import-tables.ts:7`, `migrations/0000_library.sql:289` and its three triggers from `:1163`; `src/features/backup/core/backup-tables.ts:151`; `docs/architecture/export-backup-and-restore.md:44`; cases in `test/batch.test.ts`, `token-scopes`, `token-budget`, `restoring`, `served-reads`, `openapi`.
+- Proof: The web app posts only links (`web/src/paste/batch-api.ts:23`). The bot uses only the separate bookmark window (`bot/scripts/threadsift.sh:35-37`, table `bookmark_window`). The Extension and `skills/threadsift-api` never name it. #1443 says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but the bot has not used this one since #911.
+- What is lost: an agent that reads the OpenAPI document can no longer store a text of its own under a name. If the owner wants that as a feature of the agent API, this entry falls and only U2-2 remains.
+- Must stay: `BATCH_LINKS_MAX`, `BOOKMARK_*`, `BookmarkWindow*` and `/api/imports/x-bookmarks-marker`. `ImportNameSchema` refuses that name only because both share one path.
+- Needs a step first: yes. Check that no script or agent of his own sends `import` or reads `/api/imports/<name>`. Dropping the table changes the schema, so it belongs in the one baseline: rows in `imports` go, and older Exports that hold the table do not restore.
+
+### U2-2 An `import` without `previous` overwrites the cursor
+- Kind: unsure
+- What / which older thing it serves: `previous: z.null().optional()` accepts three forms. Leaving `previous` out stores the cursor without any check, which is the original form of #234, before the guarded write of #869.
+- Places: `src/core/contract/import-contract.ts:35`; `src/features/paste/core/import-cursor.ts:33` (`onConflictDoUpdate`), `:62` (`previous === undefined`)
+- Proof: No client in the repository sends it; only tests do (`test/batch.test.ts:77`, `test/restoring.test.ts:28`). Unsure because the route description documents it for agents. Falls away with U2-1.
+- Needs a step first: same check as U2-1
+
+### U2-3 Parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: lets a caller read an Item with a Digest that is not current. The Obsidian copy used it (f1fc6bac #1181, removed by 11b9f845 #1434).
+- Places: `src/features/item/core/item-selection.ts:58` (parameter), `:70` (`digestOn(rule)`), `:9` (type import)
+- Proof: All three callers leave it out: `item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`. No test passes it. `digestOn("current")` does the same.
+- Must stay: `DigestRule` and its value `"stored"`, which `thread-read.ts:116-148`, `digest-opening.ts:69` and `tidying-rows.ts:61` use.
+- Needs a step first: none
+
+### U2-4 Parameter `itemId` of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: asks for the open job of an Item outside the query's `items` row. Its last users were the Obsidian copy (#1434) and `CALLER_DIGEST_READY` (removed by 6a584e54 #1439).
+- Places: `src/core/jobs/job-rows.ts:50-51`
+- Proof: All 11 callers leave it out. No test calls the function.
+- Must stay: the second parameter of `hasOpenJobOf` (`job-rows.ts:61`), which `job-engine.ts:72` passes.
+- Needs a step first: none
+
+### U2-5 Parameter `taken` of `anchoredOutcome`
+- Kind: removal
+- What / which older thing it serves: hands over Highlight places already read. Origin is the parallel reads of #1088; its product callers moved to `anchoredOnKeptComments` or `anchoredOutcomeAt`.
+- Places: `src/features/item/core/highlight-publish.ts:34` and `:42`
+- Proof: The only product caller, `highlight-restored.ts:62`, leaves it out. Only `test/item-writers-neighbour.test.ts:69` passes it.
+- Must stay: `taken` of `anchoredOnKeptComments` (`:51`) and of `anchoredOutcomeAt` (`highlight-anchoring.ts:113`).
+- Needs a step first: none; the test then calls `anchoredOutcomeAt` or drops the argument
+
+### U2-6 A bot task's job without an Item
+- Kind: removal
+- What / which older thing it serves: `OwningJob.itemId?` and `job.itemId ?? null` allow an AI job that belongs to no Item. Such jobs went with Proposals (#1435) and Topic pages (#1436).
+- Places: `src/features/ai/core/bot-task-start.ts:31`, `:36`; `src/features/ai/core/ai-tasks.ts:40` uses the type
+- Proof: The one product caller of `ownerOf` is `bot-step.ts:62` with a `ClaimedItemJob`, whose `itemId` is a required number (`src/core/jobs/job-outcome.ts:37`; `itemClaim` throws without it). Tests pass it too. The type can require `itemId`.
+- Must stay: `itemId: null` and `jobId: null` in `NO_JOB` (`:40`), for Verify and the release wake.
+- Needs a step first: none
+
+### U2-7 `details` of the X reader
+- Kind: removal
+- What / which older thing it serves: an unreachable second way to read an X link; its origin is the common `SourceReader` (#1184). `SourceReader` demands `details` even from a reader that has `read`.
+- Places: `src/features/x/core/x-source-reader.ts:59`; the type at `src/features/source/core/source-reader.ts:22-32`
+- Proof: `.details(` is called only in `src/features/fetch/core/fetch-read.ts:52`, after `if (reader.read !== undefined) return reader.read(...)`. `xReader` always has `read`. The type can be a union: either `read` or `details`.
+- Must stay: `NOT_REQUESTED`, which `xReader.read` uses.
+- Needs a step first: none
+
+### U2-8 `authors` of a stored thread is optional
+- Kind: removal
+- What / which older thing it serves: `authors?` and the default `authors = []` allow a thread without author data, from before #930 or from a reader other than X.
+- Places: `src/features/source/core/stored-thread.ts:20`; `src/features/item/core/x-author-rows.ts:13`
+- Proof: The only product code that builds a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:181-186`), and it always sets `authors`. The test fixture sets it too. The field can be required and the default can go.
+- Needs a step first: none
+
+### U2-9 `guard` of `writeQueued` is optional
+- Kind: removal
+- What / which older thing it serves: `Around.guard?` allows the save of a link without a condition. Since #1443 each link save carries its claim on the waiting link.
+- Places: `src/features/paste/core/item-queue.ts:43`
+- Proof: The one caller, `src/features/paste/core/save-link.ts:82-83`, always gives a guard.
+- Needs a step first: none
+
+### U2-10 `--seed` of the migration dry run
+- Kind: removal, my choice
+- What / which older thing it serves: builds a database with every migration except the newest, fills it from a SQL file and applies the newest. It tests only the step from an earlier schema.
+- Places: `tools/checks/migration-dry-run.ts:20`, `:38-62` (`seeded`), `:77`, `:81-93`; `docs/architecture/ci-releases-and-rollback.md`, the `--seed` line under "Dry run of a migration"
+- Proof: No workflow, package script, test or other tool calls it. With one baseline file, `files.slice(0, -1)` is empty and the seed meets a database without tables.
+- What he loses: a rehearsal of a future migration on made-up rows. A rehearsal on a real database file stays.
+- Needs a step first: the single baseline (roadmap item 1)
+
+### U2-11 `--rollback` of the migration dry run
+- Kind: removal, my choice
+- What / which older thing it serves: checks a hand-written SQL file that takes a migrated database back to the schema of an older build.
+- Places: `tools/checks/migration-dry-run.ts:20`, `:76`, `:88`, `:102`; `rolledBack` in `tools/checks/migration-compare.ts:189-212`; the `--rollback` sentence in `docs/architecture/ci-releases-and-rollback.md:73`
+- Proof: Nothing calls it, and the repository holds no rollback file. Its only result is support for going back to an older build.
+- What he loses: a check of such a file before he uses it on his own data.
+- Needs a step first: keep it until his one-time conversion is done, if he wants to rehearse a way back
+
+### U2-12 Defaults and optional marks that no caller uses
+- Kind: unsure
+- What / which older thing it serves: no older build that I could find. They are dead defaults left by changed callers. The code is proven unused; that it is compatibility burden rather than tidying is not.
+- Places and proof, one each:
+  - `src/features/access/core/bearer.ts:30`: `grammar = "rest"` of `bearerOf`. All three callers pass it. The same default of `presentedToken` (`:41`) is used.
+  - `src/features/item/core/thread-generation.ts:10`: `rule = "current"` of `publishedGeneration`. All three callers pass it.
+  - `src/features/item/core/thread-store.ts:26`: `rule = "current"` of `keptByDigest`. All three callers pass it.
+  - `src/core/ai-tasks/ai-task-lifecycle.ts:103`: `claim?` of `credentialRenewed`. The product caller `bot-task-rows.ts:54` passes it; only a test leaves it out.
+  - `src/features/item/core/withdrawal-read.ts:193`: `passages = []` of `repliesStored`. Only `test/item-reads-neighbour.test.ts:114-115` uses the default.
+  - `web/src/data/access-api.ts:135`: `signal?` of `fetchTokens`. Nobody passes it.
+  - `tools/checks/host-reach.ts:13`: `own` of `childNetworkEnvironment`. Nobody passes it.
+  - `tools/checks/writes/source-writes.ts:656`: `from = module` of `each`. Nobody passes it.
+  - `web/src/data/access-api.ts:90` and `web/src/settings/export-api.ts:12`: `signal?` is always passed.
+- Needs a step first: none
+
+## Looked old but stays
+- `author?` and `published?` of `SuppliedPageSchema` (`src/core/contract/supplied-page.ts:21-22`): the Extension always sends both, but the owner's own fetcher modules return the same form and may leave them out (`src/core/kernel/fetcher.ts:5`).
+- `optional: OPEN_WORK_FIELDS` of the Export's `items` (`backup-item-table.ts:32`): marks Items with open work when the Export ran; today's Export writes it.
+- `IncludesSchema`, `ComplianceJobSchema` and the other optional X API fields: X leaves them out today.
+- `StoredXThreadSchema.leftOut?` and `authorId?`: set only by the X API reader; the bot's answer has neither.
+- `default([])` of images and quotes in `x-wire.ts`: the bot and agents that send `content` may leave them out.
+- `typedEfforts?`, `label?` and `runs?` of the model lists: Claude Code and Codex differ today.
+- `commentsRead?` of a Digest: absent for a Digest that a caller supplied.
+- `release: null` of `TaskPurpose`: the release wake carries a number, and a CHECK ties the two.
+- `supplied: null` in `digest-input.ts:65` and `digest-kind.ts:82`: a generated Digest must not replace a supplied one that arrives meanwhile.
+- `taskId` default null of `storedOutcome`: used by the supplied Digest, which has no AI task (`digest-publish.ts:119`).
+- `read = loginStatusOf` of the Codex `probe`: the base class calls it without the argument.
+- `attempts` of `SourceReader.details`: page and Reddit ignore it, GitHub uses it.
+- `under` of `servedDocument`, `environment` of `nodeEnvironment`, `own` of `reachOfHost`: only tests pass them, to test the same code on other input.
+- `except` of `wokenWaits`, `also` and `demoRead` of `access`, `deadlineMs` of a bot task: always one value when given, and both cases occur.
+- `_job` of `botOnlyFace.apply` and similar underscore parameters: the shared signature is used by another implementation or by a library.
+- The untagged cursor for `saved-newest` in `item-cursor.ts`: today's build writes it.
+
+## Covered
+- Method: the compiler API of the repository's TypeScript 7.1.2 on a throwaway copy, one program over `src`, `web`, `extension`, `tools`, `design`, `test`, `test-worker` and `smoke`: 1,768 files, about 56,000 calls and JSX elements and 150,000 expressions. For each parameter and each property of a declared type it recorded what every caller gives: absent, maybe absent, undefined, null or a fixed text, with product and test callers apart. It followed values through assignments, returns, callbacks and type arguments.
+- Lists settled for product code: optional or defaulted parameters never passed (10) or always passed (34); optional properties always present (23); parameters given one fixed value (72); results that every caller drops (19); parameters ignored by name (38) or by every implementation (6). Most are ordinary code with one caller, and are not reported.
+- Properties never written (56) and properties with one fixed value (605): most are constants, schema literals and `kind` tags. I filtered those by pattern and read the rest, so a compatibility value hidden in a literal tag could be missed here. U1, U3 and Q14 cover that side.
+- Every `.optional()`, `.default()`, `.nullish()`, `.partial()` and `.catch()` of a schema in `src`, `web/src` and `extension` was listed. I followed to its sender each one that had no clear sender today; I did not trace every `.nullable()` field.
+- Partial: `tools` only for its parameters and command-line options. `bot/scripts/threadsift.sh` is a shell script outside the compiler, so I read only its route table and bookmark commands. `kindForBot` and `BOT_ADDRESSES` are in roadmap item 3 and were not examined.
+- Partial: the Extension was compiled without its generated WXT types, which gave 26 type errors, all in the ones I looked at about `browser`. Calls through `browser` are therefore untyped.
+- No product test was run, and nothing outside this folder was changed.

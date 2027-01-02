@@ -1,0 +1,30 @@
+## Kept
+None. The file has no new entries.
+
+## Changes kept
+### CHANGE R2-T27-1
+- Class: A (the design prototype, which drew the app in panes inside a larger window; deleted in d320395e, #1160, 2026-12-24)
+- From: U4-33
+- Add places:
+  - `DESIGN.md:174` (The Own Width Rule): delete ", so a preview can draw the phone form in a wide window". The sentence then ends at "never a media query for width." The rest of the line stays.
+  - `.impeccable/design.json:432` (`body` of "The Own Width Rule"): delete the same words, so that the side file keeps the text of `DESIGN.md`. The sentence and the JSON string then end at "never a media query for width."
+- Why it belongs here: these words name the same vanished thing as the comment on `--vh` (`design/system/tokens.css:21-22`, "a host that draws the app inside a frame or scaled"): something outside the app that draws it in a part of the window. Whoever deletes by the entry alone leaves this second statement about it in two files. A search of the tree finds the words in no third place.
+- Proof:
+  - The reason came with the design prototype: c26d4c76 (2026-11-04) has it in the comment on the breakpoints in `design/system/tokens.css` ("a preview can draw the phone form inside a wide window"). 3ef5cbb0 (2026-11-04) copied it into `DESIGN.md`, and 3f025dee (#1155, 2026-12-24) gave it today's wording. The prototype's `Main.dc.html` drew one or two copies of the app in panes, scaled them and set `--vh` on them. d320395e deleted it.
+  - Nothing of today draws `.app` narrower than its window. The app has one root (`web/src/app/App.tsx:45`), and the only frame in `web/` holds official posts inside the app (`web/src/reader/OfficialBox.tsx:57`). The screenshot tools size the browser window itself (`tools/sample-instance/rig.ts:61`, `tools/screenshots/shoot.ts:146,176`).
+  - The social preview, the one thing called a preview that shows the app, opens a real window 420px wide (`APP_WINDOW`, `tools/social-preview/build.ts:20,52`) and puts a picture of it on the card.
+- Must keep working: the rule itself, `data-bp` (`web/src/app/use-root.ts:17`), the `--bp-*` tokens, `web/src/app/bands.ts` and the container queries all stay, because the layout reads them. `--vh` itself stays too: `stretchApp` (`tools/screenshots/measure.ts:29`) sets it. Only text changes, and no test or tool in the tree reads these words.
+- Step first: none
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+CHANGE R2-T27-1 (the only item in the file; "New entries" is empty)
+

@@ -1,0 +1,18 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H12-21 -> T26-3 (names `cloudflare.config.ts:20-21`, `:34-35`, `test/cloudflare-config.test.ts:64-70`, `:73-74` and `docs/guides/self-hosting.md:234`, with the same step; `CHANGELOG.md:7` is in the k9 change)
+- Q10-23 -> T26-3 (raised as unsure; the lost use, binding a database of another name on purpose, is already under "You lose", hence "my choice")
+- Q12-20 -> T26-1 (`src/core/kernel/sealed-secret.ts:41-52` is the end of `partsOf` and the start of `sealedSecrets`; nothing changes there beyond `:38`, `:40` and `:64`, which the entry lists; same step)
+- Q13-4 -> T26-3 (same places, proof and step; the lost use makes it "my choice", not a plain removal)
+- U6-7 -> T26-3 (its doubt, a renamed Worker, is already under "You lose")
+- Y01-5 -> T26-7 (`devenv.nix:175-180`; `image:build` still stands only in its definition)
+- Y24-11 -> T07-3 (the first parse in `src/features/backup/core/restore-check.ts` and the test variant at `test/restore-check-variants.ts:119-130`) and T05-5 (the advice at `web/src/settings/restore-text.ts:106` and `:133`; the former T07-2 is now part of it); that the comparison of the migration stays is T07-6, and that the format number stays is T26-2
+- Y47-8 -> T26-3 (raised as unsure; both of its doubts are answered by the entry's "You lose")
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

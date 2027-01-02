@@ -1,0 +1,91 @@
+# Finder 13, share Y45
+
+### Y45-1 Test of the `digest` to `change` scope conversion
+- Kind: removal
+- What / which older thing it serves: the whole test file proves that migration `0007` rewrites the stored scope `digest` of agent tokens made before #1449 into `change`.
+- Places: `test/change-scope-migration.test.ts:1-41` (whole file). It keeps alive `migrations/0007_agent_change.sql` (last statement) and the helpers `olderLibrary`, `converted`, `reading` of `test/migration-fixtures.ts` (also used by `highlight-note-migration`, `one-digest-migration` and `tidy-migration` tests).
+- Proof: the file builds a database from the migrations before `0007`, inserts old scope lists and runs the rest. It asserts nothing else. A fresh database never holds the scope `digest`. The unreadable lists in the table (`[`, `{"digest":true}`) only check that this conversion leaves them alone; the runtime refusal of an unreadable list is separate code (`src/features/access/core/tokens.ts:46`, `token-scopes-unreadable`).
+- Needs a step first: every Instance of the owner has run `0007`, then the migrations become one baseline.
+
+### Y45-2 Search rebuild deletes parts that cannot exist
+- Kind: removal
+- What / which older thing it serves: `searchRebuilt` first deletes the search parts of the Items it indexes, and takes any SQL condition (`which`) instead of a start id. The last caller that needed both was `fillSearch`, which gave Items saved before the wider search (#1445) their new parts. #1447 (fdecfec6) removed it.
+- Places: `src/features/item/core/search-rebuilt.ts:272` (`db.delete(searchParts)...`), `:84` and `:257` (`which: SQL`); the one caller `src/features/backup/core/restore-search.ts:16` passes `gt(items.id, after)`. Test that injects parts by hand with raw SQL: `test/restore-search.test.ts`, "leaves one part for each text when the index already holds parts of an Item in the step".
+- Proof: the only caller left is the `search` phase of a Restore. A Restore starts only in an empty library (`EMPTY_LIBRARY` in `restore-state.ts` and `restore-start.ts`), and `search_parts.item_id` cascades from `items`, so no part is there at the start. `search_parts` is not an exported table (`backup-item-table.ts:37`, `rebuiltInto`), no earlier phase writes it, and no trigger inserts into it. Other writers of parts go through `heldBatch`/`commit`, which `restoreGuard` refuses while the Restore holds the library. A step cannot run twice: its inserts and its cursor move are one batch under `stillAt` (`restore-unit.ts`). An undo empties the table by its own path (`restore-undo.ts`, `DEPENDENTS`).
+- Keep: `holds: itemsUnchanged(rows)` at `:275`. The owner can delete an Item or a Highlight during a Restore, and `test/restore-search.test.ts` covers both. Keep `itemPartsDropped` in `filedPartWrites` (`:236-237`), which replaces real parts. The delete itself is older than #1445, so its first reason is not established; that it is dead does not depend on that.
+- Needs a step first: none
+
+### Y45-3 The bot's install line keeps a `SHA256SUMS` file that nothing reads
+- Kind: removal
+- What / which older thing it serves: the line moves `SHA256SUMS` into `~/threadsift/` beside the installed files. That is left from the install line up to bot-v18, which downloaded straight into that folder and ran `sha256sum -c SHA256SUMS` there.
+- Places: `bot/skills/threadsift-setup/SKILL.md:17`, the word `SHA256SUMS` in `for f in SHA256SUMS setup.md update.md threadsift.sh; do mv ...`; the same word in the line at `bot/skills/threadsift/SKILL.md:188`.
+- Proof: since 1fe0492b (#971, bot-v19) the line checks the list inside the private stage folder before the move. No bot file reads `~/threadsift/SHA256SUMS`: `bot/scripts/threadsift.sh`, `bot/setup.md` and `bot/update.md` do not name it, and `update` checks `RELEASE.sha256` in its own stage. `update` does not replace the installed copy either, so after the first update it describes files that are gone.
+- Keep: `bot/SHA256SUMS` in the repository, its pin `SUMS_SHA256` and the check in the stage folder. The line needs a list of only its three files (`docs/architecture/extension-and-threadsift-bot.md:29`).
+- Needs a step first: none for the code. It takes effect with the next bot release and a newly published template. He can delete the file on the Bot's computer by hand.
+
+### Y45-4 Warning about the wording of an older installed update guide
+- Kind: removal
+- What / which older thing it serves: the clause ", whose wording of the save may be older than this skill" warns about the `update.md` of bot-v18 and before, which told the bot to run `skill-saved` without first waiting for a reported save.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19` (only this clause).
+- Proof: the clause came with 1fe0492b (#971, bot-v19), the same commit that corrected step 3 of `bot/update.md` ("Only after it reports that the save succeeded"). That text is missing in the tag `bot-v18` and present in `bot-v19` and `bot-v24`. Every release from bot-v19 on has the right wording.
+- Keep: the instruction not to follow the installed `update.md` at this point. That guide always runs `update`, which installs even when automatic install is off, while "set up threadsift" must run `update auto`. This Bot also has no address or token yet.
+- Needs a step first: the owner's Bot runs bot-v19 or later (`~/threadsift/VERSION`).
+
+### Y45-5 An X check goes on without a stored Digest that it cannot read
+- Kind: unsure
+- What / which older thing it serves: when `x_verifications.digest` does not fit `SuppliedDigestSchema`, `readSuppliedDigest` gives null and the check publishes the thread without that Digest. Only a row written under an earlier Digest schema, or a damaged row, can reach this.
+- Places: `src/core/x-verifications/x-verification-read.ts:43`; `readSuppliedDigest` in `src/core/digest-state/supplied-digest.ts:26`; test "goes on without a Digest that it cannot read" in `test/x-verifications.test.ts`.
+- Proof: the one writer is `x-intake-answer.ts` (`JSON.stringify(digest)`). Its Digest comes from the request, parsed with the same schema (`x-intake-contract.ts:31`), or from `supplied_digests`, which `digestSupplied` fills from the same type. So today's build writes no value that fails. Unsure because no commit names an older form as the reason, and it can also be read as tolerance of a damaged row.
+- If removed: treat an unreadable Digest like an unreadable `thread` or `judged`, which makes the whole row `unreadable` and ends the check. The parse itself stays.
+- Needs a step first: no X check is open (`x_verifications` is empty) when the build changes.
+
+## Looked old but stays
+- `src/core/x-verifications/x-verification-read.ts:27,48` `unreadable`: refuses a damaged row and ends the check; it recognises no old form.
+- `src/features/ai/http/bot-install-routes.ts:36` states `waits`, `ahead`, `skill-waits`, `refused`: the normal update of the bot, which has its own release numbers; no particular older release is named.
+- `bot/skills/threadsift-setup/SKILL.md:14,19-26`, the branches for an install of another release: a published template pins one release while installed files follow the Instance, so a second Bot on the same computer meets this in normal use.
+- `bot/skills/threadsift-setup/SKILL.md:21`, a second `update` for incomplete files: the install line itself leaves out `CHANGELOG.md` and the routine texts, which `whole()` in the script looks for.
+- `src/features/x/core/x-api-posts.ts:137` `posts` beside `tweets`, and `topics`, `calls`, `places`, `polls`: names of X's answer in the billing count, which refuses unknown groups; all came with the reader itself (e6f10e3a), none for an older Threadsift.
+- `src/features/x/core/x-api-posts.ts:9` `twitter.com` and `www.`: link forms in what X answers, not an old form of ours.
+- `src/features/source/core/comment-filter.ts`: began with Reddit threads, but X replies pass through it today (`x-thread.ts` calls `threadNodesOf`).
+- `src/features/item/http/pasted-text-routes.ts:32`, the same text is accepted whatever `revision` says: a repeat after a timed-out save.
+- `web/src/data/keeping-api.ts:71`, 404 on removing a Highlight counts as removed: a repeat or a second tab.
+- `src/features/ai/core/ai-tasks.ts:55,61-62` `TEXT_DROPPED`, `callbackHash: null`, `context: null`: the CLI side of a table that the Grok Bot's tasks share.
+- `src/core/schema/schema-checks.ts:24` `UninitializedDatabase`: refuses a database without its seed rows; the baseline still writes them.
+- `tools/checks/writes/write-graph.ts:81,191-197` `Required` and `export *`: no file under `src` uses them now, but they are general TypeScript syntax that the check must not misread.
+- `tools/test-scratch.ts:18` removal of abandoned folders: a killed test run of today leaves them.
+- `docs/testing.md:7,25` "migrations": the migration runner stays, so its tests do too.
+- `docs/testing.md:58` "one old X post": an old post on X, not old data of ours.
+- `test/access.test.ts:78` `Basic abc`: a wrong kind of credential that must get the Bearer challenge, not an old sign-in.
+
+## Files
+All paths are under `~/.cache/threadsift-compat/src/`.
+- `~/.cache/threadsift-compat/src/src/core/schema/schema-checks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Reader.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-read.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/delete-item.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-rebuilt.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/http/bot-install-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/pasted-text-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/sweep.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-status.ts`: read
+- `~/.cache/threadsift-compat/src/docs/testing.md`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/RepositoryBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/settings.css`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/private-host.mts`: read
+- `~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts`: read
+- `~/.cache/threadsift-compat/src/bot/skills/threadsift-setup/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/catalog-uses.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts`: read
+- `~/.cache/threadsift-compat/src/test/access.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-title.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts`: read
+- `~/.cache/threadsift-compat/src/tools/remove-folder.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/keeping-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts`: read
+- `~/.cache/threadsift-compat/src/tools/test-scratch.ts`: read
