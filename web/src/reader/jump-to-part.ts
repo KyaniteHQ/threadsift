@@ -1,10 +1,11 @@
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
+function scrollBehavior(): ScrollBehavior {
+  return matchMedia(REDUCED_MOTION).matches ? "auto" : "smooth";
+}
+
 export function scrollInto(element: HTMLElement, block: ScrollLogicalPosition): void {
-  element.scrollIntoView({
-    block,
-    behavior: matchMedia(REDUCED_MOTION).matches ? "auto" : "smooth",
-  });
+  element.scrollIntoView({ block, behavior: scrollBehavior() });
 }
 
 export function scrollAndFocus(element: HTMLElement, block: ScrollLogicalPosition): void {
@@ -66,13 +67,45 @@ function jumpWhenRendered(reader: Element, part: ReaderPart): void {
   observer.observe(reader, { childList: true, subtree: true });
 }
 
-export function jumpToPart(from: HTMLElement, part: ReaderPart): void {
+function slotOf(element: Element): Element | null {
+  return element.closest(".reader-slot");
+}
+
+function placeBefore(heading: HTMLElement): number | null {
+  const slot = slotOf(heading);
+
+  if (slot === null) return null;
+
+  const below = heading.getBoundingClientRect().top >= slot.getBoundingClientRect().bottom;
+
+  return below ? slot.scrollTop : null;
+}
+
+export function jumpToPart(from: HTMLElement, part: ReaderPart): number | null {
   const reader = from.closest(".reader");
 
-  if (reader === null) return;
+  if (reader === null) return null;
 
   const heading = headingIn(reader, part);
 
-  if (heading !== null) scrollAndFocus(heading, "start");
-  else if (isLoading(reader)) jumpWhenRendered(reader, part);
+  if (heading === null) {
+    if (isLoading(reader)) jumpWhenRendered(reader, part);
+
+    return null;
+  }
+
+  const left = placeBefore(heading);
+
+  scrollAndFocus(heading, "start");
+
+  return left;
+}
+
+export function isPast(from: HTMLElement, place: number): boolean {
+  return (slotOf(from)?.scrollTop ?? 0) > place;
+}
+
+export function returnTo(from: HTMLElement, place: number): void {
+  from.focus({ preventScroll: true });
+  slotOf(from)?.scrollTo({ top: place, behavior: scrollBehavior() });
 }
