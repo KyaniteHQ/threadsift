@@ -1,5 +1,11 @@
-import { QueryClient, infiniteQueryOptions, queryOptions, skipToken } from "@tanstack/react-query";
-import type { InfiniteData, QueryCache, QueryKey, QueryState } from "@tanstack/react-query";
+import {
+  QueryClient,
+  infiniteQueryOptions,
+  notifyManager,
+  queryOptions,
+  skipToken,
+} from "@tanstack/react-query";
+import type { InfiniteData, Query, QueryCache, QueryKey, QueryState } from "@tanstack/react-query";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
 import type { HighlightsList } from "../../../src/core/contract/highlights-page-wire.ts";
@@ -38,6 +44,20 @@ function dropLeftQueries(cache: Readonly<QueryCache>): void {
   });
 }
 
+const owing = new WeakSet<Query>();
+
+function readOwed(client: Readonly<QueryClient>): void {
+  client.getQueryCache().subscribe(({ query }: Readonly<{ query: Query }>) => {
+    if (query.state.fetchStatus !== "idle" || !owing.has(query)) return;
+
+    notifyManager.schedule(() => {
+      setTimeout(() => {
+        if (owing.delete(query)) readOnceMore(client, query.queryKey);
+      });
+    });
+  });
+}
+
 export function newQueryClient(): QueryClient {
   const client = new QueryClient({
     defaultOptions: {
@@ -53,13 +73,27 @@ export function newQueryClient(): QueryClient {
   });
 
   dropLeftQueries(client.getQueryCache());
+  readOwed(client);
 
   return client;
 }
 
 export function readAgain(client: Readonly<QueryClient>, queryKey: QueryKey): void {
+  for (const query of client.getQueryCache().findAll({ queryKey })) owing.delete(query);
+
   void client.cancelQueries({ queryKey }, { revert: false, silent: true });
   void client.invalidateQueries({ queryKey });
+}
+
+export function readOnceMore(client: Readonly<QueryClient>, queryKey: QueryKey): void {
+  for (const query of client.getQueryCache().findAll({ queryKey })) {
+    if (query.state.fetchStatus === "idle") {
+      owing.delete(query);
+      void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
+    } else {
+      owing.add(query);
+    }
+  }
 }
 
 export interface ListHead {
