@@ -236,6 +236,17 @@ function usePasteSaving({
     [guard, send],
   );
 
+  const sendFound = useCallback(
+    (find: () => Promise<ReadonlyArray<string>>) => {
+      guard(async () => {
+        const links = await find();
+
+        if (links.length > 0) await send(links);
+      });
+    },
+    [guard, send],
+  );
+
   const submit = useCallback(
     (event: Readonly<Pick<Event, "preventDefault">>) => {
       event.preventDefault();
@@ -269,7 +280,7 @@ function usePasteSaving({
     }
   }, [next, saving, taken]);
 
-  return { saving, submit, retry, sendAll, stop };
+  return { saving, submit, retry, sendFound, stop };
 }
 
 export function usePaste({ save, focusOnMount, items, queue, open, toCard, landed }: PasteOptions) {

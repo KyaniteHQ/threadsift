@@ -1,5 +1,5 @@
-import { createElement } from "react";
-import type { ComponentType, ReactNode } from "react";
+import { createElement, useMemo } from "react";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import type { Options } from "remark-rehype";
@@ -35,6 +35,8 @@ export type MarkdownParts = Readonly<Record<string, ComponentType<PartProps>>>;
 
 type Attribute = string | number | boolean | Readonly<{ textAlign: string }>;
 
+type Drawn = WeakMap<HastNode, ReactElement>;
+
 const ADDRESSES = new Set(["href", "src"]);
 const TABLE_FRAMES = new Set(["table", "thead", "tbody", "tr"]);
 
@@ -68,9 +70,9 @@ function isDrawn(child: Readonly<HastNode>, parentTag: string): boolean {
   return !TABLE_FRAMES.has(parentTag) || child.value?.trim() !== "";
 }
 
-function childrenOf(node: Readonly<HastNode>, parts: MarkdownParts): ReactNode {
+function childrenOf(node: Readonly<HastNode>, parts: MarkdownParts, drawn: Drawn): ReactNode {
   const counts = new Map<string, number>();
-  const drawn: Array<ReactNode> = [];
+  const nodes: Array<ReactNode> = [];
 
   for (const child of node.children ?? []) {
     const { tagName } = child;
@@ -78,45 +80,72 @@ function childrenOf(node: Readonly<HastNode>, parts: MarkdownParts): ReactNode {
     if (tagName !== undefined) {
       const count = counts.get(tagName) ?? 0;
       counts.set(tagName, count + 1);
-      drawn.push(elementOf(child, tagName, `${tagName}-${String(count)}`, parts));
-    } else if (isDrawn(child, node.tagName ?? "")) drawn.push(child.value);
+      nodes.push(elementOf(child, tagName, `${tagName}-${String(count)}`, parts, drawn));
+    } else if (isDrawn(child, node.tagName ?? "")) nodes.push(child.value);
   }
 
-  return drawn.length > 1 ? drawn : drawn[0];
+  return nodes.length > 1 ? nodes : nodes[0];
 }
 
 function elementOf(
-  node: Readonly<HastNode>,
+  node: HastNode,
   tagName: string,
   key: string,
   parts: MarkdownParts,
-): ReactNode {
-  const attributes = { ...attributesOf(node), key, children: childrenOf(node, parts) };
-  const part = parts[tagName];
+  drawn: Drawn,
+): ReactElement {
+  const before = drawn.get(node);
 
-  return part === undefined
-    ? createElement(tagName, attributes)
-    : createElement(part, { ...attributes, node });
+  if (before?.key === key) return before;
+
+  const attributes = { ...attributesOf(node), key, children: childrenOf(node, parts, drawn) };
+  const part = parts[tagName];
+  const element =
+    part === undefined
+      ? createElement(tagName, attributes)
+      : createElement(part, { ...attributes, node });
+
+  drawn.set(node, element);
+
+  return element;
 }
+
+const DRAWN = new WeakMap<MarkdownParts, Drawn>();
+
+function drawnWith(parts: MarkdownParts): Drawn {
+  const drawn = DRAWN.get(parts) ?? new WeakMap();
+
+  DRAWN.set(parts, drawn);
+
+  return drawn;
+}
+
+const AS_PARSED = (tree: HastNode): HastNode => tree;
 
 export function MarkdownTree({
   text,
   parts,
   footnotes,
   rehypePlugins,
+  marked = AS_PARSED,
 }: Readonly<{
   text: string;
   parts: MarkdownParts;
   footnotes: Readonly<Options>;
   rehypePlugins: PluggableList;
+  marked?: (tree: HastNode) => HastNode;
 }>) {
-  const processor = unified()
-    .use(remarkParse)
-    .use(GFM_PLUGINS)
-    .use(remarkRehype, { ...footnotes, allowDangerousHtml: true, handlers: HAST_HANDLERS })
-    .use(rehypePlugins);
+  const parsed = useMemo((): HastNode => {
+    const processor = unified()
+      .use(remarkParse)
+      .use(GFM_PLUGINS)
+      .use(remarkRehype, { ...footnotes, allowDangerousHtml: true, handlers: HAST_HANDLERS })
+      .use(rehypePlugins);
 
-  const tree: HastNode = processor.runSync(processor.parse(text), text);
+    return processor.runSync(processor.parse(text), text);
+  }, [text, footnotes, rehypePlugins]);
 
-  return <>{childrenOf(tree, parts)}</>;
+  const tree = useMemo(() => marked(parsed), [marked, parsed]);
+
+  return <>{childrenOf(tree, parts, drawnWith(parts))}</>;
 }

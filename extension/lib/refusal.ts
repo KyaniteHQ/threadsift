@@ -9,6 +9,7 @@ type RefusedSave = {
     | "token-refused"
     | "delete-refused"
     | "scope-refused"
+    | "access-refused"
     | "too-large"
     | "budget-spent"
     | "waiting"
@@ -21,11 +22,14 @@ type RefusedSave = {
 type RefusedCheck = "token-refused" | "scope-refused" | "not-instance";
 
 function stateOfStatus(status: number, scope: NotSaved["scope"]): RefusedSave {
+  if (status === 403 && scope !== undefined) {
+    return { kind: scope === "delete" ? "delete-refused" : "scope-refused" };
+  }
+
   switch (status) {
     case 401:
-      return { kind: "token-refused" };
     case 403:
-      return { kind: scope === "delete" ? "delete-refused" : "scope-refused" };
+      return { kind: "access-refused" };
     case 413:
       return { kind: "too-large" };
     default:

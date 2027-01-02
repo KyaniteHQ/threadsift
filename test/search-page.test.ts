@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import { filtersOf, listQueryOf } from "../web/src/base/filters.ts";
 import { itemsHeadText } from "../web/src/frame/head-label.ts";
+import { RowHighlight } from "../web/src/library/ItemRowLines.tsx";
 import { RowMatch } from "../web/src/library/RowMatch.tsx";
 import { COUNTS, itemOf, NO_SEARCH, ready } from "./list-fixtures.ts";
 
@@ -27,6 +28,9 @@ test("a search asks for opened Items too, whatever view the address names", () =
   expect(asked("?q=%20&view=to-read").view).toBe("to-read");
 });
 
+const highlightRow = (highlightLine: string): string =>
+  renderToStaticMarkup(createElement(RowHighlight, { item: { ...itemOf(1, 0), highlightLine } }));
+
 test("the page says when a search shows only close matches or only the best ones", () => {
   expect(head(50, false)).toBe("2 of 3 items matching “ups”");
   expect(head(51, false)).toBe("The 50 best matches");
@@ -46,4 +50,18 @@ test("a row names the original title that matched when it shows the title of the
   expect(row("Restore safely")).toContain("In the original title:");
   expect(row("Restore safely")).toContain("<mark>SQLite</mark>");
   expect(row(title)).toBe("");
+});
+
+test("a row leaves out the placeholder of a picture and keeps the words around it apart", () => {
+  const match = renderToStaticMarkup(
+    createElement(RowMatch, {
+      item: { ...itemOf(1, 0), match: { kind: "highlight", text: "\uFFFCred\uFFFCzebra" } },
+      words: ["zebra"],
+    }),
+  );
+
+  expect(highlightRow("Before\uFFFCafter")).toContain("<q>Before after</q>");
+  expect(highlightRow("\uFFFC")).toMatch(/<q><span class="quote-pic">.*aria-label="Image"/u);
+  expect(match).toContain("red <mark>zebra</mark>");
+  expect(highlightRow("\uFFFC") + match).not.toContain("\uFFFC");
 });

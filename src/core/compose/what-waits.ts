@@ -14,7 +14,7 @@ import { owedByProvider } from "../digest-state/digest-sweep.ts";
 import type { Ports } from "../kernel/ports.ts";
 import { providerSet } from "../kernel/provider-saved.ts";
 import { items } from "../schema/schema.ts";
-import { waitingRead } from "../waiting-links/waiting-rows.ts";
+import { waitingPageOf, waitingRead, waitingTotalRead } from "../waiting-links/waiting-rows.ts";
 import { noticeReads, noticesOf } from "./library-notices.ts";
 
 type Counted = ReadonlyArray<Readonly<{ cause: string | null; waiting: number }>>;
@@ -54,19 +54,21 @@ export async function whatWaits(
   now: number,
 ): Promise<WaitingLinks> {
   const { db, secrets } = ports;
-  const [links, reads, digests, [credit], chosen, savedApi, savedBot, ...rows] = await db.batch([
-    waitingRead(db),
-    xReadsWaiting(db),
-    db
-      .select({ cause: items.digestMarker, waiting: count() })
-      .from(items)
-      .where(and(owedByProvider(), providerSet()))
-      .groupBy(items.digestMarker)
-      .orderBy(desc(count())),
-    xCreditRead(db, now),
-    ...xReaderReads(db),
-    ...noticeReads(ports, session, now),
-  ] as const);
+  const [links, [waiting], reads, digests, [credit], chosen, savedApi, savedBot, ...rows] =
+    await db.batch([
+      waitingRead(db, null),
+      waitingTotalRead(db),
+      xReadsWaiting(db),
+      db
+        .select({ cause: items.digestMarker, waiting: count() })
+        .from(items)
+        .where(and(owedByProvider(), providerSet()))
+        .groupBy(items.digestMarker)
+        .orderBy(desc(count())),
+      xCreditRead(db, now),
+      ...xReaderReads(db),
+      ...noticeReads(ports, session, now),
+    ] as const);
   const days = creditDaysLeft(credit);
   const readers = await openedXReaders(secrets, [chosen, savedApi, savedBot]);
 
@@ -76,5 +78,11 @@ export async function whatWaits(
     ...(days === null ? [] : [{ service: "x-credit", days } as const]),
   ];
 
-  return { links, services, notices: await noticesOf(ports, readers, rows, services, now) };
+  return {
+    ...waitingPageOf(links),
+    total: waiting?.total ?? 0,
+    triesAgain: (waiting?.triedAgain ?? 0) > 0,
+    services,
+    notices: await noticesOf(ports, readers, rows, services, now),
+  };
 }

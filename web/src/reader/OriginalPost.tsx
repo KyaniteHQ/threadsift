@@ -7,6 +7,7 @@ import { SECTION_TITLES } from "../../../src/core/contract/reader-text.ts";
 import { POST_KEY } from "./highlight-target.ts";
 import type { ReportHeadings } from "./post-headings.ts";
 import { PostTextView } from "./post-text-module.tsx";
+import { useStartFirst } from "./use-start-first.ts";
 import { XPostByline } from "./XPostByline.tsx";
 
 export function OriginalPost({
@@ -22,8 +23,10 @@ export function OriginalPost({
   text: string;
   onHeadings: ReportHeadings | null;
 }>) {
+  const { shown, isWhole } = useStartFirst(postMarkdown(item.source, text));
+
   return (
-    <section id={id} className="rd-orig">
+    <section id={id} className="rd-orig" aria-busy={!isWhole || undefined}>
       <h2 className="rd-h" tabIndex={-1}>
         {SECTION_TITLES[item.kind]}
       </h2>
@@ -36,7 +39,7 @@ export function OriginalPost({
         />
       ) : null}
       <PostTextView
-        text={postMarkdown(item.source, text)}
+        text={shown}
         pasted={item.source === "reddit"}
         targetKey={POST_KEY}
         language={item.postLanguage}

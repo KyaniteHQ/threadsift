@@ -1,7 +1,7 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { SearchPartKind } from "../../../src/core/contract/search-contract.ts";
 import { languageOf } from "../base/language.ts";
-import { Marked } from "./Marked.tsx";
+import { QuoteLine } from "./QuoteLine.tsx";
 
 const PLACE_NAMES: Readonly<Record<SearchPartKind, string>> = {
   title: "In the original title",
@@ -47,7 +47,7 @@ export function RowMatch({
       </span>{" "}
       {text === null ? null : (
         <bdi dir="auto" lang={languageOf(languages[kind] ?? null)}>
-          <Marked text={text} words={words} />
+          <QuoteLine text={text} words={words} />
         </bdi>
       )}
     </p>

@@ -9,6 +9,7 @@ import { watchedStatements } from "./database-connection.ts";
 import { Instance } from "./instance.ts";
 import { sortedReadsOf } from "./statement-plans.ts";
 import { seedTopicItems } from "./topic-fixtures.ts";
+import { waitingFrom } from "./waiting-fixtures.ts";
 
 const ROWS = 101;
 
@@ -48,6 +49,7 @@ function seed(instance: Instance): void {
   instance.database.script(`
     ${NUMBERS} insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status)
     select i, 'kept', '', '', 0, i, 'gone' from n;`);
+  instance.database.script(waitingFrom(1, ROWS));
 }
 
 type Parameter = z.infer<typeof ParametersSchema>[number];
@@ -133,9 +135,17 @@ describe("a page of a long list costs a page, not the library", () => {
 
         const later = await pageOf(`${asked}&cursor=${encodeURIComponent(next)}`);
         const paged = changed(first.statements, later.statements);
+        const rows = Object.keys(later.page).filter((key) => Array.isArray(later.page[key]));
 
         assert.ok(paged.length > 0, `${asked}: both pages ask the same, so no list is judged`);
-        assert.notDeepEqual(later.page, first.page, `${asked}: the cursor goes nowhere`);
+        assert.notEqual(rows.length, 0, `${asked}: a page needs rows`);
+        for (const key of rows) {
+          assert.notDeepEqual(
+            later.page[key],
+            first.page[key],
+            `${asked}: the cursor goes nowhere`,
+          );
+        }
 
         slow.push(...sortedReadsOf(database, paged).map((found) => `${asked} ${found}`));
       }

@@ -40,19 +40,17 @@ function mayBeCaption(block: Readonly<HastNode>): boolean {
   );
 }
 
-export function rehypeLeadPicture(url: string) {
-  return (tree: Readonly<HastNode>): HastNode => {
-    const [lead, next] = shownIn(tree);
+export function withLeadPicture(tree: HastNode, url: string): HastNode {
+  const [lead, next] = shownIn(tree);
 
-    if (lead === undefined || next === undefined) return tree;
+  if (lead === undefined || next === undefined) return tree;
 
-    if (!isBarePicture(lead, url) || mayBeCaption(next)) return tree;
+  if (!isBarePicture(lead, url) || mayBeCaption(next)) return tree;
 
-    const marked = { ...lead, properties: { ...lead.properties, className: LEAD_PICTURE } };
+  const marked = { ...lead, properties: { ...lead.properties, className: LEAD_PICTURE } };
 
-    return {
-      ...tree,
-      children: (tree.children ?? []).map((block) => (block === lead ? marked : block)),
-    };
+  return {
+    ...tree,
+    children: (tree.children ?? []).map((block) => (block === lead ? marked : block)),
   };
 }

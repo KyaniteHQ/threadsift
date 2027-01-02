@@ -16,6 +16,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 ## waiting-links
 
 - A try first writes a new `claim` into the row (`tryBegun`, `dueTries`). Every later write of that try carries `tryStands` in its guard. It holds while the row still has the claim and the Library is the same, so a late answer changes nothing after a newer try, a removal or a Restore.
+- The list pages by `rowid`, not by a time or the claim. A new try changes those and keeps the `rowid`, so a link keeps its place between two page reads.
 - `waitingLinksSaved` goes into the batch that adds an Item. It removes the rows of the sent address, and each row whose own address or `leads_to` is a spelling of the key. `leads_to` is the last known address behind a short link, so a later try that gets no answer keeps it. It is null when nobody saw the short link lead anywhere.
 - `waitingLinksRemoved` removes the rows of the given addresses only. `save-link.ts` calls it for the pasted link and the address that Fix address replaces, and `knownItems` and `heldItem` for a held Item that stays as it is.
 - A row can stand under an older key of its address. The functions that begin a try, and that remove, replace or read a row, take the address and find the row themselves, so give them the address and never a key.

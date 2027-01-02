@@ -17,9 +17,11 @@ import { HighlightsContext } from "../web/src/reader/highlights-context.ts";
 import { ArrivalContext } from "../web/src/reader/place-arrival.ts";
 import { PostText } from "../web/src/reader/PostText.tsx";
 import { useCommentPages } from "../web/src/reader/use-comment-pages.ts";
+import { useStartFirst } from "../web/src/reader/use-start-first.ts";
 import { heldTimers } from "./held-timers.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { DATABASE, drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
+import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
@@ -76,6 +78,39 @@ describe("the text of the Reader", () => {
     const counts = lastDrawn(draws);
 
     assert.deepEqual([counts.get("a"), counts.get("b"), counts.get("d")], [3, 1, undefined]);
+  });
+
+  it("draws the start of a very long text first, and then all of it", async () => {
+    const paragraphs = "Words of a very long page.\n\n".repeat(5000);
+    const referring = `${paragraphs}> [one]: https://example.com/one\n`;
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 0));
+    vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+
+    for (const [text, waits, startsShort] of [
+      [paragraphs, false, true],
+      [paragraphs, true, false],
+      [referring, false, false],
+    ] as const) {
+      const draws = vi.fn<(shown: string) => void>();
+      const arrival = { place: null, waiting: () => waits, end: () => {} };
+
+      const Probe = () => {
+        draws(useStartFirst(text).shown);
+
+        return null;
+      };
+
+      const { close } = await openOn(
+        page,
+        createElement(ArrivalContext, { value: arrival }, createElement(Probe)),
+      );
+      const [first = ""] = draws.mock.calls[0] ?? [];
+
+      assert.ok(text.startsWith(first));
+      assert.equal(first.length < text.length, startsShort);
+      await until(() => lastDrawn(draws) === text, "the whole text");
+      await close();
+    }
   });
 
   it("places a selection in whole characters, also after an emoji", (t) => {

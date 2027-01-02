@@ -1,9 +1,11 @@
-import { memo, useId, useMemo, useRef } from "react";
+import { memo, useCallback, useId, useMemo, useRef } from "react";
 import type { ComponentProps } from "react";
 
+import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { languageOf } from "../base/language.ts";
-import { markPlugins } from "./highlight-marks.ts";
+import { markedTree, textPlugins } from "./highlight-marks.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
+import { withLeadPicture } from "./lead-picture.ts";
 import { MarkdownTree } from "./MarkdownTree.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
 import { LanguageScope, usePostTextComponents } from "./PostTextComponents.tsx";
@@ -47,9 +49,14 @@ export const PostText = memo(function PostText({
   const pictures = usePictures(itemId, images);
 
   const options = useMemo(() => ({ ...FOOTNOTES, clobberPrefix: `${scope}-` }), [scope]);
-  const rehype = useMemo(
-    () => markPlugins(spans, itemId, quotes, headPicture),
-    [spans, itemId, quotes, headPicture],
+  const plugins = useMemo(() => textPlugins(quotes), [quotes]);
+  const marked = useCallback(
+    (tree: HastNode) => {
+      const shown = markedTree(tree, spans, itemId);
+
+      return headPicture === null ? shown : withLeadPicture(shown, headPicture);
+    },
+    [spans, itemId, headPicture],
   );
 
   usePostTextRoot(root, onHeadings);
@@ -63,7 +70,8 @@ export const PostText = memo(function PostText({
               text={text}
               parts={components}
               footnotes={options}
-              rehypePlugins={rehype}
+              rehypePlugins={plugins}
+              marked={marked}
             />
           </LanguageScope>
         </PictureScope>
