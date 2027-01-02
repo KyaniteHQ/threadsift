@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { describe, it } from "vitest";
 
+import { nameBoxes } from "../src/core/contract/article-boxes.ts";
 import { renameContentParts } from "../src/core/contract/article-names.ts";
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { readArticle, readTitle } from "../src/core/kernel/article.ts";
@@ -26,6 +27,49 @@ const HTML = `<!doctype html>
     <footer>Subscribe to our newsletter for weekly offers</footer>
   </body>
 </html>`;
+
+const BOXES: ReadonlyArray<readonly [site: string, html: string, stored: string]> = [
+  [
+    "an RFC",
+    '<aside id="section-4.2-2"><p id="section-4.2-2.1"><strong>Note:</strong> The fragment is no part of the scheme.</p></aside>',
+    "> [!note] Note\n> The fragment is no part of the scheme.",
+  ],
+  [
+    "an RFC at httpwg.org",
+    '<aside><div id="rfc.section.4.2.p.2.1"><p>Note: The fragment is no part of the scheme.</p></div></aside>',
+    "> [!note] Note\n> The fragment is no part of the scheme.",
+  ],
+  [
+    "the W3C",
+    '<aside class="example" id="example-2"><div class="marker">Example 2</div><p>A page of a shop.</p></aside>',
+    "> [!example] Example 2\n> A page of a shop.",
+  ],
+  [
+    "web.dev",
+    '<aside class="key-point"><b>Key point:</b> Stable metrics can be retired.</aside>',
+    "> [!important] Key point\n> Stable metrics can be retired.",
+  ],
+  [
+    "the docs of Google",
+    '<aside class="warning"><p><b>Warning</b>: The file hides no page.</p></aside>',
+    "> [!warning] Warning\n> The file hides no page.",
+  ],
+  [
+    "the docs of Cloudflare",
+    '<aside role="note" aria-label="Empty queues" class="aside-card flex" style="--_c: var(--nb-warning);"><span aria-hidden="true"><svg></svg></span><div><p class="m-0">Empty queues</p><div class="aside-card-body"><p>Each retry is a read.</p></div></div></aside>',
+    "> [!caution] Empty queues\n> Each retry is a read.",
+  ],
+  [
+    "the docs of GitHub",
+    '<div class="ghd-alert ghd-alert-success"><p class="ghd-alert-title"><svg></svg>Hinweis</p> <p>Ask the owner of the repository.</p></div>',
+    "> [!tip] Hinweis\n> Ask the owner of the repository.",
+  ],
+  [
+    "Starlight",
+    '<aside aria-label="Tip" class="starlight-aside starlight-aside--tip"><p class="starlight-aside__title" aria-hidden="true">Tip</p><div class="starlight-aside__content"><p>Use a slot here.</p></div></aside>',
+    "> [!tip] Tip\n> Use a slot here.",
+  ],
+];
 
 async function dated(published: string): Promise<number | null> {
   const page = HTML.replace("2026-03-04T10:00:00Z", published);
@@ -112,6 +156,48 @@ describe("the parsers turn literal input into the values the library stores", ()
     ];
 
     assert.ok(postText.includes(table.join("\n")), postText);
+  });
+
+  it("keeps the table rows inside a form", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table><form><tr><td>Plan</td><td>Price</td></tr></form><tr><td>Team</td><td>4</td></tr></table>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("| Plan | Price |\n| --- | --- |\n| Team | 4 |"), postText);
+  });
+
+  it.for(BOXES)("keeps a box of %s with its kind and its title", async ([, box, stored]) => {
+    const page = HTML.replace("</article>", `${box}<p>${PARAGRAPH}</p></article>`);
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes(`\n\n${stored}\n\n${PARAGRAPH}`), postText);
+  });
+
+  it("keeps the words of a box in a table cell, and no other part at the side", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table><tr><td>File</td><td>Use</td></tr><tr><td>robots.txt</td><td>For crawlers.<aside class="warning"><b>Warning</b>: It hides no page.</aside></td></tr></table>
+      <aside><p>Most read</p><p>Ten offers of the week</p></aside><aside class="note promo">Sign up now</aside>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("For crawlers.<br>**Warning**: It hides no page. |"), postText);
+    assert.equal(/Most read|Sign up now|\[!/u.test(postText), false);
+  });
+
+  it("keeps the short last section of a page whose last box stands before it", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `${`<p>${PARAGRAPH}</p>`.repeat(5)}<pre><code>dig example.com</code></pre><aside class="note"><b>Note:</b> ${PARAGRAPH}</aside>
+      <h2>Sign the zone again</h2><p>Turn the signature on when the move is over.</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("Turn the signature on when the move is over."), postText);
   });
 
   it("keeps a link around a picture, a title and a date as one link", async () => {
@@ -230,10 +316,11 @@ describe("the parsers turn literal input into the values the library stores", ()
 
   it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
     const { document } = parseHTML(
-      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p></body></html>`,
+      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside class="note"><b>Note:</b> Text.</aside></td></tr></table></body></html>`,
     );
     const count = document.querySelectorAll("*").length;
 
+    nameBoxes(document);
     renameContentParts(document, "https://example.com/backup");
 
     assert.equal(document.querySelector("h2 a[href]"), null);

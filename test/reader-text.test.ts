@@ -184,6 +184,9 @@ const CODE = [
   "```unheard-of\nplain words\n```\n\n```\nno language\n```",
 ];
 
+const CLASS_PART_BOXES =
+  "> [!-warning] \\-warning\n> One.\n\n> [!type-flag] Type-flag\n> Two.\n\n> [!-tip] An own title\n> Three.";
+
 const BOXES = [
   ...["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"].map(
     (kind) =>
@@ -197,6 +200,7 @@ const BOXES = [
   "> [!TIP]  \n> After a hard break.\n\n> [!CAUTION]\n>\n> In a part of its own.",
   "> [!IMPORTANT]\n\n> Note that this is a quote.\n\n> [!quote] Of a kind with no name",
   "> Outer\n>\n> > [!NOTE]\n> > Inner 🦊 words",
+  CLASS_PART_BOXES,
 ];
 
 const LINKED = [
@@ -378,6 +382,24 @@ describe("the text a Highlight is anchored in", () => {
     assert.equal(page.querySelector(".callout-kind")?.textContent, "Note");
     assert.equal(page.querySelector(".callout-title"), null);
     assert.equal(link?.getAttribute("href"), "#using-div");
+    await close();
+  });
+
+  it("names a box that was saved with a part of its class as the kind", async () => {
+    const { close } = await openPost(CLASS_PART_BOXES);
+    const boxes = [...page.querySelectorAll("blockquote")];
+
+    assert.deepEqual(
+      boxes.map((box) => [
+        box.dataset["callout"],
+        box.querySelector(".callout-title")?.textContent,
+      ]),
+      [
+        ["warning", "warning"],
+        ["note", "flag"],
+        ["tip", "An own title"],
+      ],
+    );
     await close();
   });
 

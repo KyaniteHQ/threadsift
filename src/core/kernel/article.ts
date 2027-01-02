@@ -1,9 +1,10 @@
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 
+import { nameBoxes } from "../contract/article-boxes.ts";
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { renameContentParts } from "../contract/article-names.ts";
-import { fillTableSpans } from "../contract/article-tables.ts";
+import { fillTableSpans, unwrapTableForms } from "../contract/article-tables.ts";
 import { collapsed } from "../contract/format.ts";
 import { MAX_ARTICLE_TITLE, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import { shortened } from "../contract/shortened.ts";
@@ -147,7 +148,9 @@ export async function readArticle(
   const pageTitle = titleIn(document);
 
   replaceMedia(document, baseOf(document, url));
+  unwrapTableForms(document);
   fillTableSpans(document);
+  nameBoxes(document);
   renameContentParts(document, url);
   checkUnevenTables(document);
 
