@@ -4,6 +4,7 @@ import { parseHTML } from "linkedom";
 import { describe, it } from "vitest";
 
 import { nameBoxes } from "../src/core/contract/article-boxes.ts";
+import { keepShortEnds } from "../src/core/contract/article-ends.ts";
 import { renameContentParts } from "../src/core/contract/article-names.ts";
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { readArticle, readTitle } from "../src/core/kernel/article.ts";
@@ -27,6 +28,45 @@ const HTML = `<!doctype html>
     <footer>Subscribe to our newsletter for weekly offers</footer>
   </body>
 </html>`;
+
+const SHORT_ENDS: ReadonlyArray<readonly [name: string, end: string, stored: string]> = [
+  [
+    "with a link",
+    '<h2 id="further-reading">Further reading</h2><ul><li><a href="/check">Check a copy</a></li></ul>',
+    "## Further reading\n\n- [Check a copy](https://example.com/check)",
+  ],
+  [
+    "without a link",
+    '<h2 id="next-steps">Next steps</h2><p>Turn the signature on.</p>',
+    "## Next steps\n\nTurn the signature on.",
+  ],
+  [
+    "whose heading has a box of its own",
+    '<div><h3 id="save-time">Save time</h3></div><ul><li>Copy at night.</li></ul>',
+    "### Save time\n\n- Copy at night.",
+  ],
+  [
+    "above the notes",
+    '<p>A claim<sup><a href="#user-content-fn-1" id="user-content-fnref-1" data-footnote-ref>1</a></sup>.</p><h2 id="save-time">Save time</h2><p>Copy at night.</p><section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2><ol><li id="user-content-fn-1"><p>A source.</p></li></ol></section>',
+    "## Save time\n\nCopy at night.\n\n[^1]: A source.",
+  ],
+];
+
+const CLUTTER_ENDS: ReadonlyArray<readonly [name: string, end: string]> = [
+  ["whose heading has no name", "<h2>Our people</h2><p><b>Ada</b> and Bob run this site.</p>"],
+  [
+    "that asks for an address",
+    '<h2 id="stay-close">Stay close</h2><p>Get our <b>newsletter</b> each week.</p>',
+  ],
+  [
+    "with a button",
+    '<h2 id="get-it-now">Get it now</h2><div><p>Only today.</p><button>Buy</button></div>',
+  ],
+  [
+    "about the author",
+    '<h2 id="about-the-author">About the author</h2><p><a href="/ada">Ada</a> writes.</p>',
+  ],
+];
 
 const BOXES: ReadonlyArray<readonly [site: string, html: string, stored: string]> = [
   [
@@ -75,6 +115,12 @@ async function dated(published: string): Promise<number | null> {
   const page = HTML.replace("2026-03-04T10:00:00Z", published);
 
   return (await readArticle(page, "https://example.com/backup")).postedAt;
+}
+
+function articleWithEnd(end: string) {
+  const page = HTML.replace("</article>", `${`<p>${PARAGRAPH}</p>`.repeat(5)}${end}</article>`);
+
+  return readArticle(page, "https://example.com/backup");
 }
 
 describe("the parsers turn literal input into the values the library stores", () => {
@@ -264,15 +310,29 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.includes(`\n\n${stored}\n\n`), postText);
   });
 
-  it("keeps the short last section of a page whose last box stands before it", async () => {
-    const page = HTML.replace(
-      "</article>",
-      `${`<p>${PARAGRAPH}</p>`.repeat(5)}<pre><code>dig example.com</code></pre><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> ${PARAGRAPH}</p></aside>
-      <h2>Sign the zone again</h2><p>Turn the signature on when the move is over.</p></article>`,
-    );
-    const { postText } = await readArticle(page, "https://example.com/backup");
+  it.for(SHORT_ENDS)("keeps a short last section %s", async ([, end, stored]) => {
+    const { postText } = await articleWithEnd(end);
 
-    assert.ok(postText.includes("Turn the signature on when the move is over."), postText);
+    assert.ok(postText.endsWith(stored), postText);
+  });
+
+  it.for(CLUTTER_ENDS)("leaves out a short end %s", async ([, end]) => {
+    const { postText } = await articleWithEnd(end);
+
+    assert.ok(postText.endsWith(PARAGRAPH), postText);
+  });
+
+  it("keeps a long box and the short last section after it", async () => {
+    const { postText } = await articleWithEnd(
+      `<aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> ${PARAGRAPH}</p></aside><h2 id="sign-again">Sign again</h2><p>Turn the signature on.</p>`,
+    );
+
+    assert.ok(
+      postText.endsWith(
+        `> [!note] Note\n> ${PARAGRAPH}\n\n## Sign again\n\nTurn the signature on.`,
+      ),
+      postText,
+    );
   });
 
   it("keeps a link around a picture, a title and a date as one link", async () => {
@@ -416,11 +476,12 @@ describe("the parsers turn literal input into the values the library stores", ()
 
   it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
     const { document } = parseHTML(
-      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> Text.</p></aside></td></tr></table></body></html>`,
+      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> Text.</p></aside></td></tr></table>${`<p>${PARAGRAPH}</p>`.repeat(5)}<h2 id="next-steps">Next steps</h2><p>Copy.</p></body></html>`,
     );
     const count = document.querySelectorAll("*").length;
 
     nameBoxes(document);
+    keepShortEnds(document, false);
     renameContentParts(document, "https://example.com/backup");
 
     assert.equal(document.querySelector("h2 a[href]"), null);

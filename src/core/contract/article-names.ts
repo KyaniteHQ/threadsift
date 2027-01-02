@@ -133,14 +133,14 @@ function surveyOf(document: Document): Survey {
   return { measures, links };
 }
 
-function slugOf(text: string): string {
+export function slugOf(text: string): string {
   return text
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, "-")
     .replaceAll(/^-|-$/gu, "");
 }
 
-function isNamedAfter(heading: Element, id: string): boolean {
+export function isNamedAfter(heading: Element, id: string): boolean {
   const title = slugOf(textOf(heading));
   const name = slugOf(id);
 
@@ -174,6 +174,12 @@ function isBeforeSection({ nextElementSibling }: Element, { measures }: Survey):
   return (
     nextElementSibling !== null && (measures.get(nextElementSibling)?.heading ?? null) !== null
   );
+}
+
+export function usuallyFollowsArticle(heading: Element): boolean {
+  const title = slugOf(textOf(heading));
+
+  return LAST_PART.test(title) || REPLY_NAME.test(title);
 }
 
 function isReplyList(element: Element, survey: Survey, hasReplies: boolean): boolean {
