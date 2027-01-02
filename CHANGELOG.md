@@ -314,7 +314,7 @@
 - Filters without an Item or a Highlight are readable, and still look unavailable. The heading **Note** in the Reader has its distance to the Highlights again, and the button that folds replies looks like a button.
 - The fields and buttons of Settings are as tall on a phone as those of the other forms. At tablet width the paste field of the Field Style and the template address of Bot setup are no longer cut or broken.
 - The Reader draws raised and lowered text (10³⁶, H₂O) and a line break in a table cell, where it showed tags such as `<sup>` and `<br>`. A drawing (`svg`) shows its title and description, or the sign of a picture with the word Drawing, and no longer its source. **Copy** in the box of a passage gives the same words, and the Cover and the contents no longer turn 10³⁶ into 1036.
-- A formula no longer loses characters such as `\{` outside the text of a post: in the quote of a Highlight in the Reader, in **Copy** in the box of a passage, under a search result and in the note file of an Export. Highlights saved before show it too, and keep their place.
+- A formula no longer loses characters such as `\{` outside the text of a post: in the quote of a Highlight in the Reader, in **Copy** in the box of a passage, under a search result and in the note file of an Export. Highlights saved before show it too, and keep their place. A formula that you select in the Reader and copy with the browser is exact too, and no longer stands between line breaks.
 - The Highlights page, the newest Highlight on a Cover, a search that finds a Highlight and the words of a Cover now show a formula exactly too. In a very long post the saved quote can still lack characters such as `\{`.
 
 ### Security

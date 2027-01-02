@@ -3,69 +3,14 @@ import { selectorAt } from "../../../src/core/contract/highlight-anchor.ts";
 import type { PlacedSelector } from "../../../src/core/contract/highlight-anchor.ts";
 import type { HighlightTarget } from "../../../src/core/contract/highlight-contract.ts";
 import { copiedText, holdsDrawn, projectDom } from "./dom-projection.ts";
-import { BODY_SELECTOR, targetOfKey } from "./highlight-target.ts";
+import { targetOfKey } from "./highlight-target.ts";
+import { selectedText } from "./selected-text.ts";
 
 export interface SelectionDraft {
   readonly target: HighlightTarget;
   readonly selector: PlacedSelector;
   readonly range: Range;
   readonly copied: string;
-}
-
-function bodyOf(node: Node): HTMLElement | null {
-  const element = node instanceof Element ? node : node.parentElement;
-
-  return element?.closest<HTMLElement>(BODY_SELECTOR) ?? null;
-}
-
-function holdsWords(range: Range, text: Text): boolean {
-  if (!range.intersectsNode(text)) return false;
-
-  const from = text === range.startContainer ? range.startOffset : 0;
-  const to = text === range.endContainer ? range.endOffset : text.length;
-
-  return text.data.slice(from, to).trim() !== "";
-}
-
-function isReadable({ parentElement }: Text): boolean {
-  return (
-    parentElement !== null &&
-    parentElement.closest("button, [popover]") === null &&
-    parentElement.checkVisibility()
-  );
-}
-
-function bodyOfWords(range: Range): HTMLElement | null {
-  const start = bodyOf(range.startContainer);
-
-  if (start !== null && start === bodyOf(range.endContainer)) return start;
-
-  const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-  let body: HTMLElement | null = null;
-
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    if (!(node instanceof Text) || !holdsWords(range, node)) continue;
-
-    const own = bodyOf(node);
-
-    if ((own !== null && own === body) || !isReadable(node)) continue;
-
-    if (own === null || body !== null) return null;
-
-    body = own;
-  }
-
-  return body;
-}
-
-function rangeWithin(body: Element, range: Range): Range {
-  const within = range.cloneRange();
-
-  if (!body.contains(within.startContainer)) within.setStart(body, 0);
-
-  if (!body.contains(within.endContainer)) within.setEnd(body, body.childNodes.length);
-
-  return within;
 }
 
 function trimmed(text: string, start: number, end: number) {
@@ -81,14 +26,11 @@ function trimmed(text: string, start: number, end: number) {
 }
 
 export function draftOf(selection: Selection): SelectionDraft | null {
-  if (selection.rangeCount !== 1 || selection.isCollapsed) return null;
+  const selected = selectedText(selection);
 
-  const selected = selection.getRangeAt(0);
-  const body = bodyOfWords(selected);
+  if (selected === null) return null;
 
-  if (body === null) return null;
-
-  const range = rangeWithin(body, selected);
+  const { body, range } = selected;
   const target = targetOfKey(body.dataset["target"] ?? "");
   const projection = projectDom(body);
   const span = projection.spanOf(range);
