@@ -1,4 +1,4 @@
-import { and, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
@@ -9,7 +9,7 @@ import {
   guardedBatch,
   insertGuard,
 } from "../../../core/kernel/guards.ts";
-import { xApiSpend } from "../../../core/schema/schema.ts";
+import { xApiSettings, xApiSpend } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 
@@ -22,6 +22,16 @@ export async function checkSpentOn(db: Database, day: string): Promise<number> {
     .where(sql`${xApiSpend.day} = ${day}`);
 
   return row?.micros ?? 0;
+}
+
+export function checkBudgetRead(db: Database, day: string) {
+  return db
+    .select({
+      limitMicros: xApiSettings.checkLimitMicros,
+      spentMicros: sql<number>`coalesce((select ${xApiSpend.checkMicros} from ${xApiSpend} where ${xApiSpend.day} = ${day}), 0)`,
+    })
+    .from(xApiSettings)
+    .where(eq(xApiSettings.id, 1));
 }
 
 export async function checkRoomOn(db: Database, day: string, limitMicros: number): Promise<number> {

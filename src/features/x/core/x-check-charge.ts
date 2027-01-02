@@ -1,4 +1,4 @@
-import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
+import { X_API_USAGE_READ_MICROS, batchNeedMicros } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { CREDITS_PATH, balanceOf } from "./x-api-credits.ts";
@@ -6,7 +6,6 @@ import { utcDayOf } from "./x-api-spend.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { checkRelease, checkReleased, checkReserved } from "./x-check-spend.ts";
 import {
-  batchNeedMicros,
   reservationHeld,
   reservationRecorded,
   reservationTaken,
