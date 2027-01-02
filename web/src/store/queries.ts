@@ -12,6 +12,7 @@ import type { HighlightsList } from "../../../src/core/contract/highlights-page-
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { ItemPage } from "../../../src/core/contract/item-route-wire.ts";
 import type { SearchReport } from "../../../src/core/contract/search-contract.ts";
+import type { WaitingHead, WaitingPage } from "../../../src/core/contract/waiting-contract.ts";
 import { clamp } from "../base/clamp.ts";
 import { isSearching } from "../base/filters.ts";
 import type { Filters, ListQuery } from "../base/filters.ts";
@@ -27,7 +28,7 @@ import type { ItemRead } from "./api.ts";
 import { keepItems } from "./known-items.ts";
 import { precedes } from "./list-order.ts";
 import { fetchTidyings } from "./tidying-api.ts";
-import { fetchWaitingLinks } from "./waiting-api.ts";
+import { fetchWaitingLinks, fetchWaitingLinksAfter } from "./waiting-api.ts";
 
 const POLL_MS = 1000;
 const SLOW_POLL_MS = 5000;
@@ -275,9 +276,55 @@ export function highlightsQuery(filters: Filters) {
   });
 }
 
-export const WAITING = queryOptions({
-  queryKey: ["waiting-links"],
-  queryFn: ({ signal }) => fetchWaitingLinks(signal),
+interface WaitingPart extends WaitingPage {
+  readonly head: WaitingHead | null;
+}
+
+export type WaitingRead = InfiniteData<WaitingPart, Place>;
+
+const keptLinks = new Set<string>();
+
+export function keepWaitingLink(url: string): () => void {
+  keptLinks.add(url);
+
+  return () => {
+    keptLinks.delete(url);
+  };
+}
+
+const holdsKept = ({ links }: Readonly<WaitingPart>) => links.some(({ url }) => keptLinks.has(url));
+
+async function waitingPart(cursor: string, signal: AbortSignal): Promise<WaitingPart> {
+  if (cursor !== "") return { ...(await fetchWaitingLinksAfter(cursor, signal)), head: null };
+
+  const { links, next, ...head } = await fetchWaitingLinks(signal);
+
+  return { links, next, head };
+}
+
+const WAITING_KEY = ["waiting-links"] as const;
+
+export const WAITING = infiniteQueryOptions({
+  queryKey: WAITING_KEY,
+  initialPageParam: { cursor: "", page: 0 },
+  getNextPageParam: ({ next }: WaitingPart, { length }): Place | null =>
+    next === null ? null : { cursor: next, page: length },
+  queryFn: async ({ client, pageParam: { cursor, page }, signal }) => {
+    const loaded = client.getQueryData<WaitingRead>(WAITING_KEY)?.pages;
+    const kept =
+      page + 1 === loaded?.length ? loaded.findLast((part) => holdsKept(part)) : undefined;
+    const end = kept === undefined ? Infinity : Number(kept.next ?? 0);
+
+    const covering = async (read: WaitingPart): Promise<WaitingPart> => {
+      if (read.next === null || Number(read.next) <= end || holdsKept(read)) return read;
+
+      const { links, next } = await fetchWaitingLinksAfter(read.next, signal);
+
+      return covering({ ...read, links: [...read.links, ...links], next });
+    };
+
+    return covering(await waitingPart(cursor, signal));
+  },
 });
 
 export const TIDYINGS = queryOptions({

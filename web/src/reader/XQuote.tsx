@@ -36,7 +36,9 @@ export function QuoteParagraph({ node, dir, children }: Readonly<ElementProps>) 
   }
   return (
     <p dir="ltr">
-      <span hidden>{textOf(anchor)}</span>
+      <span hidden data-copied="">
+        {textOf(anchor)}
+      </span>
       <XPostByline
         author={quote.author}
         statusId={quote.id}

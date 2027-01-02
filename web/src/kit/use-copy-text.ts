@@ -11,7 +11,7 @@ function confirmationOf(presses: number): string {
   return presses % 2 === 0 ? `${SETTINGS.copied}${NO_BREAK_SPACE}` : SETTINGS.copied;
 }
 
-export function useCopyText(value: string, refused: () => void) {
+export function useCopyText(value: string | (() => string), refused: () => void) {
   const [copied, setCopied] = useState(false);
   const [presses, setPresses] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -25,7 +25,7 @@ export function useCopyText(value: string, refused: () => void) {
   const copy = useCallback(() => {
     const write = async (): Promise<void> => {
       try {
-        await navigator.clipboard.writeText(value);
+        await navigator.clipboard.writeText(typeof value === "string" ? value : value());
         setFailed(false);
         setCopied(true);
         setPresses((count) => count + 1);

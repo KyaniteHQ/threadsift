@@ -6,6 +6,7 @@ import { watchFocus } from "../base/focus-watch.ts";
 import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
+import { copiedHighlight } from "./copied-highlight.ts";
 import { firstMarkOf, markIds } from "./highlight-ids.ts";
 import { LIST_KEY } from "./highlight-target.ts";
 import { PanelContext, useHighlights } from "./highlights-context.ts";
@@ -22,6 +23,7 @@ import {
 import { readerTitleOf } from "./reader-title.ts";
 import { neighbourOf } from "./remove-and-refocus.ts";
 import { Act, CopyAction, SelectionActions } from "./SelectionActions.tsx";
+import { exactSelector } from "./use-exact-quotes.ts";
 import { usePlacedPopover } from "./use-placed-popover.ts";
 
 function carries(mark: HTMLElement, left: ReadonlyArray<number>): boolean {
@@ -153,8 +155,8 @@ function RowPart({
 }
 
 function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highlight: Highlight }>) {
-  const { quoteLanguage } = useHighlights();
-  const { exact, prefix, suffix } = highlight.selector;
+  const { quoteLanguage, exactQuote } = useHighlights();
+  const { exact, prefix, suffix } = exactSelector(exactQuote, highlight);
   const { head, tail } = quoteEnds(exact);
   const before = contextTail(prefix);
   const id = useId();
@@ -201,6 +203,7 @@ function RemoveAction({
   rows,
 }: Readonly<{ panel: RemovePanel; rows: ReadonlyArray<Highlight> }>) {
   const [only] = rows;
+  const read = useCallback(() => (only === undefined ? "" : copiedHighlight(only)), [only]);
 
   if (rows.length > 1) {
     return (
@@ -220,7 +223,7 @@ function RemoveAction({
         <RemoveButton panel={panel} highlight={only} described={noteIdOf(only)}>
           {REMOVE_GROUP}
         </RemoveButton>
-        <CopyAction text={only.selector.exact} />
+        <CopyAction read={read} />
       </div>
     </>
   );

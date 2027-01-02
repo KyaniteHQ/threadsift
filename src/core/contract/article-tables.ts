@@ -90,6 +90,16 @@ function hasSpan(rows: ReadonlyArray<Row>): boolean {
   );
 }
 
+export function unwrapTableForms(document: Document): void {
+  for (const form of document.querySelectorAll("table form")) {
+    if (form.parentElement?.matches("table, thead, tbody, tfoot, tr") === true) {
+      while (form.firstChild !== null) form.before(form.firstChild);
+
+      form.remove();
+    }
+  }
+}
+
 export function fillTableSpans(document: Document): void {
   let left = MAX_ADDED_CELLS;
 

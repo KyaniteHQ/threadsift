@@ -58,6 +58,16 @@ function occurrences(text: string, exact: string): Array<number> {
   return starts;
 }
 
+export function anchorOnceIn(text: string, former: string, exact: string): Anchor {
+  const [only, another] = occurrences(text, exact);
+
+  if (only === undefined) return { status: "gone" };
+
+  return another === undefined && occurrences(former, exact).length <= 1
+    ? { status: "attached", start: codePointCount(text, only) }
+    : { status: "ambiguous" };
+}
+
 function contextScore(text: string, selector: Readonly<Selector>, start: number): number {
   return (
     sharedSuffix(selector.prefix, text, start) +

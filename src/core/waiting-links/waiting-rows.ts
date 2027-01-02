@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   exists,
@@ -19,7 +20,8 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { itemAddressFor } from "../contract/link-place.ts";
 import { spellingsOf } from "../contract/link-spellings.ts";
 import { keyWithoutRoute, parseLink } from "../contract/links.ts";
-import type { WaitingLink, WaitingState } from "../contract/waiting-contract.ts";
+import { PAGE_SIZE, pageTail } from "../contract/paging.ts";
+import type { WaitingLink, WaitingPage, WaitingState } from "../contract/waiting-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { holdsNoRow } from "../kernel/guards.ts";
 import { heldSpellings, spellsOneOf } from "../kernel/link-naming.ts";
@@ -216,11 +218,12 @@ export function storedUnopened(
     .returning({ normalizedUrl: waitingLinks.normalizedUrl });
 }
 
-const NEWEST_FIRST = desc(sql`rowid`);
+const PLACE = sql<number>`rowid`;
 
-export function waitingRead(db: Database) {
+export function waitingRead(db: Database, before: number | null) {
   return db
     .select({
+      place: PLACE,
       url: waitingLinks.typedUrl,
       state: waitingLinks.state,
       lastTriedAt: waitingLinks.lastTriedAt,
@@ -228,7 +231,36 @@ export function waitingRead(db: Database) {
       claim: waitingLinks.claim,
     })
     .from(waitingLinks)
-    .orderBy(NEWEST_FIRST);
+    .where(before === null ? undefined : lt(PLACE, before))
+    .orderBy(desc(PLACE))
+    .limit(PAGE_SIZE + 1);
+}
+
+type WaitingRow = Awaited<ReturnType<typeof waitingRead>>[number];
+
+export function waitingPageOf(rows: ReadonlyArray<WaitingRow>): WaitingPage {
+  const { items, next } = pageTail(rows, PAGE_SIZE, ({ place }) => String(place));
+
+  return {
+    links: items.map(({ url, state, lastTriedAt, nextTryAt, claim }) => ({
+      url,
+      state,
+      lastTriedAt,
+      nextTryAt,
+      claim,
+    })),
+    next,
+  };
+}
+
+export async function waitingPageAfter(db: Database, cursor: number): Promise<WaitingPage> {
+  return waitingPageOf(await waitingRead(db, cursor));
+}
+
+export function waitingTotalRead(db: Database) {
+  return db
+    .select({ total: count(), triedAgain: count(waitingLinks.nextTryAt) })
+    .from(waitingLinks);
 }
 
 export function waitingStateRead(db: Database, address: string) {

@@ -6,13 +6,15 @@ import type { TestContext } from "vitest";
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
 import { hearInstanceTime } from "../web/src/base/instance-clock.ts";
-import { MESSAGES } from "../web/src/base/messages.ts";
+import { MESSAGES, act } from "../web/src/base/messages.ts";
 import { LINKS_AT_ONCE } from "../web/src/paste/batch-run.ts";
+import { isLost } from "../web/src/paste/unsaved-link.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { ITEM, enter } from "./library-storage.ts";
 import { itemOf } from "./list-fixtures.ts";
 import { cardDrawn, pasteDrawn, tabAt, tabDrawn } from "./pasting-tab.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
+import { closeMessages, shownTexts } from "./shown-messages.ts";
 import { until } from "./until.ts";
 import { instanceBefore, page as webPage } from "./waiting-fixtures.ts";
 
@@ -44,12 +46,22 @@ const settledPage = async () => {
   await drawn();
 };
 
-const pasteLink = async () => {
-  paste().change({ target: { value: LINK } });
+const pasteLink = async (url = LINK) => {
+  paste().change({ target: { value: url } });
   await drawn();
   paste().submit(NO_WAIT);
   await drawn();
 };
+
+const goTo = async (address: string) => {
+  lastDrawn(tabDrawn).route.navigate(address);
+  await settledPage();
+};
+
+async function pastedAndLeft(url: string) {
+  await pasteLink(url);
+  await goTo("/");
+}
 
 describe("a Paste in the masthead of a page that is not the Library", () => {
   const page = reactPage();
@@ -259,5 +271,210 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     await drawn();
     assert.equal(listsHeld(), 1);
     await reopened.close();
+  });
+
+  async function openPage() {
+    const answers: Array<PromiseWithResolvers<Response>> = [];
+
+    onTestFinished(closeMessages);
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+      const answer = Promise.withResolvers<Response>();
+
+      answers.push(answer);
+
+      return answer.promise;
+    });
+
+    const { close } = await openOn(page, tabAt("/bot-setup", []));
+
+    return {
+      close,
+      goesBack: () => goTo("/bot-setup"),
+      tries: () => answers.length,
+      fails: async (error: Error, at = -1) => {
+        answers.at(at)?.reject(error);
+        await settledPage();
+      },
+      answers: async (status: number, body: object, at = -1) => {
+        answers.at(at)?.resolve(Response.json(body, { status }));
+        await settledPage();
+      },
+      triesAgain: async () => {
+        const message = MESSAGES.shown().at(-1);
+
+        assert.equal(message?.action?.label, "Try again");
+        act(message);
+        await settledPage();
+      },
+    };
+  }
+
+  async function leftWhileSaving() {
+    const opened = await openPage();
+
+    await pastedAndLeft(LINK);
+
+    return opened;
+  }
+
+  const LOST = new TypeError("the connection was lost");
+
+  const TOO_LATE = new DOMException("too late", "TimeoutError");
+
+  const SAVED = { item: itemOf(ITEM, 1), url: "/items/7" };
+
+  const UNREACHABLE = "Couldn’t save “example.com/7” because Threadsift can’t be reached.";
+
+  it("shows a failed save on the card, and no message, while its page is open", async () => {
+    const here = await openPage();
+    onTestFinished(here.close);
+
+    await pasteLink();
+    await here.fails(LOST);
+    assert.deepEqual([shownTexts(), paste().shown?.kind, paste().value], [[], "notice", LINK]);
+  });
+
+  it("names a link that failed under an open Item, and empties the field once a new try saves it", async () => {
+    const under = await openPage();
+    onTestFinished(under.close);
+
+    await pasteLink();
+    await goTo("/items/7");
+    await under.fails(LOST);
+    assert.deepEqual([shownTexts(), paste().shown, paste().value], [[UNREACHABLE], null, LINK]);
+
+    await under.triesAgain();
+    await under.answers(NEW, SAVED);
+    assert.deepEqual([shownTexts(), paste().value], [["Saved “example.com/7”."], ""]);
+  });
+
+  it("names a link that failed after its page was left and opened again", async () => {
+    const left = await leftWhileSaving();
+    onTestFinished(left.close);
+
+    await left.goesBack();
+    await left.fails(LOST);
+    assert.deepEqual([shownTexts(), paste().shown], [[UNREACHABLE], null]);
+  });
+
+  it("says nothing of an older try that fails after the link was saved", async () => {
+    const left = await leftWhileSaving();
+    onTestFinished(left.close);
+
+    await left.goesBack();
+    await pasteLink(`${LINK}?utm_source=mail`);
+    await left.answers(NEW, SAVED);
+    await left.fails(TOO_LATE, 0);
+    assert.deepEqual(shownTexts(), []);
+
+    await left.goesBack();
+    await pastedAndLeft(LINK);
+    await left.fails(LOST);
+    await left.triesAgain();
+    await left.goesBack();
+    await pasteLink();
+    await left.answers(NEW, SAVED);
+    await left.fails(TOO_LATE, 3);
+    assert.equal(left.tries(), 5);
+    assert.deepEqual(shownTexts(), []);
+  });
+
+  it("drops the message of a link that an older try saved, or that a list sends again", async () => {
+    const left = await leftWhileSaving();
+    onTestFinished(left.close);
+
+    await left.goesBack();
+    await pastedAndLeft(LINK);
+    await left.fails(LOST);
+    assert.deepEqual(shownTexts(), [UNREACHABLE]);
+    await left.answers(KNOWN, { ...SAVED, unchanged: true }, 0);
+    assert.deepEqual(shownTexts(), []);
+
+    await goTo("/bot-setup");
+    await pastedAndLeft(LINK);
+    await left.fails(LOST);
+    await left.goesBack();
+    await pasteLink(`${LINK} ${NEXT}`);
+    assert.deepEqual(shownTexts(), []);
+  });
+
+  it("names a link that failed after its page was left, until a new try saves it", async () => {
+    const left = await leftWhileSaving();
+    onTestFinished(left.close);
+
+    await left.fails(LOST);
+
+    assert.deepEqual(shownTexts(), [UNREACHABLE]);
+
+    await left.goesBack();
+    assert.deepEqual([shownTexts(), paste().value, paste().shown], [[UNREACHABLE], "", null]);
+
+    await left.triesAgain();
+    assert.deepEqual(shownTexts(), ["Saving “example.com/7”"]);
+    await left.fails(TOO_LATE);
+    assert.deepEqual(shownTexts(), ["Couldn’t confirm whether “example.com/7” was saved."]);
+
+    await left.triesAgain();
+    await left.answers(KNOWN, { item: itemOf(ITEM, 1), url: "/items/7", unchanged: true });
+    assert.deepEqual(shownTexts(), ["Saved “example.com/7”."]);
+    assert.equal(left.tries(), 3);
+  });
+
+  it("names each of several lost links, and drops the message of one that is pasted again", async () => {
+    const left = await leftWhileSaving();
+    onTestFinished(left.close);
+
+    await left.fails(LOST);
+    await left.goesBack();
+    await pastedAndLeft(NEXT);
+    await left.answers(400, { error: "No", code: "refused-host" });
+
+    const refused =
+      "Couldn’t save “new.invalid/2” because it isn’t reachable from the public internet.";
+
+    assert.deepEqual(shownTexts(), [UNREACHABLE, refused]);
+    assert.equal(MESSAGES.shown().at(-1)?.action, undefined);
+
+    await left.goesBack();
+    await pastedAndLeft(LINK);
+    assert.deepEqual(shownTexts(), [refused]);
+  });
+
+  it("says nothing about a link that became a Waiting link, or after a sign-out", async () => {
+    const waits = await leftWhileSaving();
+
+    await waits.answers(202, { error: "Not saved yet", code: "waiting" });
+    assert.deepEqual(shownTexts(), []);
+    await waits.close();
+
+    const signedOut = await leftWhileSaving();
+
+    await signedOut.close();
+    await signedOut.fails(LOST);
+    assert.deepEqual(shownTexts(), []);
+
+    const during = await leftWhileSaving();
+
+    await during.fails(LOST);
+    await during.triesAgain();
+    await during.close();
+    await during.fails(LOST);
+    assert.deepEqual(shownTexts(), []);
+  });
+
+  it("counts the address typed into Fix address as lost, and not a link that the library still shows", () => {
+    const typed = { kind: "paste", url: LINK, replaces: "https://old.invalid/" } as const;
+    const listed = { kind: "paste", url: LINK } as const;
+
+    assert.deepEqual(
+      [
+        isLost(typed, "queue", "unreachable"),
+        isLost(typed, "card", "unreachable"),
+        isLost(typed, "queue", "gone"),
+        isLost(listed, "queue", "unreachable"),
+        isLost({ kind: "digest", url: LINK, id: ITEM }, "queue", "failed"),
+      ],
+      [true, true, false, false, false],
+    );
   });
 });

@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
+import type { RefObject } from "react";
 
 import { isTimeout } from "../../../src/core/contract/deadline.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { isItem, pathOf } from "../base/address.ts";
 import { useRoute } from "../base/navigate-context.ts";
+import { pageAt } from "../base/pages.ts";
 import type { NoticeKey } from "../base/text.ts";
 import { useFocusOnMount, useGuard } from "../base/use-form.ts";
 import type { ItemChange, SaveTarget } from "../store/api.ts";
 import { useLibraryStore } from "../store/library-store.ts";
+import { WAITING, readAgain } from "../store/queries.ts";
 import { useHidden } from "../store/use-hidden.ts";
 import { forgetRun } from "./link-runs.ts";
 import { offersNewText } from "./paste-card.ts";
 import type { Face } from "./paste-card.ts";
 import { shownFace } from "./shown-face.ts";
 import type { Origin, SetShown, Shown } from "./shown.ts";
+import { isLost, newTry, tellUnsaved } from "./unsaved-link.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
 import { useManyLinks } from "./use-many-links.ts";
 import { usePasteField } from "./use-paste-field.ts";
@@ -116,23 +121,59 @@ type SaveInputs = Readonly<
   Pick<PasteOptions, "save" | "open" | "toCard"> & {
     setShown: SetShown;
     numbered: () => number;
+    field: RefObject<HTMLInputElement | null>;
     focusField: () => void;
     settled: (sent: ReadonlyArray<string>, notKept: ReadonlyArray<string>) => void;
   }
 >;
 
-function useSaveValue({ save, setShown, numbered, focusField, settled, open, toCard }: SaveInputs) {
+const placeOf = (address: string): string => (isItem(address) ? "item" : pageAt(pathOf(address)));
+
+function useSaveAgain({ save, settled }: Pick<SaveInputs, "save" | "settled">) {
+  const { client, deletions, items, waitingRemovals } = useLibraryStore();
+
+  return useCallback(
+    async (target: SaveTarget): Promise<SaveOutcome> => {
+      waitingRemovals.keepSaved([target.url]);
+
+      const outcome = await attempt(save, target, deletions.keep);
+
+      if (outcome.kind === "item") settled([target.url], []);
+      items.reload();
+      readAgain(client, WAITING.queryKey);
+
+      return outcome;
+    },
+    [client, deletions, items, save, settled, waitingRemovals],
+  );
+}
+
+function useSaveValue(inputs: SaveInputs) {
+  const { save, setShown, numbered, field, focusField, settled, open, toCard } = inputs;
   const { deletions, waitingRemovals } = useLibraryStore();
   const { now, visit } = useRoute();
+  const saveAgain = useSaveAgain(inputs);
 
   return useCallback(
     async (target: SaveTarget, origin: Origin) => {
       const { url } = target;
+      const place = placeOf(now().address);
+      const { isLastAfter } = newTry(url);
+
       setShown(null);
       waitingRemovals.keepSaved([url]);
       const outcome = url === "" ? EMPTY : await attempt(save, target, deletions.keep);
 
       if (outcome.kind === "item") settled([url], []);
+
+      const isLast = isLastAfter(outcome);
+      const isLeft = field.current === null || placeOf(now().address) !== place;
+
+      if (isLeft && outcome.kind === "notice" && isLost(target, origin, outcome.notice)) {
+        if (isLast) tellUnsaved(url, outcome.notice, () => saveAgain(target));
+
+        return;
+      }
 
       setShown(shownOf(outcome, origin, target, numbered()));
 
@@ -149,11 +190,13 @@ function useSaveValue({ save, setShown, numbered, focusField, settled, open, toC
     [
       settled,
       deletions,
+      field,
       focusField,
       now,
       numbered,
       open,
       save,
+      saveAgain,
       setShown,
       toCard,
       visit,
@@ -236,6 +279,17 @@ function usePasteSaving({
     [guard, send],
   );
 
+  const sendFound = useCallback(
+    (find: () => Promise<ReadonlyArray<string>>) => {
+      guard(async () => {
+        const links = await find();
+
+        if (links.length > 0) await send(links);
+      });
+    },
+    [guard, send],
+  );
+
   const submit = useCallback(
     (event: Readonly<Pick<Event, "preventDefault">>) => {
       event.preventDefault();
@@ -269,7 +323,7 @@ function usePasteSaving({
     }
   }, [next, saving, taken]);
 
-  return { saving, submit, retry, sendAll, stop };
+  return { saving, submit, retry, sendFound, stop };
 }
 
 export function usePaste({ save, focusOnMount, items, queue, open, toCard, landed }: PasteOptions) {
@@ -284,7 +338,7 @@ export function usePaste({ save, focusOnMount, items, queue, open, toCard, lande
 
   useFocusOnMount(field, focusOnMount);
 
-  const card = { shown, setShown, focusField, release };
+  const card = { shown, setShown, field, focusField, release };
   const { settled, takeLinks, ...input } = usePasteField({ ...card, value, setValue, numbered });
   const { stop, ...saving } = usePasteSaving({
     ...card,

@@ -24,6 +24,7 @@ export const TEXT = {
     "The saved item is unchanged because replacing it needs the Delete scope. Nothing else in the extension does. Create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   scopeRefused:
     "Couldn’t save this page because the agent token needs the Read and Add scopes. Create a token with both under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
+  accessRefused: "Couldn’t save this page. Check access to your instance in Settings.",
   tooLarge: "The text on this page is too long to save.",
   privateLink: "This page can’t be saved. Its address isn’t reachable from the public internet.",
   budgetSpent:

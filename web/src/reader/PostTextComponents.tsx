@@ -2,6 +2,7 @@ import { createContext, use, useId } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 
+import { FORMULA } from "../../../src/core/contract/formulas.ts";
 import {
   FOOTNOTE_LABEL,
   FOOTNOTE_LABEL_ID,
@@ -18,10 +19,11 @@ import { CodeText } from "./CodeText.tsx";
 import type { CodePart } from "./CodeText.tsx";
 import { DiagramBlock, isDiagram } from "./DiagramBlock.tsx";
 import { Formula, FormulaBlock } from "./Formula.tsx";
-import { FORMULA } from "./formulas.ts";
 import { Mark } from "./Mark.tsx";
 import type { MarkdownParts, PartProps } from "./MarkdownTree.tsx";
 import type { HeadingTag } from "./post-headings.ts";
+import { CELL_BREAK, DRAWING, DRAWING_DESCRIPTION } from "./raised-text.ts";
+import { CellBreak, Drawing, DrawingDescription } from "./RaisedText.tsx";
 import { TASK_LABEL, tableName } from "./reader-text.ts";
 import { FootnoteScope, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
 import type { Generated } from "./ReaderLink.tsx";
@@ -190,6 +192,9 @@ const POST_TEXT_COMPONENTS: MarkdownParts = {
   mark: Mark,
   [CALLOUT_HEAD]: CalloutHead,
   [FORMULA]: Formula,
+  [CELL_BREAK]: CellBreak,
+  [DRAWING]: Drawing,
+  [DRAWING_DESCRIPTION]: DrawingDescription,
 };
 
 function Pasted({ node }: Readonly<WithNode>) {

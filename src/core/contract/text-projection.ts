@@ -319,8 +319,12 @@ function rangesIn(root: Readonly<HastNode>): ReadonlyMap<HastNode, SourceRange |
   return ranges;
 }
 
+export function textTree(markdown: string): HastNode {
+  return PROCESSOR.runSync(PROCESSOR.parse(markdown));
+}
+
 export function projectSources(markdown: string) {
-  const root: HastNode = PROCESSOR.runSync(PROCESSOR.parse(markdown));
+  const root = textTree(markdown);
   const ranges = rangesIn(root);
   const cells = cellsIn(root);
 

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import type { ExactQuote } from "../../../src/core/contract/exact-quotes.ts";
 import type { Highlight, HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
@@ -195,6 +196,7 @@ function useHighlightWrites(itemId: number, actions: DetailActions, outcome: Out
 interface ContentProps {
   readonly item: NamedItem & Readonly<Pick<Item, "postLanguage">>;
   readonly view: HighlightsView;
+  readonly exactQuote: ExactQuote;
   readonly actions: DetailActions;
   readonly announce: (text: string) => void;
   readonly children: ReactNode;
@@ -234,7 +236,7 @@ function OwnNote({
 }
 
 function HighlightContent(props: ContentProps) {
-  const { item, view, actions, announce, children, editing, noteShown } = props;
+  const { item, view, exactQuote, actions, announce, children, editing, noteShown } = props;
   const { panel, open, dismiss, unavailable } = editing;
   const [failed, fail] = useState<string | null>(null);
   const { reveal, show } = useReveal(view.items, noteShown);
@@ -261,6 +263,7 @@ function HighlightContent(props: ContentProps) {
       items: view.items,
       spans,
       quoteLanguage,
+      exactQuote,
       failure,
       reveal,
       keep,
@@ -269,7 +272,19 @@ function HighlightContent(props: ContentProps) {
       dismiss,
       show,
     }),
-    [view.items, spans, quoteLanguage, failure, reveal, keep, remove, open, dismiss, show],
+    [
+      view.items,
+      spans,
+      quoteLanguage,
+      exactQuote,
+      failure,
+      reveal,
+      keep,
+      remove,
+      open,
+      dismiss,
+      show,
+    ],
   );
 
   return (

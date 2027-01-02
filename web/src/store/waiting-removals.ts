@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { parseLink } from "../../../src/core/contract/links.ts";
-import type { WaitingLinks } from "../../../src/core/contract/waiting-contract.ts";
 import { createListeners } from "../base/listeners.ts";
 import { MESSAGES } from "../base/messages.ts";
 import { UNDO_LABEL } from "./delete-text.ts";
@@ -11,6 +10,7 @@ import { LATE_MS, UNDO_MS } from "./deletion.ts";
 import { focusPage } from "./item-focus.ts";
 import { after } from "./page-timer.ts";
 import { WAITING, readAgain } from "./queries.ts";
+import type { WaitingRead } from "./queries.ts";
 import { deleteWaitingLink } from "./waiting-api.ts";
 import type { PressedLink } from "./waiting-api.ts";
 
@@ -37,7 +37,21 @@ export interface WaitingRemovals {
 
 const keyOf = (url: string): string => `waiting-link-${url}`;
 
-const linkOf = (url: string): string => (URL.canParse(url) ? parseLink(url).normalizedUrl : url);
+export const linkOf = (url: string): string =>
+  URL.canParse(url) ? parseLink(url).normalizedUrl : url;
+
+function withoutLink(read: Readonly<WaitingRead>, url: string): WaitingRead {
+  const isRead = read.pages.some(({ links }) => links.some((link) => link.url === url));
+
+  return {
+    ...read,
+    pages: read.pages.map(({ links, next, head }) => ({
+      links: links.filter((link) => link.url !== url),
+      next,
+      head: head && { ...head, total: head.total - (isRead ? 1 : 0) },
+    })),
+  };
+}
 
 class TabRemovals implements WaitingRemovals {
   private readonly database: string;
@@ -140,9 +154,9 @@ class TabRemovals implements WaitingRemovals {
     if (!this.view.has(url)) return;
 
     if (answer === "removed") {
-      this.client.setQueryData<WaitingLinks>(
+      this.client.setQueryData<WaitingRead>(
         WAITING.queryKey,
-        (read) => read && { ...read, links: read.links.filter((each) => each.url !== url) },
+        (read) => read && withoutLink(read, url),
       );
     } else {
       this.tell(url, answer);

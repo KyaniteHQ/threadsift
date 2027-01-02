@@ -82,6 +82,17 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
     ]);
   });
 
+  it("blames the token only when the answer names the token or a scope, as a proxy's answer does not", () => {
+    const kinds = [
+      saveStateOfRefusal(401, null),
+      saveStateOfRefusal(403, null),
+      saveStateOfRefusal(401, { error: "unauthorized" }),
+      saveStateOfRefusal(403, { error: "forbidden" }),
+    ].map(({ kind }) => kind);
+
+    assert.deepEqual([...new Set(kinds)], ["access-refused"]);
+  });
+
   it("tells apart a link that Threadsift tries again and one that it keeps without a next try", async (t) => {
     const site = await instanceBefore(t, ["down.test", "missing.test"], (url) =>
       answers(url.includes("missing.test") ? 404 : 502),

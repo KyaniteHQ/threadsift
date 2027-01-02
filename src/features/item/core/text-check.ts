@@ -40,7 +40,7 @@ export function lostTextsRead(db: Database) {
     .where(
       sql`${runsNamed(LOST)} and ${scheduledRuns.lastRunAt} > (select coalesce(max(${restoreRuns.createdAt}), 0) from ${restoreRuns} where ${restoreRuns.wrote} = 1)`,
     )
-    .orderBy(asc(items.id))
+    .orderBy(asc(scheduledRuns.task))
     .limit(LOST_SHOWN);
 }
 

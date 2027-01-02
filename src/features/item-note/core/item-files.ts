@@ -1,5 +1,6 @@
 import type { CommentNode } from "../../../core/contract/comment-view.ts";
 import type { DigestLines } from "../../../core/contract/digest-schema.ts";
+import { exactQuotes } from "../../../core/contract/exact-quotes.ts";
 import { itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
 import { isRestorableFile } from "../../../core/contract/file-references.ts";
 import type { ItemFileKind } from "../../../core/contract/file-references.ts";
@@ -26,7 +27,13 @@ type NotedItem = Readonly<
   readonly fetchedAt: number | null;
   readonly digest: DigestLines | null;
   readonly highlights: ReadonlyArray<
-    Readonly<{ exact: string; status: string; note: string | null }>
+    Readonly<{
+      commentId: string | null;
+      exact: string;
+      start: number | null;
+      status: string;
+      note: string | null;
+    }>
   >;
   readonly note: string | null;
 };
@@ -67,6 +74,8 @@ function noteInputOf(
   comments: ReadonlyArray<CommentNode>,
   stored: ReadonlyArray<StoredFile>,
 ): ItemNoteInput {
+  const exactQuote = exactQuotes({ ...item, comments });
+
   return {
     id: item.id,
     source: item.source,
@@ -82,8 +91,8 @@ function noteInputOf(
     title: item.shownTitle,
     keyPoints: item.digest?.keyPoints ?? [],
     fromComments: item.digest?.fromComments.map(({ text }) => text) ?? [],
-    highlights: item.highlights.map(({ exact, status, note }) => ({
-      exact,
+    highlights: item.highlights.map(({ commentId, exact, start, status, note }) => ({
+      exact: exactQuote(commentId, exact, start),
       note,
       found: status === "attached",
     })),

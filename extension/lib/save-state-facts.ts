@@ -78,6 +78,7 @@ export const SAVE_STATE_FACTS = {
   "token-refused": notSaved(TEXT.tokenRefused, "settings"),
   "delete-refused": notSaved(TEXT.deleteRefused, "settings"),
   "scope-refused": notSaved(TEXT.scopeRefused, "settings"),
+  "access-refused": notSaved(TEXT.accessRefused, "settings"),
   "too-large": notSaved(TEXT.tooLarge, "none"),
   "private-link": notSaved(TEXT.privateLink, "none"),
   "budget-spent": notSaved(TEXT.budgetSpent, "none"),

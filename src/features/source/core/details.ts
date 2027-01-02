@@ -41,6 +41,8 @@ export type Content =
   | { readonly kind: "link" }
   | { readonly kind: "unread" };
 
+export type CodeDoubt = Extract<TextDoubt, "no-text" | "too-large">;
+
 interface Found<Body extends Content = Content> {
   readonly title: string | null;
   readonly author: string | null;
@@ -54,6 +56,7 @@ export type Concluded<Body extends Content = Content> = (
       readonly found: Found<Body>;
       readonly doubt?: TextDoubt;
       readonly sent?: true;
+      readonly code?: "whole" | CodeDoubt;
     }
   | { readonly status: FetchFailure | "not-requested" }
 ) & { readonly note?: XReadNote };
@@ -151,6 +154,27 @@ export async function detailsOfSuppliedPage(
   }
 
   return articleDetails(await pages.page(page, deadline), url);
+}
+
+export async function detailsOfCode(
+  pages: Readonly<PageReader>,
+  { text, url }: Readonly<Page>,
+  code: string,
+  deadline: AbortSignal,
+): Promise<Concluded> {
+  const details = titleOnly(await pages.title(pages.readablePart(text), deadline), {
+    kind: "article",
+    postText: code,
+    postedAt: null,
+    images: [],
+    url,
+  });
+
+  return details.status === "ok" ? { ...details, code: "whole" } : details;
+}
+
+export function withoutCode(details: Readonly<Concluded>, code: CodeDoubt): Concluded {
+  return details.status === "ok" ? { ...details, code } : details;
 }
 
 async function readWithinLimits(

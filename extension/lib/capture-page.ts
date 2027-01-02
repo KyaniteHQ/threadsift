@@ -1,5 +1,6 @@
 import Defuddle, { createMarkdownContent } from "defuddle/full";
 
+import { nameBoxes } from "../../src/core/contract/article-boxes.ts";
 import { joinTeaserLinks } from "../../src/core/contract/article-links.ts";
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
 import { renameContentParts } from "../../src/core/contract/article-names.ts";
@@ -102,7 +103,10 @@ function extractedFrom(live: Document, url: string) {
     value: (subtree?: boolean) => {
       const copy = cloneNode(subtree);
 
-      if (copy instanceof Document) renameContentParts(copy, live.baseURI);
+      if (copy instanceof Document) {
+        nameBoxes(copy);
+        renameContentParts(copy, live.baseURI);
+      }
 
       return copy;
     },

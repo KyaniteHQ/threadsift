@@ -2,14 +2,14 @@ import type { PluggableList } from "unified";
 
 import { unitIndexAt } from "../../../src/core/contract/code-points.ts";
 import { isImageRouteOf } from "../../../src/core/contract/file-keys.ts";
+import { rehypeFormulas } from "../../../src/core/contract/formulas.ts";
 import { TEXT, imageText, projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode, Piece } from "../../../src/core/contract/text-projection.ts";
 import { rehypeCallouts } from "./callouts.ts";
-import { rehypeFormulas } from "./formulas.ts";
 import { rehypeHeadingLinks } from "./heading-links.ts";
 import { idsAttribute } from "./highlight-ids.ts";
-import { rehypeLeadPicture } from "./lead-picture.ts";
 import { rehypeDirection } from "./post-direction.ts";
+import { rehypeRaisedText } from "./raised-text.ts";
 import type { QuoteLines } from "./x-quote-lines.ts";
 
 export interface MarkSpan {
@@ -148,39 +148,31 @@ function rewrite(node: Readonly<HastNode>, cutsOf: CutsOf, itemId: number | null
 
   if (node.children === undefined) return [node];
 
-  return [
-    {
-      ...node,
-      children: node.children.flatMap((child, at, siblings) =>
-        isGapBetweenPictures(siblings, at, itemId) ? [child] : rewrite(child, cutsOf, itemId),
-      ),
-    },
-  ];
+  const { children } = node;
+  const rewritten = children.flatMap((child, at) =>
+    isGapBetweenPictures(children, at, itemId) ? [child] : rewrite(child, cutsOf, itemId),
+  );
+  const unchanged =
+    rewritten.length === children.length && rewritten.every((child, at) => child === children[at]);
+
+  return [unchanged ? node : { ...node, children: rewritten }];
 }
 
-interface MarkOptions {
-  readonly spans: ReadonlyArray<MarkSpan>;
-  readonly itemId: number | null;
+export function textPlugins(quotes: QuoteLines | null | undefined): PluggableList {
+  const plugins: PluggableList = [rehypeHeadingLinks];
+  if (quotes === undefined) plugins.push(rehypeFormulas, rehypeCallouts, rehypeRaisedText);
+  plugins.push([rehypeDirection, quotes]);
+  return plugins;
 }
 
-function rehypeMarks({ spans, itemId }: Readonly<MarkOptions>) {
-  return (tree: Readonly<HastNode>): HastNode => {
-    const cuts = cutsByNode(projectTree(tree).pieces, spans);
-
-    return rewrite(tree, (node) => cuts.get(node), itemId)[0] ?? tree;
-  };
-}
-
-export function markPlugins(
+export function markedTree(
+  tree: HastNode,
   spans: ReadonlyArray<MarkSpan>,
   itemId: number | null,
-  quotes?: QuoteLines | null,
-  headPicture: string | null = null,
-): PluggableList {
-  const plugins: PluggableList = [rehypeHeadingLinks];
-  if (quotes === undefined) plugins.push(rehypeFormulas, rehypeCallouts);
-  plugins.push([rehypeDirection, quotes]);
-  if (spans.length > 0) plugins.push([rehypeMarks, { spans, itemId }]);
-  if (headPicture !== null) plugins.push([rehypeLeadPicture, headPicture]);
-  return plugins;
+): HastNode {
+  if (spans.length === 0) return tree;
+
+  const cuts = cutsByNode(projectTree(tree).pieces, spans);
+
+  return rewrite(tree, (node) => cuts.get(node), itemId)[0] ?? tree;
 }

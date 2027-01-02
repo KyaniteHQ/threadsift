@@ -1,6 +1,7 @@
 import { createContext, use, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
+import type { ExactQuote } from "../../../src/core/contract/exact-quotes.ts";
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { provided } from "../base/provided.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
@@ -45,6 +46,7 @@ export interface HighlightsApi {
   readonly items: ReadonlyArray<Highlight>;
   readonly spans: SpanIndex;
   readonly quoteLanguage: (highlight: Readonly<Highlight>) => string;
+  readonly exactQuote: ExactQuote;
   readonly failure: Failure | null;
   readonly reveal: Reveal | null;
   readonly keep: (draft: Readonly<KeepDraft>, withNote: boolean) => Promise<void>;

@@ -1,4 +1,5 @@
 import { codePointCount } from "../../../src/core/contract/code-points.ts";
+import { raisedInPlainText } from "../../../src/core/contract/drawn-tags.ts";
 import {
   FAILED_PICTURE,
   FOOTNOTE_BACKREF,
@@ -10,6 +11,8 @@ import {
 } from "../../../src/core/contract/projection-markers.ts";
 import { projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { treeNodes } from "../../../src/core/contract/tree-nodes.ts";
+import { COPIED } from "./highlight-target.ts";
 
 interface DomProjection {
   readonly text: string;
@@ -41,6 +44,64 @@ function elementOf(node: HTMLElement, children: ReadonlyArray<HastNode>): HastNo
   };
 }
 
+function isAdded(node: HTMLElement): boolean {
+  return node.localName === "button" || Object.hasOwn(node.dataset, "projectionIgnore");
+}
+
+function lettersIn(nodes: ReadonlyArray<HastNode>): number {
+  return treeNodes<HastNode>({ type: "root", children: nodes }).reduce(
+    (letters, { value = "" }) => letters + value.length,
+    0,
+  );
+}
+
+export function leftOutOfCopy(node: HTMLElement): boolean {
+  const isShown = node.getAttribute("hidden") !== "" && !isAdded(node);
+
+  return !isShown && !node.matches(COPIED);
+}
+
+function copiedPart(node: Node, range: Range): HastNode | null {
+  if (!range.intersectsNode(node)) return null;
+
+  if (node instanceof Text) {
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.length;
+
+    return { type: "text", value: node.data.slice(from, to) };
+  }
+
+  if (!(node instanceof HTMLElement) || leftOutOfCopy(node)) return null;
+
+  const children = Array.from(node.childNodes).flatMap((child) => copiedPart(child, range) ?? []);
+
+  if (node.localName === "sup" || node.localName === "sub") {
+    const { text } = projectTree({ type: "root", children });
+
+    return { type: "text", value: raisedInPlainText(node.localName, text) };
+  }
+
+  const { exact } = node.dataset;
+
+  return exact !== undefined && lettersIn(children) === node.textContent.length
+    ? { type: "text", value: exact }
+    : elementOf(node, children);
+}
+
+export function holdsDrawn(root: Element, range: Range): boolean {
+  return Array.from(root.querySelectorAll(`sup, sub, [data-exact], ${COPIED}:not([hidden])`)).some(
+    (part) => range.intersectsNode(part),
+  );
+}
+
+export function holdsWhole(range: Range, formula: HTMLElement): boolean {
+  return copiedPart(formula, range)?.value === formula.dataset["exact"];
+}
+
+export function copiedText(root: Element, range: Range): string {
+  return projectTree(copiedPart(root, range) ?? { type: "root" }).text.trim();
+}
+
 function adaptor() {
   const texts = new Map<HastNode, Text>();
 
@@ -52,13 +113,7 @@ function adaptor() {
       return text;
     }
 
-    if (
-      !(node instanceof HTMLElement) ||
-      node.localName === "button" ||
-      Object.hasOwn(node.dataset, "projectionIgnore")
-    ) {
-      return null;
-    }
+    if (!(node instanceof HTMLElement) || isAdded(node)) return null;
 
     const children = Array.from(node.childNodes).flatMap((child) => {
       const adapted = adapt(child);

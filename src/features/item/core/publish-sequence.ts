@@ -45,6 +45,7 @@ interface StoredText {
   readonly nodes: StoredThread["nodes"] | undefined;
   readonly compared: Compared;
   readonly digestsAgain: boolean;
+  readonly formerPost?: string | undefined;
 }
 
 function textWrites(
@@ -135,6 +136,7 @@ export async function storedSequence(
       displayed: displayedBesideThread({
         post: postMarkdown(sequence.fields.source, sequence.postText ?? ""),
         comments: sequence.nodes,
+        formerPost: sequence.formerPost,
       }),
       also: () => commentPartWrites(db, at.where, sequence.nodes),
     },

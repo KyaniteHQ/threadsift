@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, RefObject, SubmitEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
@@ -7,7 +7,10 @@ import { RETRY_LABEL } from "../base/text.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { useShell } from "../frame/shell-context.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
+import { LoadMore } from "../kit/LoadMore.tsx";
+import { useLoadMoreFocus } from "../kit/use-load-more-focus.ts";
 import { UNDO_LABEL } from "../store/delete-text.ts";
+import { keepWaitingLink } from "../store/queries.ts";
 import type { useLibraryPaste } from "./use-library-paste.ts";
 import { WAITING_LINKS, unfoldLabel, waitingLinkText } from "./waiting-text.ts";
 
@@ -33,6 +36,7 @@ function FixForm({
 
   useFocusOnMount(field);
   useEscape(close, form);
+  useEffect(() => keepWaitingLink(url), [url]);
 
   const typing = useCallback(() => {
     setMissing(false);
@@ -233,23 +237,28 @@ const WaitingRow = memo(function WaitingRow({
   );
 });
 
-function useKeptFocus(field: LibraryLinks["paste"]["field"]) {
+function useKeptFocus(field: LibraryLinks["paste"]["field"], count: number) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const held = useRef(false);
+  const held = useRef<"none" | "more" | "other">("none");
+  const counted = useRef(count);
 
   useLayoutEffect(() => {
-    if (!held.current || document.activeElement !== document.body) return;
+    const isLoaded = held.current === "more" && count > counted.current;
 
-    held.current = false;
-    (heading.current ?? field.current)?.focus();
+    counted.current = count;
+
+    if (held.current === "none" || document.activeElement !== document.body) return;
+
+    held.current = "none";
+    if (!isLoaded) (heading.current ?? field.current)?.focus();
   });
 
   const handlers = {
-    onFocus: () => {
-      held.current = true;
+    onFocus: ({ target }: Readonly<Pick<FocusEvent<HTMLElement>, "target">>) => {
+      held.current = target.closest(".load-more") === null ? "other" : "more";
     },
     onBlur: ({ relatedTarget }: Readonly<Pick<FocusEvent, "relatedTarget">>) => {
-      held.current = relatedTarget === null && !document.hasFocus();
+      if (relatedTarget !== null || document.hasFocus()) held.current = "none";
     },
   };
 
@@ -273,17 +282,19 @@ function useFold(count: number) {
 }
 
 function ListActions({
-  links,
+  several,
   fold: { shown, label, whole, toggle },
   listId,
-  paste: { saving, sendAll },
+  paste: { saving, sendFound },
+  waiting: { everyUrl, loadingAll },
 }: Readonly<{
-  links: ReadonlyArray<WaitingLink>;
+  several: boolean;
   fold: Readonly<ReturnType<typeof useFold>>;
   listId: string;
   paste: LibraryLinks["paste"];
+  waiting: LibraryLinks["waiting"];
 }>) {
-  const retries = shown > 0 && links.length > 1;
+  const retries = shown > 0 && several;
 
   return retries || label !== null ? (
     <div className="wl-acts">
@@ -293,10 +304,10 @@ function ListActions({
           className="btn"
           aria-disabled={saving || undefined}
           onClick={() => {
-            sendAll(links.map(({ url }) => url));
+            sendFound(everyUrl);
           }}
         >
-          {WAITING_LINKS.retryAll}
+          {loadingAll ? WAITING_LINKS.loadingAll : WAITING_LINKS.retryAll}
         </button>
       ) : null}
       {label === null ? null : (
@@ -315,14 +326,23 @@ function ListActions({
 }
 
 export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
-  const { links, removing, readAt, failed, reload, remove, undoRemove } = waiting;
+  const { links, count, next, more, removing, readAt, failed, reload, remove, undoRemove } =
+    waiting;
   const headingId = useId();
   const listId = useId();
-  const kept = useMemo(() => links.filter(({ url }) => !removing.has(url)), [links, removing]);
-  const fold = useFold(links.length);
-  const { heading, handlers } = useKeptFocus(paste.field);
+  const fold = useFold(count);
+  const { heading, handlers } = useKeptFocus(paste.field, links.length);
 
-  if (links.length === 0 && !failed) return null;
+  const { list, more: press } = useLoadMoreFocus<HTMLUListElement>(waiting.loadMore, {
+    count: links.length,
+    more: more === "reload-failed" ? "failed" : more,
+    row: ".wl",
+    link: ".wl-url",
+  });
+
+  if (count === 0 && !failed) return null;
+
+  const pressed = links.filter(({ url }) => removing.has(url)).length;
 
   return (
     <section className="waiting" aria-labelledby={headingId} {...handlers}>
@@ -339,7 +359,7 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
           </div>
         </div>
       ) : null}
-      <ul role="list" id={listId} className="wl-list" hidden={fold.shown === 0}>
+      <ul ref={list} role="list" id={listId} className="wl-list" hidden={fold.shown === 0}>
         {links.map((link, at) => (
           <WaitingRow
             key={link.url}
@@ -354,7 +374,21 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
           />
         ))}
       </ul>
-      <ListActions links={kept} fold={fold} listId={listId} paste={paste} />
+      {fold.whole && next !== null && more !== "reload-failed" ? (
+        <LoadMore
+          more={more}
+          failedText={WAITING_LINKS.unread}
+          disabled={more === "loading"}
+          loadMore={press}
+        />
+      ) : null}
+      <ListActions
+        several={count - pressed > 1}
+        fold={fold}
+        listId={listId}
+        paste={paste}
+        waiting={waiting}
+      />
     </section>
   );
 }

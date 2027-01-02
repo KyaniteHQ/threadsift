@@ -1,4 +1,5 @@
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { APP_LANGUAGE } from "../base/language.ts";
 import type { CALLOUT_NAMES } from "./reader-text.ts";
 import { textOf } from "./ReaderLink.tsx";
 
@@ -9,6 +10,8 @@ export type CalloutTitle = "none" | "kind" | "own";
 export const CALLOUT_HEAD = "callout-head";
 
 const MARKER = /^\[!([\w-]+)\][+-]?[ \t]*/u;
+
+const CLASS_PART = /^(?:type)?-(?=[a-z])/iu;
 
 const LINE_END = /\r\n|\r|\n/u;
 
@@ -75,12 +78,19 @@ function span(
   return { type: "element", tagName: "span", properties, children };
 }
 
-function hidden(children: ReadonlyArray<HastNode>): ReadonlyArray<HastNode> {
+export function hidden(children: ReadonlyArray<HastNode>): ReadonlyArray<HastNode> {
   return children.length === 0 ? [] : [span({ hidden: true, dir: "ltr" }, children)];
 }
 
 function titled(children: ReadonlyArray<HastNode>): ReadonlyArray<HastNode> {
   return children.length === 0 ? [] : [span({ className: "callout-title", dir: "auto" }, children)];
+}
+
+function named(title: string): ReadonlyArray<HastNode> {
+  const [part = ""] = CLASS_PART.exec(title) ?? [];
+  const properties = { className: "callout-title callout-name", dir: "ltr", lang: APP_LANGUAGE };
+
+  return [...hidden(text(part)), span(properties, text(title.slice(part.length)))];
 }
 
 function headed(quote: Readonly<HastNode>): HastNode | null {
@@ -93,23 +103,26 @@ function headed(quote: Readonly<HastNode>): HastNode | null {
   if (paragraph?.tagName !== "p" || first === undefined || marker === undefined) return null;
 
   const title = [...text((first.value ?? "").slice(marker.length)), ...others];
-  const words = title
-    .map((node) => textOf(node))
-    .join("")
-    .trim()
-    .toLowerCase();
-  const name = written.toLowerCase();
+  const shown = title.map((node) => textOf(node)).join("");
+  const words = shown.trim().toLowerCase();
+  const name = written.toLowerCase().replace(CLASS_PART, "");
+  const isClassPart = name !== written.toLowerCase() && words === written.toLowerCase();
   const kind = SAVED_KINDS.get(name);
 
   if (title.length === 0 && !GITHUB_KINDS.has(name)) return null;
 
-  const named: CalloutTitle = title.length === 0 ? "none" : words === name ? "kind" : "own";
-  const properties = { dataCallout: kind, dataTitle: named };
+  const origin: CalloutTitle =
+    title.length === 0 ? "none" : isClassPart || words === name ? "kind" : "own";
+  const properties = { dataCallout: kind, dataTitle: origin };
   const head: HastNode = {
     type: "element",
     tagName: CALLOUT_HEAD,
     properties,
-    children: [...hidden(text(marker)), ...titled(title), ...hidden(end)],
+    children: [
+      ...hidden(text(marker)),
+      ...(isClassPart ? named(shown) : titled(title)),
+      ...hidden(end),
+    ],
   };
   const alone = rest.length === 0 ? { className: "callout-alone" } : {};
   const opening = {

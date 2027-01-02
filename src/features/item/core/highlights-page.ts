@@ -22,6 +22,7 @@ import { facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
 import { matchedEntries } from "./search-rank.ts";
+import { shownQuotes } from "./shown-quotes.ts";
 
 interface HighlightsRead {
   readonly entries: ReadonlyArray<Entry>;
@@ -164,12 +165,20 @@ function entryOf(row: Readonly<Row>): Entry {
     : { kind: "note", ...shared };
 }
 
-function pageOf(rows: ReadonlyArray<Row>) {
+async function pageOf(db: Database, rows: ReadonlyArray<Row>) {
   const { items: entries, next } = pageTail(
     rows.map((row) => entryOf(row)),
     PAGE_SIZE,
     formatCursor,
   );
+  const { byHighlight } = await shownQuotes(db, {
+    highlights: entries.filter((entry) => entry.kind === "highlight" && entry.found),
+    newestOfItems: [],
+  });
+
+  for (const entry of entries) {
+    if (entry.kind === "highlight") entry.text = byHighlight.get(entry.id) ?? entry.text;
+  }
 
   return { entries, next };
 }
@@ -182,7 +191,7 @@ export async function highlightsPage(
   const hits = filters.terms.length === 0 ? undefined : matchedEntries(filters.terms);
 
   if (cursor !== null) {
-    return { ...pageOf(await pageQuery(db, filters, hits, cursor)), counts: null };
+    return { ...(await pageOf(db, await pageQuery(db, filters, hits, cursor))), counts: null };
   }
 
   const [rows, [highlightTotal], [noteTotal], ...counted] = await db.batch([
@@ -195,7 +204,7 @@ export async function highlightsPage(
   const noteCount = noteTotal?.count ?? 0;
 
   return {
-    ...pageOf(rows),
+    ...(await pageOf(db, rows)),
     counts: {
       total: highlightCount + noteCount,
       highlights: highlightCount,

@@ -52,10 +52,24 @@ export const ServiceTroubleSchema = z.discriminatedUnion("service", [
 
 export type ServiceTrouble = Readonly<z.infer<typeof ServiceTroubleSchema>>;
 
-export const WaitingLinksSchema = z.object({
+export const WaitingPageSchema = z.object({
   links: z.array(WaitingLinkSchema).readonly(),
+  next: z.string().nullable(),
+});
+
+export type WaitingPage = Readonly<z.infer<typeof WaitingPageSchema>>;
+
+const WaitingHeadSchema = z.object({
+  total: z.number().int().nonnegative(),
+  triesAgain: z.boolean(),
   services: z.array(ServiceTroubleSchema).readonly(),
   notices: z.array(LibraryNoticeSchema).readonly(),
 });
 
+export type WaitingHead = Readonly<z.infer<typeof WaitingHeadSchema>>;
+
+export const WaitingLinksSchema = WaitingPageSchema.extend(WaitingHeadSchema.shape);
+
 export type WaitingLinks = Readonly<z.infer<typeof WaitingLinksSchema>>;
+
+export const WaitingReadSchema = WaitingPageSchema.extend(WaitingHeadSchema.partial().shape);

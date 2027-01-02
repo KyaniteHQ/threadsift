@@ -1,5 +1,6 @@
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import { isFencedText } from "../../../core/contract/fenced-text.ts";
 import { REPLACING_TEXT } from "../../../core/contract/fetch-results.ts";
 import type { TextDoubt } from "../../../core/contract/fetch-results.ts";
 import { restoreTakes } from "../../../core/contract/file-references.ts";
@@ -45,13 +46,31 @@ function refusalOf(
   return sent === true ? "sent-shorter" : "shorter";
 }
 
+async function heldInOtherForm(
+  files: JobPorts["files"],
+  itemId: number,
+  { code }: Readonly<Read>,
+  { text: [[item]] }: Readonly<ReplacedContent>,
+): Promise<string | null> {
+  if (code === undefined || item === undefined) return null;
+
+  const held = await postTextOf(files, itemId, item);
+
+  return held !== null && isFencedText(held) === (code !== "whole") ? held : null;
+}
+
 async function doubtOfReplacing(
   files: JobPorts["files"],
   itemId: number,
   fetched: Readonly<Read>,
   { text: [[item]] }: Readonly<ReplacedContent>,
+  otherForm: string | null,
 ): Promise<TextDoubt | null> {
   if (item?.held !== true) return null;
+
+  if (otherForm !== null && fetched.code !== undefined) {
+    return fetched.code === "whole" ? null : fetched.code;
+  }
 
   const { content } = fetched.found;
 
@@ -109,10 +128,15 @@ async function settledContent(
     );
   }
 
+  const otherForm =
+    text === undefined || stored.fetched.status !== "ok"
+      ? null
+      : await heldInOtherForm(ports.files, job.itemId, stored.fetched, text.replaced);
+
   const doubt =
     text === undefined || stored.fetched.status !== "ok"
       ? null
-      : await doubtOfReplacing(ports.files, job.itemId, stored.fetched, text.replaced);
+      : await doubtOfReplacing(ports.files, job.itemId, stored.fetched, text.replaced, otherForm);
 
   if (doubt !== null && stored.fetched.status === "ok") {
     return heldKept(stored, { ...stored.fetched, found: NOTHING_READ, doubt }, supplied);
@@ -132,6 +156,7 @@ async function settledContent(
       superseded: placed.files.superseded,
     },
     replaced: text?.replaced,
+    formerPost: otherForm ?? undefined,
     supplied,
   };
 }

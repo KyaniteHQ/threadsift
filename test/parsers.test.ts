@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { describe, it } from "vitest";
 
+import { nameBoxes } from "../src/core/contract/article-boxes.ts";
 import { renameContentParts } from "../src/core/contract/article-names.ts";
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { readArticle, readTitle } from "../src/core/kernel/article.ts";
@@ -26,6 +27,49 @@ const HTML = `<!doctype html>
     <footer>Subscribe to our newsletter for weekly offers</footer>
   </body>
 </html>`;
+
+const BOXES: ReadonlyArray<readonly [site: string, html: string, stored: string]> = [
+  [
+    "an RFC",
+    '<aside id="section-4.2-2"><p id="section-4.2-2.1"><strong>Note:</strong> The fragment is no part of the scheme.</p></aside>',
+    "> [!note] Note\n> The fragment is no part of the scheme.",
+  ],
+  [
+    "an RFC at httpwg.org",
+    '<aside><div id="rfc.section.4.2.p.2.1"><p>Note: The fragment is no part of the scheme.</p></div></aside>',
+    "> [!note] Note\n> The fragment is no part of the scheme.",
+  ],
+  [
+    "the W3C",
+    '<aside class="example" id="example-2"><div class="marker">Example 2</div><p>A page of a shop.</p></aside>',
+    "> [!example] Example 2\n> A page of a shop.",
+  ],
+  [
+    "web.dev",
+    '<devsite-content><aside class="key-point"><b>Key point:</b> Stable metrics can be retired.</aside></devsite-content>',
+    "> [!important] Key point\n> Stable metrics can be retired.",
+  ],
+  [
+    "the docs of Google",
+    '<devsite-content><aside class="warning"><!-- box --><p><b>Warning</b>: The file hides no page.</p></aside></devsite-content>',
+    "> [!warning] Warning\n> The file hides no page.",
+  ],
+  [
+    "the docs of Cloudflare",
+    '<aside role="note" aria-label="Empty queues" class="aside-card flex" style="--_c: var(--nb-warning);"><span aria-hidden="true"><svg></svg></span><div><p class="m-0">Empty queues</p><div class="aside-card-body"><p>Each retry is a read.</p></div></div></aside>',
+    "> [!caution] Empty queues\n> Each retry is a read.",
+  ],
+  [
+    "the docs of GitHub",
+    '<div class="ghd-alert ghd-alert-success"><p class="ghd-alert-title"><svg></svg>Hinweis</p> <p>Ask the owner of the repository.</p></div>',
+    "> [!tip] Hinweis\n> Ask the owner of the repository.",
+  ],
+  [
+    "Starlight",
+    '<aside aria-label="Tip" class="starlight-aside starlight-aside--tip"><p class="starlight-aside__title" aria-hidden="true">Tip</p><div class="starlight-aside__content"><p>Use a slot here.</p></div></aside>',
+    "> [!tip] Tip\n> Use a slot here.",
+  ],
+];
 
 async function dated(published: string): Promise<number | null> {
   const page = HTML.replace("2026-03-04T10:00:00Z", published);
@@ -112,6 +156,123 @@ describe("the parsers turn literal input into the values the library stores", ()
     ];
 
     assert.ok(postText.includes(table.join("\n")), postText);
+  });
+
+  it("keeps the table rows inside a form", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table><form><tr><td>Plan</td><td>Price</td></tr></form><tr><td>Team</td><td>4</td></tr></table>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("| Plan | Price |\n| --- | --- |\n| Team | 4 |"), postText);
+  });
+
+  it.for(BOXES)("keeps a box of %s with its kind and its title", async ([, box, stored]) => {
+    const page = HTML.replace("</article>", `${box}<p>${PARAGRAPH}</p></article>`);
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes(`\n\n${stored}\n\n${PARAGRAPH}`), postText);
+  });
+
+  it("keeps the words of a box in a table cell, and no other part at the side", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table><tr><td>File</td><td>Use</td></tr><tr><td>robots.txt</td><td>For crawlers.<aside id="section-2-3"><p id="section-2-3.1"><b>Note</b>: It hides no page.</p></aside></td></tr></table>
+      <aside><p>Most read</p><p>Ten offers of the week</p></aside><aside class="note promo">Sign up now</aside>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("For crawlers.<br>**Note**: It hides no page. |"), postText);
+    assert.equal(/Most read|Sign up now|\[!/u.test(postText), false);
+  });
+
+  it.for([
+    ["a class", '<aside id="section-promo" class="sidebar promo">Save half of the price</aside>'],
+    [
+      "the id of a box and a class",
+      '<aside id="section-2-3" class="widget"><p id="section-2-3.1">Save half of the price</p></aside>',
+    ],
+    [
+      "a name for a number",
+      '<aside id="section-promo"><p id="section-promo.1">Save half of the price</p></aside>',
+    ],
+    [
+      "a named part",
+      '<aside><div id="section-most-read"><p>Save half of the price</p></div></aside>',
+    ],
+    [
+      "a hidden box",
+      '<aside hidden id="section-2-3"><p id="section-2-3.1">Save half of the price</p></aside>',
+    ],
+    [
+      "a hidden box in a cell",
+      '<table><tr><td>File</td><td>Use<aside hidden id="section-2-3"><p id="section-2-3.1">Save half of the price</p></aside></td></tr></table>',
+    ],
+    ["a class that Google uses too", '<aside class="special">Save half of the price</aside>'],
+    [
+      "an example without a title",
+      '<aside class="example">Save <span class="marker">half</span> of the price</aside>',
+    ],
+  ])("takes no part at the side with %s for a box", async ([, part]) => {
+    const page = HTML.replace("</article>", `${part}<p>${PARAGRAPH}</p></article>`);
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.equal(/of the price|\[!/u.test(postText), false, postText);
+  });
+
+  it.for([
+    [
+      "a list",
+      "note",
+      "<ul><li><strong>Free plan:</strong> 100 requests a day.</li><li><strong>Paid plan:</strong> no limit.</li></ul>",
+      "> [!note] Note\n> - **Free plan:** 100 requests a day.\n> - **Paid plan:** no limit.",
+    ],
+    [
+      "code",
+      "note",
+      "<pre><code>note: candidate function not viable</code></pre>",
+      "> [!note] Note\n> ```\n> note: candidate function not viable\n> ```",
+    ],
+    [
+      "a quotation",
+      "note",
+      "<blockquote><p>Note: the words of another.</p></blockquote>",
+      "> [!note] Note\n> > Note: the words of another.",
+    ],
+    [
+      "a later paragraph",
+      "note",
+      "<p>Read this.</p><p><b>Note:</b> it is long.</p>",
+      "> [!note] Note\n> Read this.\n> \n> **Note:** it is long.",
+    ],
+    [
+      "a box of another kind",
+      "warning",
+      "<p>Note: the file is public.</p>",
+      "> [!warning] Warning\n> Note: the file is public.",
+    ],
+  ])("leaves the words of %s in a box as they are", async ([, kind, words, stored]) => {
+    const page = HTML.replace(
+      "</article>",
+      `<devsite-content><aside class="${kind}">${words}</aside></devsite-content><p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes(`\n\n${stored}\n\n`), postText);
+  });
+
+  it("keeps the short last section of a page whose last box stands before it", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `${`<p>${PARAGRAPH}</p>`.repeat(5)}<pre><code>dig example.com</code></pre><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> ${PARAGRAPH}</p></aside>
+      <h2>Sign the zone again</h2><p>Turn the signature on when the move is over.</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("Turn the signature on when the move is over."), postText);
   });
 
   it("keeps a link around a picture, a title and a date as one link", async () => {
@@ -230,10 +391,11 @@ describe("the parsers turn literal input into the values the library stores", ()
 
   it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
     const { document } = parseHTML(
-      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p></body></html>`,
+      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> Text.</p></aside></td></tr></table></body></html>`,
     );
     const count = document.querySelectorAll("*").length;
 
+    nameBoxes(document);
     renameContentParts(document, "https://example.com/backup");
 
     assert.equal(document.querySelector("h2 a[href]"), null);
