@@ -9,7 +9,7 @@ import { useLibraryView } from "../library/use-library-view.ts";
 import type { LibraryContentProps } from "../library/use-library-view.ts";
 import { useNoticesSettled } from "../library/use-notices-settled.ts";
 import { ReaderPane } from "../reader/ReaderPane.tsx";
-import { useDetailAhead, useLibrary } from "../store/library.ts";
+import { useLibrary } from "../store/library.ts";
 import { useReaderChunk } from "./lazy-pages.tsx";
 
 function LibraryContent(props: LibraryContentProps) {
@@ -40,8 +40,6 @@ function LibraryContent(props: LibraryContentProps) {
 
 export function Library(props: Omit<LibraryContentProps, "library">) {
   const library = useLibrary(props.look.settings.sort);
-
-  useDetailAhead(props.route.openId);
 
   const { openId } = props.route;
   const noticesDrawn = openId === null && !isSearching(library.filters);

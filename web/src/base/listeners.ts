@@ -1,4 +1,4 @@
-interface Listeners {
+export interface Listeners {
   readonly subscribe: (changed: () => void) => () => void;
   readonly tell: () => void;
 }

@@ -1,4 +1,3 @@
-import { Suspense, useMemo } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
@@ -14,43 +13,11 @@ import type { DetailState } from "./detail-state.ts";
 import { holdsMine } from "./reader-sections.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
-import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
 import { useContents } from "./use-contents.ts";
 import type { ContentsList } from "./use-contents.ts";
 import { useFocusMoved } from "./use-focus-moved.ts";
 import { useItemDetail } from "./use-item-detail.ts";
 import type { DetailActions } from "./use-item-detail.ts";
-
-function ReaderPending({
-  item,
-  now,
-  titleId,
-  focusTitle,
-  tryAgain,
-}: Readonly<{
-  item: Item;
-  now: number;
-  titleId: string;
-  focusTitle: boolean;
-  tryAgain: RetryOpened;
-}>) {
-  return (
-    <>
-      <ReaderHead
-        item={item}
-        detail={null}
-        now={now}
-        titleId={titleId}
-        focusTitle={focusTitle}
-        loading
-        tryAgain={tryAgain}
-      />
-      <div className="rd-state">
-        <ReaderLoading />
-      </div>
-    </>
-  );
-}
 
 function ReaderCol({
   item,
@@ -71,21 +38,14 @@ function ReaderCol({
 }>) {
   const now = useToday();
   const moved = useFocusMoved();
-  const focusTitle = !moved;
-
-  const pending = useMemo(
-    () => <ReaderPending {...{ item, now, titleId, focusTitle, tryAgain }} />,
-    [focusTitle, item, now, titleId, tryAgain],
-  );
 
   return (
     <div className="rd-col">
-      <Suspense fallback={pending}>
-        <ReaderBody
-          {...{ item, state, actions, contents, now, titleId, focusTitle, tryAgain }}
-          announce={controls.announce}
-        />
-      </Suspense>
+      <ReaderBody
+        {...{ item, state, actions, contents, now, titleId, tryAgain }}
+        focusTitle={!moved}
+        announce={controls.announce}
+      />
     </div>
   );
 }

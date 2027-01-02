@@ -15,6 +15,8 @@ import { itemIdOf, itemPath } from "../../../src/core/contract/item-path.ts";
 import type { ShareArrival } from "../../../src/core/contract/share-address.ts";
 import { WholeCount } from "../../../src/core/contract/whole-count.ts";
 import { addressIn, arrivalAt, isItem, pathOf } from "./address.ts";
+import { createListeners } from "./listeners.ts";
+import type { Listeners } from "./listeners.ts";
 import { reduceRoute, startRoute } from "./route-state.ts";
 import type { Entry, RouteEvent, RouteState, RouteStep } from "./route-state.ts";
 
@@ -25,6 +27,7 @@ export interface Route extends Pick<RouteState, "address" | "back" | "visit" | "
   readonly openId: number | null;
   readonly arrival: ShareArrival | null;
   readonly now: () => Pick<RouteState, "address" | "back" | "visit">;
+  readonly watch: Listeners["subscribe"];
   readonly navigate: (to: string) => void;
   readonly step: (id: number) => void;
   readonly leave: () => void;
@@ -57,12 +60,13 @@ export function enterRoute(): RouteState {
   return written(startRoute(entryHere()));
 }
 
-function usePopstate(live: RefObject<RouteState>, draw: () => void): void {
+function usePopstate(live: RefObject<RouteState>, moved: () => void, draw: () => void): void {
   useEffect(() => {
     let pending: number | undefined;
 
     const arrive = () => {
       live.current = written(reduceRoute(live.current, { kind: "arrive", entry: entryHere() }));
+      moved();
       window.clearTimeout(pending);
       // React renders a transition that starts inside a popstate event synchronously, which shows a Suspense fallback: https://github.com/react/react/blob/v19.3.1/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#L788
       pending = window.setTimeout(draw, 0);
@@ -74,13 +78,14 @@ function usePopstate(live: RefObject<RouteState>, draw: () => void): void {
       window.clearTimeout(pending);
       window.removeEventListener("popstate", arrive);
     };
-  }, [draw, live]);
+  }, [draw, live, moved]);
 }
 
 function useRouteState(entered: RouteState) {
   const [drawn, setDrawn] = useState(entered);
   const live = useRef(entered);
   const shown = useRef(entered.address);
+  const [{ subscribe: watch, tell: moved }] = useState(createListeners);
 
   const draw = useCallback(() => {
     const next = live.current;
@@ -97,9 +102,12 @@ function useRouteState(entered: RouteState) {
       const next = written(reduceRoute(before, event));
       live.current = next;
 
-      if (next.visit !== before.visit || next.address !== before.address) draw();
+      if (next.visit !== before.visit || next.address !== before.address) {
+        moved();
+        draw();
+      }
     },
-    [draw],
+    [draw, moved],
   );
 
   useLayoutEffect(() => {
@@ -107,15 +115,16 @@ function useRouteState(entered: RouteState) {
     send({ kind: "drawn", drawn });
   }, [drawn, send]);
 
-  usePopstate(live, draw);
+  usePopstate(live, moved, draw);
 
-  return { drawn, live, send };
+  return { drawn, live, send, watch };
 }
 
-function useActions(live: Readonly<RefObject<RouteState>>, send: (event: RouteEvent) => void) {
+function useActions({ live, send, watch }: Omit<ReturnType<typeof useRouteState>, "drawn">) {
   return useMemo(
     () => ({
       now: () => live.current,
+      watch,
       navigate: (to: string) => {
         send({ kind: "open", to });
       },
@@ -144,13 +153,13 @@ function useActions(live: Readonly<RefObject<RouteState>>, send: (event: RouteEv
         send({ kind: "hold", visit });
       },
     }),
-    [live, send],
+    [live, send, watch],
   );
 }
 
 export function useRouting(entered: RouteState): Route {
-  const { drawn, live, send } = useRouteState(entered);
-  const actions = useActions(live, send);
+  const { drawn, ...moves } = useRouteState(entered);
+  const actions = useActions(moves);
   const { address, back, visit, opener } = drawn;
 
   return useMemo(() => {

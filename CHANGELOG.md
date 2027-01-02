@@ -91,6 +91,7 @@
 - On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
 - The library opens in one piece. Before, the notices and the waiting links arrived after the list and pushed it down.
 - A long library reacts faster on a slow device, because rows off screen are not drawn.
+- The text of an Item without a picture shows while the page still opens. Before, it came after the opening animation.
 - When X removes a post from a plain-text thread, Threadsift takes less time to find where the remaining Highlights belong.
 - The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
 - On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.

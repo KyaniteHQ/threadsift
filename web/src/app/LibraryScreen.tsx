@@ -9,6 +9,7 @@ import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Announcement } from "../kit/Announcement.tsx";
 import { useAnnouncement } from "../kit/use-announcement.ts";
 import type { Look } from "../look/look.ts";
+import { DetailAhead } from "../store/DetailAhead.tsx";
 import { BotSetupPage, HighlightsPage, SettingsPage } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
 import { LibraryProviders } from "./LibraryProviders.tsx";
@@ -61,6 +62,7 @@ export function LibraryScreen({
           )}
           <PageContent {...content} />
         </ModuleBoundary>
+        <DetailAhead route={route} />
         <BarsAway key={path} frame={frame} />
         <Announcement {...announcement} />
       </div>

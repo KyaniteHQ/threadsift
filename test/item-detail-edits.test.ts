@@ -4,11 +4,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { ReactNode } from "react";
 import { describe, it, onTestFinished, vi } from "vitest";
 
+import { itemPath } from "../src/core/contract/item-path.ts";
+import { NOTHING } from "../src/core/contract/nothing.ts";
+import { LIBRARY_PATH } from "../web/src/base/address.ts";
 import { POLL_MS } from "../web/src/base/poll-interval.ts";
 import { putNote } from "../web/src/data/keeping-api.ts";
 import { NoteBox } from "../web/src/reader/NoteBox.tsx";
 import { useItemDetail } from "../web/src/reader/use-item-detail.ts";
-import { useDetailAhead } from "../web/src/store/library.ts";
+import { DetailAhead } from "../web/src/store/DetailAhead.tsx";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { heldTimers } from "./held-timers.ts";
 import { Instance } from "./instance.ts";
@@ -67,11 +70,27 @@ describe("the open Item after an edit in its Reader", () => {
         : null;
     }
 
-    function ArrivingPage({ listed }: Readonly<{ listed: boolean }>) {
-      useDetailAhead(id);
+    let address = LIBRARY_PATH;
+    let moved: () => void = NOTHING;
 
-      return listed ? createElement(Reader) : null;
-    }
+    const now = () => ({ address, back: null, visit: 1 });
+    const watch = (heard: () => void) => {
+      moved = heard;
+
+      return NOTHING;
+    };
+    const pressed = () => {
+      address = itemPath(id);
+      moved();
+    };
+
+    const ArrivingPage = ({ listed }: Readonly<{ listed: boolean }>) => [
+      createElement(DetailAhead, {
+        key: "ahead",
+        route: { now, watch, openId: listed ? id : null, visit: 1 },
+      }),
+      listed ? createElement(Reader, { key: "reader" }) : null,
+    ];
 
     const reader = inLibrary(name, createElement(Reader));
     const arriving = (listed: boolean) => inLibrary(name, createElement(ArrivingPage, { listed }));
@@ -123,7 +142,7 @@ describe("the open Item after an edit in its Reader", () => {
       };
     };
 
-    return { instance, id, reader, arriving, closedDuringSave, draw, shown, detail };
+    return { instance, id, reader, arriving, pressed, closedDuringSave, draw, shown, detail };
   }
 
   it("reads the Item again when it changed elsewhere before the Note was saved", async () => {
@@ -179,10 +198,17 @@ describe("the open Item after an edit in its Reader", () => {
   );
 
   it("shows the new Note when another page leads back to the Item while its save is still out", async () => {
-    const { instance, id, arriving, closedDuringSave, detail } = await opened();
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 0));
+    vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const { instance, id, arriving, pressed, closedDuringSave, detail } = await opened();
     const { reopen, redraw, saves } = await closedDuringSave();
 
     await reopen(arriving(false));
+    pressed();
     await instance.detail(id);
     await drawn();
     await redraw(arriving(true));
