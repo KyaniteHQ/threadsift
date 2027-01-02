@@ -43,6 +43,24 @@ export type Content =
 
 export type CodeDoubt = Extract<TextDoubt, "no-text" | "too-large">;
 
+type CodeForm = "file" | "gist";
+
+export type CodeRead =
+  | { readonly kind: "no-code" }
+  | { readonly kind: "drawn"; readonly form: CodeForm }
+  | {
+      readonly kind: "code";
+      readonly form: CodeForm;
+      readonly text: string;
+      readonly images: PageText["images"];
+    }
+  | { readonly kind: "failed"; readonly form: CodeForm; readonly doubt: CodeDoubt };
+
+interface CodeReading {
+  readonly form: CodeForm;
+  readonly read: "whole" | "drawn" | CodeDoubt;
+}
+
 interface Found<Body extends Content = Content> {
   readonly title: string | null;
   readonly author: string | null;
@@ -56,7 +74,7 @@ export type Concluded<Body extends Content = Content> = (
       readonly found: Found<Body>;
       readonly doubt?: TextDoubt;
       readonly sent?: true;
-      readonly code?: "whole" | CodeDoubt;
+      readonly code?: CodeReading;
     }
   | { readonly status: FetchFailure | "not-requested" }
 ) & { readonly note?: XReadNote };
@@ -159,22 +177,31 @@ export async function detailsOfSuppliedPage(
 export async function detailsOfCode(
   pages: Readonly<PageReader>,
   { text, url }: Readonly<Page>,
-  code: string,
+  code: Readonly<Extract<CodeRead, { kind: "code" }>>,
   deadline: AbortSignal,
 ): Promise<Concluded> {
   const details = titleOnly(await pages.title(pages.readablePart(text), deadline), {
     kind: "article",
-    postText: code,
+    postText: code.text,
     postedAt: null,
-    images: [],
+    images: code.images,
     url,
   });
 
-  return details.status === "ok" ? { ...details, code: "whole" } : details;
+  return details.status === "ok"
+    ? { ...details, code: { form: code.form, read: "whole" } }
+    : details;
 }
 
-export function withoutCode(details: Readonly<Concluded>, code: CodeDoubt): Concluded {
-  return details.status === "ok" ? { ...details, code } : details;
+export function withoutCode(
+  details: Readonly<Concluded>,
+  code: Readonly<Exclude<CodeRead, { kind: "code" }>>,
+): Concluded {
+  if (details.status !== "ok" || code.kind === "no-code") return details;
+
+  const read = code.kind === "drawn" ? code.kind : code.doubt;
+
+  return { ...details, code: { form: code.form, read } };
 }
 
 async function readWithinLimits(

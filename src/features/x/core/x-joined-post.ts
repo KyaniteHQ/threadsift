@@ -15,10 +15,12 @@ import {
 } from "../../../core/contract/x-verdict.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XPost, XQuoted, XThreadValue } from "../../../core/contract/x-wire.ts";
+import { closedBlocks } from "../../../core/kernel/closed-blocks.ts";
 import type { PlacedXPost } from "../../source/core/stored-thread.ts";
 import { NOT_SAVED_NOTE, joinedAuthorThread, partText } from "./x-author-thread.ts";
-import { LINE_BREAK, closedBlocks } from "./x-blocks.ts";
 import { partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";
+
+const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/u;
 
 const CUT_NOTE = "The end of the post, author follow-up posts and quoted posts were not saved.";
 
