@@ -119,6 +119,7 @@
 - Verifying a long Author thread takes less time. Threadsift finds the first follow-up to each post in one pass through the replies.
 - Settings counts saved X posts faster in a large library.
 - Search finds and marks your words faster in long passages, especially in languages written without spaces between words.
+- Searching your Highlights and Notes is faster in a large library.
 - The minute tick skips empty file lookups and idle scans of the library. Without an X API token it also skips starting a Daily check when none needs to finish.
 - Threadsift reads less of a post to make its Cover when the opening paragraphs have enough text.
 - Threadsift reads a page with pictures faster when the Extension, an agent or a plug-in sends its Markdown.

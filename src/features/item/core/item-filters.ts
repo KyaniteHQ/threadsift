@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
@@ -31,7 +31,7 @@ export interface ItemFilters {
   readonly link: Naming | undefined;
 }
 
-export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match?: SQL | undefined };
+export type ItemScope = Omit<ItemFilters, "terms">;
 
 interface TypedFilters {
   readonly q?: string | undefined;
@@ -90,14 +90,11 @@ export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): 
     .map(([, condition]) => condition);
 
   return and(
-    filters.match,
     shownIn(filters.view),
     filters.link === undefined ? undefined : namedItem(filters.link),
     ...chosen,
   );
 }
-
-type Unit = (itemId: Readonly<SQLWrapper>) => SQL<number>;
 
 interface FacetRow {
   readonly facet: Facet;
@@ -113,43 +110,32 @@ function facetFields(facet: Facet, key: SQLiteColumn, unit: SQL<number>) {
   };
 }
 
-function matchedOnce(db: Database, match: SQL | undefined) {
-  if (match === undefined) return { from: db, matched: () => match };
-
-  const found = db.$with("found").as(db.selectDistinct({ id: items.id }).from(items).where(match));
-
-  return {
-    from: db.with(found),
-    matched: (itemId: SQLiteColumn) => inArray(itemId, sql`(select ${found.id} from ${found})`),
-  };
-}
-
-function facetRows(db: Database, { match, ...filters }: Readonly<ItemScope>, unit: Unit) {
-  const { from, matched } = matchedOnce(db, match);
-  const scope = { ...filters, match: matched(items.id) };
-  const tagged = itemConditions({ ...filters, match: undefined }, "tag");
+function facetRows(db: Database, filters: Readonly<ItemScope>, found: SQL | undefined) {
+  const tagged = itemConditions(filters, "tag");
+  const searched = found === undefined ? [] : [db.$with("found", {}).as(found)];
+  const unit = found === undefined ? count() : sql<number>`sum(found.units)`;
+  const from = (table: SQLiteTable, itemId: SQLiteColumn) =>
+    found === undefined ? table : sql`found cross join ${table} on ${itemId} = found.id`;
 
   return unionAll(
-    from
-      .select(facetFields("source", items.source, unit(items.id)))
-      .from(items)
-      .where(itemConditions(scope, "source"))
+    db
+      .with(...searched)
+      .select(facetFields("source", items.source, unit))
+      .from(from(items, items.id))
+      .where(itemConditions(filters, "source"))
       .groupBy(items.source),
     db
-      .select(facetFields("topic", items.topicId, unit(items.id)))
-      .from(items)
-      .where(and(isNotNull(items.topicId), itemConditions(scope, "topic")))
+      .select(facetFields("topic", items.topicId, unit))
+      .from(from(items, items.id))
+      .where(and(isNotNull(items.topicId), itemConditions(filters, "topic")))
       .groupBy(items.topicId),
     db
-      .select(facetFields("tag", itemTags.tagId, unit(itemTags.itemId)))
-      .from(itemTags)
+      .select(facetFields("tag", itemTags.tagId, unit))
+      .from(from(itemTags, itemTags.itemId))
       .where(
-        and(
-          matched(itemTags.itemId),
-          tagged === undefined
-            ? undefined
-            : inArray(itemTags.itemId, db.select({ id: items.id }).from(items).where(tagged)),
-        ),
+        tagged === undefined
+          ? undefined
+          : inArray(itemTags.itemId, db.select({ id: items.id }).from(items).where(tagged)),
       )
       .groupBy(itemTags.tagId),
   );
@@ -180,12 +166,12 @@ function totals(db: Database) {
     .from(items);
 }
 
-export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
-  return [facetRows(db, filters, unit), topicRows(db), tagRows(db)] as const;
+export function facetQueries(db: Database, filters: Readonly<ItemScope>, found?: SQL) {
+  return [facetRows(db, filters, found), topicRows(db), tagRows(db)] as const;
 }
 
-export function countQueries(db: Database, filters: Readonly<ItemScope>) {
-  return [totals(db), ...facetQueries(db, filters, () => count())] as const;
+export function countQueries(db: Database, filters: Readonly<ItemScope>, found?: SQL) {
+  return [totals(db), ...facetQueries(db, filters, found)] as const;
 }
 
 interface Totals {

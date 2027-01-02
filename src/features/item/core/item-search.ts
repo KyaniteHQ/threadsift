@@ -9,7 +9,7 @@ import { listItems } from "./item-selection.ts";
 import type { ItemPlace } from "./item-selection.ts";
 import { closeWords, heldWords } from "./search-near.ts";
 import { PART_FACTS } from "./search-part-facts.ts";
-import { everyWord, matching, rankedItems } from "./search-rank.ts";
+import { everyWord, matchedItems, rankedItems } from "./search-rank.ts";
 import type { Wanted } from "./search-rank.ts";
 import { shownBodies } from "./search-shown.ts";
 
@@ -18,7 +18,7 @@ const MARKDOWN_AROUND = { before: 300, after: 600 };
 function searchQueries(db: Database, filters: Readonly<ItemFilters>, wanted: Wanted) {
   return [
     rankedItems(db, wanted, itemConditions(filters)),
-    ...countQueries(db, { ...filters, match: matching(wanted) }),
+    ...countQueries(db, filters, matchedItems(wanted)),
   ] as const;
 }
 
