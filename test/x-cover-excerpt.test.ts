@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { coverExcerptOfPair } from "../src/features/item/core/cover-excerpt.ts";
 import { getListedItem } from "../src/features/item/core/item-selection.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { container, storedItem } from "./reading-fixtures.ts";
@@ -78,4 +79,12 @@ it("the cover keeps the meaning of raised words and shows the words of a drawing
   const { items } = await instance.read("GET", "/api/v1/items", ItemListResponseSchema);
 
   assert.equal(items[0]?.excerpt, "10³⁶ and 2^(1/2), x^(2k), H₂O, the 1st[3] A map: Two roadsopen");
+});
+
+it("the cover of emphasis nested around drawings takes no longer with each level", () => {
+  const depth = 30;
+  const text = `${"<svg> *a ".repeat(depth)}x${" a* </svg>".repeat(depth)}`;
+  const excerpt = coverExcerptOfPair(JSON.stringify(["github-repo", text])) ?? "";
+
+  assert.equal(excerpt.split("a").length - 1, 2 * depth);
 });

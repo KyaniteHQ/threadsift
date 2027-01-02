@@ -1,11 +1,12 @@
 import {
   cutAtTags,
   drawnTagPairs,
+  holdsWords,
   isBreakTag,
   wordsOfDrawing,
 } from "../../../src/core/contract/drawn-tags.ts";
 import type { WrittenPart } from "../../../src/core/contract/drawn-tags.ts";
-import { TEXT, projectTree } from "../../../src/core/contract/text-projection.ts";
+import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { hidden } from "./callouts.ts";
 import { FORMULA } from "./formulas.ts";
@@ -37,10 +38,12 @@ const element = (tagName: string, children: Nodes): HastNode => ({
 const tagOf = ({ type, value = "" }: Readonly<HastNode>): string | null =>
   type === "raw" ? value : null;
 
+const isPicture = ({ tagName }: Readonly<HastNode>): boolean => tagName === "img";
+
 function partOf(node: Readonly<HastNode>): WrittenPart {
   const html = tagOf(node) ?? "";
 
-  return { tag: MARKUP.test(html) ? html : null, words: () => projectTree(node).text };
+  return { tag: MARKUP.test(html) ? html : null, hasWords: () => holdsWords(node, isPicture) };
 }
 
 function piecesOf(node: Readonly<HastNode>): Nodes {

@@ -47,6 +47,8 @@ const ADDED = `[data-projection-ignore]:not(${COPIED}), [hidden]`;
 
 const RAISED = "sup, sub";
 
+const PICTURE_SIGN = ".quote-pic";
+
 function tagEnd(text: string, open: number): number {
   TAG_START.lastIndex = open + 1;
 
@@ -95,13 +97,13 @@ export function withoutTags(text: string): string {
   return kept.join("");
 }
 
-function writtenText(heading: HTMLElement): string {
-  if (heading.querySelector(`${ADDED}, ${RAISED}`) === null) return heading.textContent;
+function writtenText(heading: HTMLElement, left: string): string {
+  if (heading.querySelector(`${left}, ${RAISED}`) === null) return heading.textContent;
 
   const copy = heading.cloneNode(true);
 
   if (copy instanceof HTMLElement) {
-    for (const added of copy.querySelectorAll(ADDED)) added.remove();
+    for (const added of copy.querySelectorAll(left)) added.remove();
 
     for (const raised of [...copy.querySelectorAll<HTMLElement>(RAISED)].toReversed()) {
       const name = raised.localName === "sup" ? "sup" : "sub";
@@ -113,8 +115,14 @@ function writtenText(heading: HTMLElement): string {
   return copy.textContent ?? "";
 }
 
+function labelWithout(heading: HTMLElement, left: string): string {
+  return withoutTags(writtenText(heading, left)).replaceAll(SPACES, " ").trim();
+}
+
 function headingLabel(heading: HTMLElement): string {
-  return withoutTags(writtenText(heading)).replaceAll(SPACES, " ").trim();
+  const words = labelWithout(heading, `${ADDED}, ${PICTURE_SIGN}`);
+
+  return words === "" ? labelWithout(heading, ADDED) : words;
 }
 
 export function postHeadingsIn(post: Element): ReadonlyArray<PostHeading> {

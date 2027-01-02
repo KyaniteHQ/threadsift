@@ -17,7 +17,23 @@ interface Words {
 
 export interface WrittenPart {
   readonly tag: string | null;
-  readonly words: () => string;
+  readonly hasWords: () => boolean;
+}
+
+interface WordNode<Node> {
+  readonly value?: string | undefined;
+  readonly children?: ReadonlyArray<Node> | undefined;
+}
+
+export function holdsWords<Node extends WordNode<Node>>(
+  node: Node,
+  isPicture: (node: Node) => boolean,
+): boolean {
+  return (
+    (node.value ?? "").trim() !== "" ||
+    isPicture(node) ||
+    (node.children ?? []).some((child) => holdsWords(child, isPicture))
+  );
 }
 
 type WrittenParts = ReadonlyArray<WrittenPart>;
@@ -190,12 +206,12 @@ export function wordsOfDrawing(parts: WrittenParts): ReadonlyArray<Words> | null
   const elements = new OpenElements();
   let from = 0;
 
-  for (const [at, { tag, words }] of parts.entries()) {
+  for (const [at, { tag, hasWords }] of parts.entries()) {
     const [, slash, written = ""] = ANY_TAG.exec(tag ?? "") ?? [];
     const name = written.toLowerCase();
 
     if (tag === null) {
-      if (words().trim() !== "" && !elements.holdWords()) return null;
+      if (!elements.holdWords() && hasWords()) return null;
     } else if (slash === "" && !isSelfClosed(tag) && !UNREAD_PART.test(tag)) {
       if (elements.size === 1) from = at + 1;
 

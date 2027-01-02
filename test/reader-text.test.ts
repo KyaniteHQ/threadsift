@@ -559,7 +559,7 @@ describe("the text a Highlight is anchored in", () => {
 
   it("keeps the meaning of raised words in the contents", async () => {
     const { close } = await openPost(
-      "## 10<sup>36</sup> m<sup>2</sup>, 2<sup>(1/2)</sup> and H<sub>2</sub>O[^1]\n\nText.\n\n[^1]: Note.",
+      "## 10<sup>36</sup> m<sup>2</sup>, 2<sup>(1/2)</sup> and H<sub>2</sub>O[^1] <svg><path/></svg>\n\nText.\n\n[^1]: Note.",
     );
 
     assert.deepEqual(

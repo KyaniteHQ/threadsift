@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   drawnTagPairs,
+  holdsWords,
   isBreakTag,
   raisedInPlainText,
   wordsOfDrawing,
@@ -39,9 +40,12 @@ function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
   }
 }
 
+const isPicture = ({ type }: Readonly<MarkdownNode>): boolean =>
+  type === "image" || type === "imageReference";
+
 const partOf = (node: Readonly<MarkdownNode>): WrittenPart => ({
   tag: node.type === "html" ? (node.value ?? "") : null,
-  words: () => wordsOf([node]),
+  hasWords: () => holdsWords(node, isPicture),
 });
 
 function drawingIn(nodes: ReadonlyArray<MarkdownNode>): string {
