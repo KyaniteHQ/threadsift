@@ -141,6 +141,9 @@
   -webkit-user-select: none;
   user-select: none;
 }
+.callout-name {
+  text-transform: capitalize;
+}
 .callout-title {
   min-width: 0;
   overflow-wrap: anywhere;
