@@ -1,5 +1,4 @@
 import { unitIndexAt } from "./code-points.ts";
-import type { CommentNode } from "./comment-node.ts";
 import { FORMULA, rehypeFormulas } from "./formulas.ts";
 import type { Source } from "./item-contract.ts";
 import { postMarkdown } from "./pasted-text-contract.ts";
@@ -21,12 +20,17 @@ interface ReadText {
 interface QuotedTexts {
   readonly source: Source;
   readonly postText: string | null;
-  readonly comments: ReadonlyArray<CommentNode>;
+  readonly comments: ReadonlyArray<
+    | { readonly kind: "comment"; readonly id: string; readonly body: string }
+    | { readonly kind: "stub" | "more"; readonly id: string }
+  >;
 }
 
 export type ExactQuote = (commentId: string | null, shown: string, start: number | null) => string;
 
 const MAY_HOLD = /\$[^]*\$/u;
+
+export const mayHoldFormula = (text: string): boolean => MAY_HOLD.test(text);
 
 const SIGNS = /^(?<opening>\$+\s?).*?(?<closing>\s?\$+)$/su;
 

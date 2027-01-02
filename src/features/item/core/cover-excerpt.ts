@@ -140,7 +140,7 @@ function postExcerpt(source: string): string {
 
 export function firstHighlightLine(quote: string): string {
   const [first = ""] = splitLines(quote.trimStart());
-  return first;
+  return Array.from(first).slice(0, COVER_CHARACTERS).join("");
 }
 
 function pastedLines(source: string): string {
