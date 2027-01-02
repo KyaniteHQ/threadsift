@@ -8,6 +8,7 @@ Read this page before you write, change or delete a test. It overrides broader t
 - A bug gets a new test only when it touches saved data, sign-in, saving a link, or search and reading. A serious review finding always gets one. Extend the closest case first.
 - Tests run the real code on a real database and real runtimes, with no mocks, stubs, replayed network exchanges or test-only seams. A vendor's local runtime (`cf dev` with local D1, R2 and Queues, Podman, Chromium) counts as real.
 - When nothing else shows the requirement, a test may control the clock, capture warnings, pass a captured response body to a parser, hold or drop an answer on its way to the screen, or wrap a real function to force an order or count its calls.
+- Run the suite under a changed system clock only with a private `/dev/shm`, because `tools/test-scratch.ts` deletes the folders of other runs that then look old.
 - A test of a repair fails with that one repair undone and passes with it.
 - Fix the cause of a flaky run, because a retry or a sleep hides it.
 
@@ -98,6 +99,7 @@ Prove these by hand when your change touches them:
 - The Extension's toolbar click, permission prompt and Firefox.
 - What a press does on the screen, focus, screen reader messages and forced colours.
 - A passkey in Firefox and Safari, on a phone and on a security key. The smoke uses the virtual device of Chromium. A passkey that the browser adds by itself after a sign-in with the owner key was never seen to finish: that device leaves the question open.
+- The sign-in in Safari on a Mac, and the `https` address for the same computer in the self-hosting guide there. Only WebKit on Linux was tried.
 - Layout shift, and contrast.
 - Alignment and crowding, text that is cut off, and the screens at tablet width. The `layout-check` skill photographs and measures the screens, and a person or an agent judges them.
 - Every Provider but Claude Code.
