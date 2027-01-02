@@ -18,7 +18,6 @@ const CONTENT_NAME = "entry";
 const REPLY_NAME = /comment|discussion|repl/u;
 const LAST_PART =
   /^(?:advertisements?|sponsor(?:s|ed)?(?:-.*)?|promoted(?:-.*)?|newsletter|subscribe(?:-.*)?|(?:about-)?(?:the-)?author|see-also|read-(?:next|more|also)|further-reading|(?:related|recommended|latest)-(?:articles?|content|news|posts?|reads?|reading|stories)|more-(?:articles?|posts?|stories|from-.*|like-this))$/u;
-const DEFINITION_PANEL_LINKS = ".dfn-panel a[href]";
 const SECTION_LINK = /^(?:\p{Lu}\.)?\p{N}[\p{N}.]*$/u;
 const NOTE_MARK = /^\[\p{N}{1,4}\]$/u;
 const CONTROL_LABEL = /^(?:back|go|jump|return|scroll|skip)-(?:back-)?to-/u;
@@ -265,8 +264,6 @@ function keepLinkWords({ links, measures }: Survey, base: string): void {
 }
 
 export function renameContentParts(document: Document, base: string): void {
-  for (const link of document.querySelectorAll(DEFINITION_PANEL_LINKS)) endLink(link);
-
   const survey = surveyOf(document);
   const hasReplies = document.querySelector(REPLIES) !== null;
 
