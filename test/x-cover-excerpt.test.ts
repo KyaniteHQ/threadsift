@@ -64,3 +64,18 @@ it("the cover of a repository keeps the words around a <br> apart", async (t) =>
 
   assert.equal(items[0]?.excerpt, "Tool A short line and more");
 });
+
+it("the cover keeps the meaning of raised words and shows the words of a drawing", async (t) => {
+  const { instance } = await container(t);
+
+  await storedItem(instance.core.db, {
+    source: "github",
+    kind: "github-repo",
+    postText:
+      "10<sup>36</sup> and 2<SUP class='a'>*(1/2)*</SUP>, x<sup>2k</sup>, H<sub>2</sub>O, the 1<sup>st</sup><sup>[3]</sup> <svg><title>A map</title><desc>Two roads</desc><g><text>No</text></g></svg><sup>open",
+  });
+
+  const { items } = await instance.read("GET", "/api/v1/items", ItemListResponseSchema);
+
+  assert.equal(items[0]?.excerpt, "10³⁶ and 2^(1/2), x^(2k), H₂O, the 1st[3] A map: Two roadsopen");
+});

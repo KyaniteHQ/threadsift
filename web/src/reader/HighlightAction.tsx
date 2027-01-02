@@ -6,6 +6,7 @@ import { watchFocus } from "../base/focus-watch.ts";
 import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
+import { copiedHighlight } from "./copied-highlight.ts";
 import { firstMarkOf, markIds } from "./highlight-ids.ts";
 import { LIST_KEY } from "./highlight-target.ts";
 import { PanelContext, useHighlights } from "./highlights-context.ts";
@@ -202,6 +203,7 @@ function RemoveAction({
   rows,
 }: Readonly<{ panel: RemovePanel; rows: ReadonlyArray<Highlight> }>) {
   const [only] = rows;
+  const read = useCallback(() => (only === undefined ? "" : copiedHighlight(only)), [only]);
 
   if (rows.length > 1) {
     return (
@@ -221,7 +223,7 @@ function RemoveAction({
         <RemoveButton panel={panel} highlight={only} described={noteIdOf(only)}>
           {REMOVE_GROUP}
         </RemoveButton>
-        <CopyAction text={only.selector.exact} />
+        <CopyAction read={read} />
       </div>
     </>
   );

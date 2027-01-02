@@ -1,3 +1,4 @@
+import { raisedInPlainText } from "../../../src/core/contract/drawn-tags.ts";
 import { FOOTNOTE_LABEL } from "../../../src/core/contract/projection-markers.ts";
 
 const HEADING_TAGS = { h3: 2, h4: 3, h5: 4 } as const;
@@ -41,7 +42,9 @@ const UNTERMINATED = -2;
 
 const SPACES = /\s+/gu;
 
-const ADDED = "[data-projection-ignore]";
+const ADDED = "[data-projection-ignore], [hidden]";
+
+const RAISED = "sup, sub";
 
 function tagEnd(text: string, open: number): number {
   TAG_START.lastIndex = open + 1;
@@ -92,12 +95,18 @@ export function withoutTags(text: string): string {
 }
 
 function writtenText(heading: HTMLElement): string {
-  if (heading.querySelector(ADDED) === null) return heading.textContent;
+  if (heading.querySelector(`${ADDED}, ${RAISED}`) === null) return heading.textContent;
 
   const copy = heading.cloneNode(true);
 
   if (copy instanceof HTMLElement) {
     for (const added of copy.querySelectorAll(ADDED)) added.remove();
+
+    for (const raised of [...copy.querySelectorAll<HTMLElement>(RAISED)].toReversed()) {
+      const name = raised.localName === "sup" ? "sup" : "sub";
+
+      raised.replaceWith(raisedInPlainText(name, raised.textContent));
+    }
   }
 
   return copy.textContent ?? "";

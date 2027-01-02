@@ -169,6 +169,10 @@
   overflow-wrap: anywhere;
   text-underline-offset: 0.15em;
 }
+.md :is(sup, sub) {
+  font-size: max(var(--t-floor-ui), 0.75em);
+  line-height: 0;
+}
 .il-code {
   padding: 0.1em 0.3em;
   border-radius: min(var(--r1), 0.25em);
@@ -412,6 +416,10 @@
 }
 .md .rd-media + .rd-media {
   margin-top: var(--s3);
+}
+.md mark[data-highlights] .quote-pic {
+  background: none;
+  color: inherit;
 }
 .md mark[data-highlights] {
   padding: max(0.1em, var(--link-pad)) 0;
