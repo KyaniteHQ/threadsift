@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 
 import { parseHTML } from "linkedom";
-import { describe, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { formulaLine } from "../web/src/reader/whole-paragraph.ts";
+import { formulaLine, watchTripleClicks } from "../web/src/reader/whole-paragraph.ts";
 
 const FORMULA = '<span class="sxw formula"><span>$x$</span></span>';
 
@@ -78,11 +78,43 @@ describe("a triple-click on a paragraph with a formula", () => {
     assert.equal(lineFrom(`<p>a ${FORMULA} b${drawnBlock}c</p>`, inFirstText), "a $x$ b");
   });
 
+  it("is left to the browser where a line break stands inside an emphasis", () => {
+    assert.equal(lineFrom(`<p>a <em>${FORMULA}<br>b</em> c</p>`, inFirstText), null);
+  });
+
   it("is left to the browser where the line holds no formula", () => {
     assert.equal(lineFrom("<p>Plain words.</p>", inFirstText), null);
     assert.equal(
       lineFrom(`<p>One ${FORMULA}<br>two</p>`, (paragraph) => [paragraph.lastChild, 0]),
       null,
     );
+  });
+
+  it.for([
+    ["a third click of a mouse", 3, "mouse", 2, 1],
+    ["a second click", 2, "mouse", 0, 0],
+    ["a drag after the third press", 3, "mouse", 40, 0],
+    ["a third tap of a finger", 3, "touch", 0, 0],
+  ] as const)("hears %s: %s %s %s", ([, detail, pointerType, moved, times]) => {
+    const { window, document } = parseHTML("<main><p>Words.</p></main>");
+    const select = vi.fn<(target: Element) => void>();
+
+    vi.stubGlobal("Element", window.Element);
+    vi.stubGlobal("document", document);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const stop = watchTripleClicks(select);
+    const words = document.querySelector("p");
+
+    const fire = (type: string, facts: Readonly<Record<string, number | string>>) =>
+      words?.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true }), facts));
+
+    fire("pointerdown", { pointerType, clientX: 10, clientY: 10 });
+    fire("click", { detail, clientX: 10 + moved, clientY: 10 });
+    stop();
+    fire("click", { detail, clientX: 10, clientY: 10 });
+    expect(select).toHaveBeenCalledTimes(times);
   });
 });

@@ -10,6 +10,8 @@ const IN_LINE = /^(?:inline|ruby|contents|none)/u;
 
 const TRIPLE = 3;
 
+const STILL_PX = 4;
+
 type SelectionStart = Readonly<Pick<Range, "startContainer" | "startOffset">>;
 
 function endsLine(node: Readonly<Node>): boolean {
@@ -32,6 +34,10 @@ function holdsFormula(node: Readonly<Node>): boolean {
   return node instanceof Element && (node.matches(FORMULA) || node.querySelector(FORMULA) !== null);
 }
 
+function holdsBreak(node: Readonly<Node>): boolean {
+  return node instanceof Element && node.querySelector("br") !== null;
+}
+
 export function formulaLine(
   paragraph: Element,
   selected: SelectionStart,
@@ -42,24 +48,25 @@ export function formulaLine(
 
   let first = part;
   let last = part;
-  let found = holdsFormula(part);
+  const nodes = [part];
 
   for (let node = part.previousSibling; node && !endsLine(node); node = node.previousSibling) {
     first = node;
-    found ||= holdsFormula(node);
+    nodes.push(node);
   }
 
   for (let node = part.nextSibling; node && !endsLine(node); node = node.nextSibling) {
     last = node;
-    found ||= holdsFormula(node);
+    nodes.push(node);
   }
 
-  return found ? { first, last } : null;
+  const isWhole =
+    nodes.some((node) => holdsFormula(node)) && !nodes.some((node) => holdsBreak(node));
+
+  return isWhole ? { first, last } : null;
 }
 
-function selectWhole({ detail, target }: MouseEvent): void {
-  if (detail !== TRIPLE || !(target instanceof Element)) return;
-
+function selectLine(target: Element): void {
   const paragraph = target.closest(PARAGRAPH);
   const selection = getSelection();
 
@@ -78,12 +85,32 @@ function selectWhole({ detail, target }: MouseEvent): void {
   selection.addRange(range);
 }
 
-export function useWholeParagraph(): void {
-  useEffect(() => {
-    document.addEventListener("click", selectWhole);
+export function watchTripleClicks(select: (target: Element) => void): () => void {
+  let pressed: PointerEvent | null = null;
 
-    return () => {
-      document.removeEventListener("click", selectWhole);
-    };
-  }, []);
+  const onDown = (event: PointerEvent): void => {
+    pressed = event;
+  };
+
+  const onClick = ({ detail, target, clientX, clientY }: MouseEvent): void => {
+    if (detail !== TRIPLE || !(target instanceof Element) || pressed?.pointerType !== "mouse") {
+      return;
+    }
+
+    const moved = Math.hypot(clientX - pressed.clientX, clientY - pressed.clientY);
+
+    if (moved <= STILL_PX) select(target);
+  };
+
+  document.addEventListener("pointerdown", onDown, true);
+  document.addEventListener("click", onClick);
+
+  return () => {
+    document.removeEventListener("pointerdown", onDown, true);
+    document.removeEventListener("click", onClick);
+  };
+}
+
+export function useWholeParagraph(): void {
+  useEffect(() => watchTripleClicks(selectLine), []);
 }
