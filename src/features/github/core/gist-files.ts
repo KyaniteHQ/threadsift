@@ -29,6 +29,7 @@ const FILES_MAX = 20;
 const FILES_AT_ONCE = 5;
 
 const GIST_ID = /^[\da-f]+$/u;
+const ID_WITHOUT_OWNER = /^(?:\d+|[\da-f]{20,})$/u;
 
 const REVISION = /^[\da-f]{40}$/u;
 
@@ -76,7 +77,11 @@ function gistPathOf(address: string): string | null {
 }
 
 export function isGist(address: string): boolean {
-  return gistPathOf(address) !== null;
+  const { origin, pathname } = new URL(address);
+  const [id = "", ...rest] = segmentsOf(pathname);
+  const isWithoutOwner = origin === GIST_ORIGIN && ID_WITHOUT_OWNER.test(id) && rest.length === 0;
+
+  return isWithoutOwner || gistPathOf(address) !== null;
 }
 
 function decodedName(segment: string): string {

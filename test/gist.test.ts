@@ -11,6 +11,7 @@ import { answers, instanceBefore, leadsTo } from "./waiting-fixtures.ts";
 
 const PATH = "/Owner/d4dee566867f8291f086";
 const PAGE = `https://gist.github.com${PATH}`;
+const SHORT_PAGE = "https://gist.github.com/d4dee566867f8291f086";
 const RAW = `https://gist.githubusercontent.com${PATH}/raw/119a6930`;
 const TITLE = "A small model · GitHub";
 
@@ -47,6 +48,7 @@ interface Site {
 
 const libraryBefore = (t: TestContext, site: Readonly<Site>) =>
   instanceBefore(t, ["gist.github.com", "gist.githubusercontent.com"], (url) => {
+    if (url === SHORT_PAGE) return leadsTo(PAGE);
     if (!url.startsWith(RAW)) return site.page?.() ?? pageOf(Object.keys(site.files));
 
     const body = site.files[decodeURIComponent(url.slice(RAW.length + 1))];
@@ -54,9 +56,13 @@ const libraryBefore = (t: TestContext, site: Readonly<Site>) =>
     return typeof body === "string" ? plain(body) : (body?.() ?? answers(404));
   });
 
-async function saved(instance: Instance, page?: Readonly<Record<string, string>>) {
+async function saved(
+  instance: Instance,
+  page?: Readonly<Record<string, string>>,
+  url: string = PAGE,
+) {
   const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
-    url: PAGE,
+    url,
     ...(page === undefined ? null : { page }),
   });
 
@@ -241,19 +247,22 @@ describe("a Gist", () => {
     assert.deepEqual(placesOf(after), [["gist line 50\ngist line 51", "attached"]]);
   });
 
-  it("is read from its files also when the Extension sends the page", async (t) => {
-    const site: Site = { files: { "a.py": CODE } };
-    const { instance } = await libraryBefore(t, site);
-    const page = { markdown: PAGE_TEXT, title: TITLE };
-    const { postText } = await saved(instance, page);
+  it.for([PAGE, SHORT_PAGE])(
+    "is read from its files also when its page is sent for %s",
+    async (url, t) => {
+      const site: Site = { files: { "a.py": CODE } };
+      const { instance } = await libraryBefore(t, site);
+      const page = { markdown: PAGE_TEXT, title: TITLE };
+      const { postText } = await saved(instance, page, url);
 
-    assert.equal(projectText(postText ?? ""), CODE);
-    site.files = { "a.py": () => answers(404) };
+      assert.equal(projectText(postText ?? ""), CODE);
+      site.files = { "a.py": () => answers(404) };
 
-    const after = await saved(instance, page);
+      const after = await saved(instance, page, url);
 
-    assert.deepEqual([after.postText, after.fetch], [postText, "no-text"]);
-  });
+      assert.deepEqual([after.postText, after.fetch], [postText, "no-text"]);
+    },
+  );
 
   it("is saved as the page that the Extension sends when its files do not come", async (t) => {
     const { instance } = await libraryBefore(t, { files: { "a.py": () => answers(404) } });
