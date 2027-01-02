@@ -2,12 +2,16 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { exactQuotes, mayHoldFormula } from "../../../core/contract/exact-quotes.ts";
+import type { ExactQuote } from "../../../core/contract/exact-quotes.ts";
+import type { Source } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, threadComments } from "../../../core/schema/schema.ts";
 import { readGeneration } from "./thread-generation.ts";
 
-const TEXT_READ_BYTES = 200_000;
+const TEXT_READ_BYTES = 40_000;
+
+const TEXTS_KEPT = 100;
 
 const NEWEST = sql`(select newest.id from ${highlights} as newest where newest.item_id = ${highlights.itemId} order by newest.created_at desc, newest.id desc limit 1)`;
 
@@ -23,13 +27,8 @@ interface Asked {
   readonly newestOfItems: ReadonlyArray<Candidate>;
 }
 
-export interface Quote {
-  readonly saved: string;
-  readonly shown: string;
-}
-
 export interface ShownQuotes {
-  readonly byHighlight: ReadonlyMap<number, Quote>;
+  readonly byHighlight: ReadonlyMap<number, string>;
   readonly newestOfItem: ReadonlyMap<number, string>;
 }
 
@@ -45,7 +44,6 @@ function quoteRows(db: Database, asked: SQL) {
       commentId: highlights.commentId,
       exact: highlights.exact,
       start: highlights.start,
-      source: items.source,
       isNewest: sql<boolean>`${highlights.id} = ${NEWEST}`.mapWith(Boolean),
     })
     .from(highlights)
@@ -61,6 +59,7 @@ function quotedTexts(db: Database, asked: SQL) {
     .select({
       itemId: highlights.itemId,
       commentId: highlights.commentId,
+      source: items.source,
       body: sql<string>`${BODY}`,
     })
     .from(highlights)
@@ -68,8 +67,35 @@ function quotedTexts(db: Database, asked: SQL) {
     .where(sql`${highlights.id} in (${within})`);
 }
 
+interface QuotedText {
+  readonly source: Source;
+  readonly commentId: string | null;
+  readonly body: string;
+}
+
+const readByText = new Map<string, ExactQuote>();
+
+function readOnce({ source, commentId, body }: QuotedText): ExactQuote {
+  const key = JSON.stringify([source, commentId, body]);
+  const kept = readByText.get(key);
+
+  if (kept !== undefined) return kept;
+
+  const read = exactQuotes({
+    source,
+    postText: commentId === null ? body : null,
+    comments: commentId === null ? [] : [{ kind: "comment", id: commentId, body }],
+  });
+  const [oldest] = readByText.keys();
+
+  if (readByText.size >= TEXTS_KEPT && oldest !== undefined) readByText.delete(oldest);
+  readByText.set(key, read);
+
+  return read;
+}
+
 export async function shownQuotes(db: Database, asking: Asked): Promise<ShownQuotes> {
-  const byHighlight = new Map<number, Quote>();
+  const byHighlight = new Map<number, string>();
   const newestOfItem = new Map<number, string>();
   const highlightIds = mayHold(asking.highlights);
   const newestOfItems = mayHold(asking.newestOfItems);
@@ -78,26 +104,16 @@ export async function shownQuotes(db: Database, asking: Asked): Promise<ShownQuo
 
   const asked = sql`(${among(highlights.id, highlightIds)} or (${among(highlights.itemId, newestOfItems)} and ${highlights.id} = ${NEWEST})) and ${highlights.status} = 'attached' and instr(${BODY}, ${highlights.exact}) = 0 and (${highlights.commentId} is not null or ${items.source} <> 'x')`;
   const [quotes, texts] = await db.batch([quoteRows(db, asked), quotedTexts(db, asked)]);
-  const textsOf = Map.groupBy(texts, ({ itemId }) => itemId);
 
-  for (const [itemId, rows] of Map.groupBy(quotes, (quote) => quote.itemId)) {
-    const [first] = rows;
+  for (const text of texts) {
+    const exactQuote = readOnce(text);
 
-    if (first === undefined) continue;
+    for (const { id, itemId, commentId, exact, start, isNewest } of quotes) {
+      if (itemId !== text.itemId || commentId !== text.commentId) continue;
 
-    const own = textsOf.get(itemId) ?? [];
-    const exactQuote = exactQuotes({
-      source: first.source,
-      postText: own.find(({ commentId }) => commentId === null)?.body ?? null,
-      comments: own.flatMap(({ commentId, body }) =>
-        commentId === null ? [] : [{ kind: "comment", id: commentId, body }],
-      ),
-    });
-
-    for (const { id, commentId, exact, start, isNewest } of rows) {
       const shown = exactQuote(commentId, exact, start);
 
-      byHighlight.set(id, { saved: exact, shown });
+      byHighlight.set(id, shown);
       if (isNewest) newestOfItem.set(itemId, shown);
     }
   }

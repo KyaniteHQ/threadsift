@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import { unitIndexAt } from "./code-points.ts";
 import { FORMULA, rehypeFormulas } from "./formulas.ts";
 import type { Source } from "./item-contract.ts";
@@ -44,13 +42,8 @@ export function exactFormula(shown: string, tex: string): string {
   return `${opening}${tex.trim()}${closing}`.replaceAll(SPACES, " ");
 }
 
-const OffsetsSchema = z.tuple([z.number(), z.number()]);
-
-const treeOf = (markdown: string): HastNode =>
-  rehypeFormulas()(textTree(markdown), { value: markdown });
-
 function readText(markdown: string): ReadText {
-  const tree = treeOf(markdown);
+  const tree = rehypeFormulas()(textTree(markdown), { value: markdown });
   const { text, pieces } = projectTree(tree);
   const placed = Map.groupBy(pieces, ({ node }) => node);
   const formulas: Array<Formula> = [];
@@ -84,40 +77,6 @@ function readText(markdown: string): ReadText {
   }
 
   return { text, formulas };
-}
-
-const FIRST_STAND_IN = 0xf_00_00;
-
-const STAND_IN = /\$([\u{F0000}-\u{FFFFD}])\$/gu;
-
-const PRIVATE = /[\u{F0000}-\u{FFFFD}]/u;
-
-export function readAroundFormulas(markdown: string, read: (markdown: string) => string): string {
-  if (!MAY_HOLD.test(markdown) || PRIVATE.test(markdown)) return read(markdown);
-
-  const formulas = treeNodes(treeOf(markdown))
-    .filter(({ tagName }) => tagName === FORMULA)
-    .map(({ properties }) => ({
-      offsets: OffsetsSchema.parse(properties?.dataOffsets),
-      tex: TEXT.parse(properties?.dataTex),
-    }))
-    .toSorted((one, other) => one.offsets[0] - other.offsets[0]);
-
-  const parts: Array<string> = [];
-  let at = 0;
-
-  formulas.forEach(({ offsets: [from, to] }, index) => {
-    parts.push(markdown.slice(at, from), `$${String.fromCodePoint(FIRST_STAND_IN + index)}$`);
-    at = to;
-  });
-
-  return read([...parts, markdown.slice(at)].join("")).replaceAll(STAND_IN, (sign) => {
-    const formula = formulas[(sign.codePointAt(1) ?? 0) - FIRST_STAND_IN];
-
-    return formula === undefined
-      ? sign
-      : exactFormula(markdown.slice(...formula.offsets), formula.tex);
-  });
 }
 
 function exactBetween({ text, formulas }: ReadText, from: number, to: number): string {

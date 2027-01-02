@@ -15,7 +15,7 @@ import { everyWord, matchedItems, rankedItems } from "./search-rank.ts";
 import type { Wanted } from "./search-rank.ts";
 import { shownBodies } from "./search-shown.ts";
 import { shownQuotes } from "./shown-quotes.ts";
-import type { Quote, ShownQuotes } from "./shown-quotes.ts";
+import type { ShownQuotes } from "./shown-quotes.ts";
 
 const MARKDOWN_AROUND = { before: 300, after: 600 };
 
@@ -40,14 +40,18 @@ function textShown(
 }
 
 function placeText(
-  { kind, body, highlightId }: RankedRow["ranked"],
+  { kind, body, highlightId, quote }: RankedRow["ranked"],
   from: RankedRow["source"],
   words: ReadonlyArray<string>,
   quotes: ShownQuotes["byHighlight"],
 ): string | null {
   if (body === null) return null;
   if (PART_FACTS[kind].markdown !== true) {
-    const shown = highlightId === null ? body : highlightBody(body, quotes.get(highlightId));
+    const exact = highlightId === null ? undefined : quotes.get(highlightId);
+    const shown =
+      exact !== undefined && quote !== null && body.startsWith(quote)
+        ? exact + body.slice(quote.length)
+        : body;
 
     return searchPiece(shown, words) ?? searchPiece(body, words);
   }
@@ -57,12 +61,6 @@ function placeText(
   const piece = searchPiece(shown, words, MARKDOWN_AROUND);
 
   return piece === null ? null : searchPiece(textShown(kind, from, piece), words);
-}
-
-function highlightBody(body: string, quote: Quote | undefined): string {
-  return quote !== undefined && body.startsWith(quote.saved)
-    ? quote.shown + body.slice(quote.saved.length)
-    : body;
 }
 
 interface Listed {
@@ -100,8 +98,8 @@ async function answered(
   const quotes = await exactLines(
     db,
     rows,
-    rows.flatMap(({ ranked: { highlightId, body } }) =>
-      highlightId === null ? [] : [{ id: highlightId, text: body }],
+    rows.flatMap(({ ranked: { highlightId, quote } }) =>
+      highlightId === null ? [] : [{ id: highlightId, text: quote }],
     ),
   );
 

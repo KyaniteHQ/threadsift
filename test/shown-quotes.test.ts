@@ -21,7 +21,7 @@ const POST_TEXT = `${EXACT} the variance.`;
 
 const SESSION_AND_ONE_BATCH = 2;
 
-const TOO_LONG = 200_000;
+const TOO_LONG = 40_000;
 
 async function shownIn(instance: Instance) {
   const { entries } = await pageOf(instance);
@@ -113,7 +113,11 @@ describe("a Highlight with a formula outside the Reader", () => {
 
   it("costs one call more, and a page without a formula none", async (t) => {
     const paths = ["/api/highlights", "/api/v1/items", "/api/v1/items?q=let"];
-    const { instance } = await markedIn(t, POST_TEXT);
+    const { instance, id } = await markedIn(t, POST_TEXT);
+    const [highlight] = (await instance.detail(id)).highlights.items;
+
+    assert.ok(highlight !== undefined);
+    await notePassage(instance, highlightPath(id, highlight.id), "let us pay $5, then $6");
 
     for (const path of paths) {
       assert.equal(await callsOf(instance, path), SESSION_AND_ONE_BATCH + 1, path);

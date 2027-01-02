@@ -21,7 +21,6 @@ interface HastProperties extends GeneratedProperties {
   readonly dataSlug?: unknown;
   readonly dataTex?: unknown;
   readonly dataBlock?: unknown;
-  readonly dataOffsets?: unknown;
   readonly dir?: unknown;
   readonly hidden?: unknown;
 }

@@ -177,7 +177,7 @@ async function pageOf(db: Database, rows: ReadonlyArray<Row>) {
   });
 
   for (const entry of entries) {
-    if (entry.kind === "highlight") entry.text = byHighlight.get(entry.id)?.shown ?? entry.text;
+    if (entry.kind === "highlight") entry.text = byHighlight.get(entry.id) ?? entry.text;
   }
 
   return { entries, next };

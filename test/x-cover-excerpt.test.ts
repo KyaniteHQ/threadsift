@@ -88,28 +88,3 @@ it("the cover of emphasis nested around drawings takes no longer with each level
 
   assert.equal(excerpt.split("a").length - 1, 2 * depth);
 });
-
-it.for([
-  [
-    "github-repo",
-    "Let $\\{\\beta_t\\}_{t=1}^T +\nx$ be.",
-    String.raw`Let $\{\beta_t\}_{t=1}^T + x$ be.`,
-  ],
-  [
-    "article",
-    "We define\n$$\n\\{\\beta_t\\}_{t=1}^T\n$$",
-    "We define\n$$ \\{\\beta_t\\}_{t=1}^T $$",
-  ],
-  ["article", String.raw`Let $\{a\}  + b$ be.`, String.raw`Let $\{a\} + b$ be.`],
-  ["article", "Write `${a}$` for the set $\\{a\\}$.", "Write ${a}$ for the set $\\{a\\}$."],
-  ["article", "# The set $\\{x\\}$\n\nA group ${x}$ stays.", "A group ${x}$ stays."],
-  [
-    "article",
-    String.raw`A *$\{a\}$* and **$b_1$, $c_1$**.`,
-    String.raw`A $\{a\}$ and $b_1$, $c_1$.`,
-  ],
-  ["article", String.raw`It costs $5 and $10, \_or\_ $20.`, "It costs $5 and $10, _or_ $20."],
-  ["x-post", String.raw`I hold $TSLA and $\{a\}$.`, "I hold $TSLA and ${a}$."],
-] as const)("the cover of %s shows each formula exactly: %s", ([kind, source, shown]) => {
-  assert.equal(coverExcerptOfPair(JSON.stringify([kind, source])), shown);
-});
