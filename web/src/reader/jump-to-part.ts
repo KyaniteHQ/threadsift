@@ -39,13 +39,17 @@ function isLoading(reader: Element): boolean {
   return reader.querySelector(".rd-loading") !== null;
 }
 
+function isStarted(reader: Element): boolean {
+  return reader.querySelector(".rd-orig[aria-busy]") !== null;
+}
+
 function jumpWhenRendered(reader: Element, part: ReaderPart): void {
   pending.get(reader)?.();
 
   const observer = new MutationObserver(() => {
     const heading = headingIn(reader, part);
 
-    if (heading === null && isLoading(reader)) return;
+    if (isStarted(reader) || (heading === null && isLoading(reader))) return;
 
     cancel();
 
