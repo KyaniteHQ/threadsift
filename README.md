@@ -135,7 +135,7 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
 
    Until you set up the owner, the Instance logs a new `Setup code: <code>` line each time it starts. Only the newest code works. If the line is not there yet, run the command again after a few seconds.
 
-4. Open http://127.0.0.1:8080 in your browser. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
+4. Open http://127.0.0.1:8080 in your browser. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it. If the sign-in page comes back, as it can in Safari, [use an `https` address on the same computer](docs/guides/self-hosting.md#use-an-https-address-on-the-same-computer).
 5. Install Claude Code or Codex in the container, or connect Grok Bot, with the [Provider setup guide](docs/guides/providers.md). Then open Settings, then AI Provider, and choose it. Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
 6. Paste your first link.
 
