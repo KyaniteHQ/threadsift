@@ -1,5 +1,6 @@
 import { raisedInPlainText } from "../../../src/core/contract/drawn-tags.ts";
 import { FOOTNOTE_LABEL } from "../../../src/core/contract/projection-markers.ts";
+import { COPIED } from "./highlight-target.ts";
 
 const HEADING_TAGS = { h3: 2, h4: 3, h5: 4 } as const;
 
@@ -42,7 +43,7 @@ const UNTERMINATED = -2;
 
 const SPACES = /\s+/gu;
 
-const ADDED = "[data-projection-ignore], [hidden]";
+const ADDED = `[data-projection-ignore]:not(${COPIED}), [hidden]`;
 
 const RAISED = "sup, sub";
 

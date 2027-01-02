@@ -5,6 +5,8 @@ import type { MarkSpan } from "./highlight-marks.ts";
 
 export const BODY_SELECTOR = ".md[data-target]";
 
+export const COPIED = "[data-copied]";
+
 export const POST_KEY = "#post";
 
 export const LIST_KEY = "#list";

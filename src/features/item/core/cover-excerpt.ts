@@ -3,11 +3,12 @@ import { unified } from "unified";
 import { z } from "zod";
 
 import {
-  drawingWords,
   drawnTagPairs,
   isBreakTag,
   raisedInPlainText,
+  wordsOfDrawing,
 } from "../../../core/contract/drawn-tags.ts";
+import type { WrittenPart } from "../../../core/contract/drawn-tags.ts";
 import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
@@ -38,18 +39,20 @@ function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
   }
 }
 
-const tagOf = ({ type, value }: Readonly<MarkdownNode>): string | null =>
-  type === "html" ? (value ?? "") : null;
+const partOf = (node: Readonly<MarkdownNode>): WrittenPart => ({
+  tag: node.type === "html" ? (node.value ?? "") : null,
+  words: () => wordsOf([node]),
+});
 
 function drawingIn(nodes: ReadonlyArray<MarkdownNode>): string {
-  return drawingWords(nodes.map((node) => tagOf(node)))
+  return (wordsOfDrawing(nodes.map((node) => partOf(node))) ?? [])
     .map(({ from, to }) => wordsOf(nodes.slice(from, to)).trim())
     .filter((words) => words !== "")
     .join(": ");
 }
 
 function wordsOf(nodes: ReadonlyArray<MarkdownNode>): string {
-  const pairs = drawnTagPairs(nodes.map((node) => tagOf(node)));
+  const pairs = drawnTagPairs(nodes.map((node) => partOf(node)));
 
   const between = (from: number, to: number): string => {
     let words = "";
