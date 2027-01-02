@@ -4,7 +4,11 @@ import { nameBoxes } from "../../src/core/contract/article-boxes.ts";
 import { joinTeaserLinks } from "../../src/core/contract/article-links.ts";
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
 import { renameContentParts } from "../../src/core/contract/article-names.ts";
-import { fillTableSpans } from "../../src/core/contract/article-tables.ts";
+import {
+  fillTableSpans,
+  markRowEnds,
+  unwrapLayoutTables,
+} from "../../src/core/contract/article-tables.ts";
 import type { CapturedPage } from "./save.ts";
 
 const DESCRIPTOR = /^\d+(?:\.\d+)?[wx]$/u;
@@ -104,6 +108,7 @@ function extractedFrom(live: Document, url: string) {
       const copy = cloneNode(subtree);
 
       if (copy instanceof Document) {
+        markRowEnds(copy);
         nameBoxes(copy);
         renameContentParts(copy, live.baseURI);
       }
@@ -127,6 +132,7 @@ export function capturePage(live: Document): CapturedPage {
 
   replaceMedia(content, live.baseURI);
   showSelectedImages(content, shown, live.baseURI);
+  unwrapLayoutTables(content);
   fillTableSpans(content);
   joinTeaserLinks(content);
 

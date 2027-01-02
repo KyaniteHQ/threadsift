@@ -303,6 +303,31 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.equal(images.length, 2);
   });
 
+  it("keeps the words of neighbouring cells apart in a table that only does page layout", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table>
+        <tr>Loose words<td>Left</td><td>Right</td></tr>
+        <tr><td>1.</td><td>Next row</td></tr>
+        <tr><td><table><tr><td>Plan</td><td>Price</td></tr></table></td></tr>
+      </table>
+      <div><b>Title</b><table><tr><td>First</td></tr><tr><td>Second</td></tr></table>after</div>
+      <a href="/more"><table><tr><td>One</td></tr><tr><td>Two</td></tr></table></a>
+      <table class="highlight"><tr><td>x = 1</td></tr><tr><td>y = 2</td></tr></table>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    for (const shown of [
+      "Loose words\n\nLeft Right\n\n1\\. Next row\n\n| Plan | Price |",
+      "**Title**\n\nFirst\n\nSecond\n\nafter",
+      "[One Two](https://example.com/more)",
+      "```\nx = 1\ny = 2\n```",
+    ]) {
+      assert.ok(postText.includes(shown), postText);
+    }
+  });
+
   it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
     const page = HTML.replace(
       "</article>",
