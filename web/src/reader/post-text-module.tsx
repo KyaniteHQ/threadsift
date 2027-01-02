@@ -1,8 +1,7 @@
-import { use } from "react";
+import { useSyncExternalStore } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
-import { NOTHING } from "../../../src/core/contract/nothing.ts";
-import { unavailable } from "../base/module-unavailable.ts";
+import { createListeners } from "../base/listeners.ts";
 import { HighlightAction } from "./HighlightAction.tsx";
 import { useSpans } from "./highlights-context.ts";
 import type { PostText } from "./PostText.tsx";
@@ -11,23 +10,28 @@ interface PostTextExports {
   readonly PostText: typeof PostText;
 }
 
-function readAtOnce<Value>(promise: Promise<Value>): Promise<Value> {
-  void promise.then((value) => Object.assign(promise, { status: "fulfilled", value }), NOTHING);
+type TextCode = "loading" | "failed" | PostTextExports;
 
-  return promise;
+const { subscribe, tell } = createListeners();
+
+let code: TextCode = "loading";
+
+const codeNow = (): TextCode => code;
+
+async function load(): Promise<void> {
+  try {
+    code = await import("./PostText.tsx");
+  } catch {
+    code = "failed";
+  }
+
+  tell();
 }
 
-const loading: Promise<PostTextExports> = readAtOnce(import("./PostText.tsx").catch(unavailable));
+void load();
 
-const ready = readAtOnce(
-  loading.then(
-    () => true,
-    () => false,
-  ),
-);
-
-export function useTextReady(needed: boolean): boolean {
-  return !needed || use(ready);
+export function useTextCode(): TextCode {
+  return useSyncExternalStore(subscribe, codeNow, codeNow);
 }
 
 export function PostTextView({
@@ -35,13 +39,15 @@ export function PostTextView({
   ...props
 }: Readonly<
   Omit<ComponentProps<PostTextExports["PostText"]>, "spans"> & { targetKey: string }
->): ReactElement {
-  const { PostText } = use(loading);
+>): ReactElement | null {
+  const textCode = useTextCode();
   const spans = useSpans(targetKey);
+
+  if (typeof textCode === "string") return null;
 
   return (
     <>
-      <PostText {...props} targetKey={targetKey} spans={spans} />
+      <textCode.PostText {...props} targetKey={targetKey} spans={spans} />
       <HighlightAction targetKey={targetKey} />
     </>
   );

@@ -187,6 +187,7 @@ export function detailQuery(id: number | null, quiet: (id: number) => Promise<vo
 
             return fetchItemDetail(id, signal);
           },
+    retryOnMount: false,
   });
 }
 

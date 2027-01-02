@@ -3,7 +3,7 @@ import { reloadPage } from "../base/module-unavailable.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { useOpened } from "../store/use-opened.ts";
 import type { DetailState } from "./detail-state.ts";
-import { useTextReady } from "./post-text-module.tsx";
+import { useTextCode } from "./post-text-module.tsx";
 import { ReaderHead } from "./ReaderColumn.tsx";
 import { ReaderContent } from "./ReaderContent.tsx";
 import { ReaderNotices } from "./ReaderNotices.tsx";
@@ -11,7 +11,13 @@ import { drawsMarkdown } from "./ReaderOriginal.tsx";
 import type { ContentsList } from "./use-contents.ts";
 import type { DetailActions } from "./use-item-detail.ts";
 
-const TEXT_FAILED: DetailState = { status: "failed" };
+function useShownState(state: DetailState): DetailState {
+  const code = useTextCode();
+
+  return typeof code === "string" && state.status === "ready" && drawsMarkdown(state.detail)
+    ? { status: code }
+    : state;
+}
 
 export function ReaderBody({
   item,
@@ -34,8 +40,7 @@ export function ReaderBody({
   focusTitle: boolean;
   tryAgain: RetryOpened;
 }>) {
-  const textReady = useTextReady(state.status === "ready" && drawsMarkdown(state.detail));
-  const shown = textReady ? state : TEXT_FAILED;
+  const shown = useShownState(state);
   const content = { item, actions, contents, announce, tryAgain, now };
 
   useOpened(shown.status === "ready" ? item : null);
@@ -44,7 +49,7 @@ export function ReaderBody({
     <>
       <ReaderHead
         item={item}
-        detail={state.status === "ready" ? state.detail : null}
+        detail={shown.status === "ready" ? shown.detail : null}
         now={now}
         titleId={titleId}
         focusTitle={focusTitle}
@@ -53,7 +58,7 @@ export function ReaderBody({
       />
       <ReaderNotices
         state={shown}
-        retry={textReady ? actions.retry : reloadPage}
+        retry={shown === state ? actions.retry : reloadPage}
         announce={announce}
       />
       {shown.status === "ready" ? <ReaderContent {...content} state={shown} /> : null}

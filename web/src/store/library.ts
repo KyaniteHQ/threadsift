@@ -15,7 +15,7 @@ import { useLibraryQuery } from "./library-query.ts";
 import { useLibraryStore } from "./library-store.ts";
 import { rowsOf, withoutHidden } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
-import { detailQuery, listQuery } from "./queries.ts";
+import { listQuery } from "./queries.ts";
 import { useHidden } from "./use-hidden.ts";
 
 const NONE: ReadonlyArray<Item> = [];
@@ -97,10 +97,4 @@ export function useLibrary(sort: ItemSort) {
     more,
     retry,
   };
-}
-
-export function useDetailAhead(openId: number | null): void {
-  const { noteWrites } = useLibraryStore();
-
-  useQuery({ ...detailQuery(openId, noteWrites.quiet), notifyOnChangeProps: [] });
 }
