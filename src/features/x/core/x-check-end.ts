@@ -1,5 +1,5 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
-import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
+import { readOrAssume, report } from "../../../core/kernel/failure-log.ts";
 import { settledReservation } from "./x-check-charge.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
@@ -15,15 +15,17 @@ export interface Batch extends Holding {
 
 export type OpenBatch = Batch & { readonly token: string };
 
-export async function cancelledQuietly(batch: Readonly<Batch>, jobId: string): Promise<void> {
+export function cancelledQuietly(batch: Readonly<Batch>, jobId: string): Promise<boolean> {
   const { ports, token, lease } = batch;
 
-  if (token === null) return;
+  if (token === null) return Promise.resolve(false);
 
-  await bestEffort({ event: "x-check-job-not-cancelled", fields: {} }, async () => {
+  return readOrAssume(false, { event: "x-check-job-not-cancelled", fields: {} }, async () => {
     const refused = await cancelledJob(wireOf(ports, token, lease), jobId);
 
     if (refused !== null) report("x-check", { phase: "cancel", reason: refused.reason });
+
+    return refused === null;
   });
 }
 
@@ -62,8 +64,9 @@ export async function failedBatchJob(
   jobId: string,
   reason: XCheckFailure,
 ): Promise<void> {
-  await cancelledQuietly(batch, jobId);
-  await failedBatch(batch, reason);
+  const jobMayRun = !(await cancelledQuietly(batch, jobId));
+
+  await endedBatch(batch, { kind: "failed", reason, jobMayRun });
 }
 
 export interface Part {

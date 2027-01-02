@@ -6,6 +6,7 @@ import { WaitingLinksSchema } from "../src/core/contract/waiting-contract.ts";
 import { snowflakeBefore } from "../src/features/x/core/x-check-ids.ts";
 import type { Instance } from "./instance.ts";
 import { overDays } from "./x-check-days-fixtures.ts";
+import type { XOverDays } from "./x-check-days-fixtures.ts";
 import { savedPost } from "./x-check-fixtures.ts";
 
 const FIRST = 1_000_000_000_000_000_800n;
@@ -13,6 +14,8 @@ const FIRST = 1_000_000_000_000_000_800n;
 const post = (place: number) => String(FIRST + BigInt(place));
 
 const TWO_POSTS = 402_000;
+
+const ONE_USD = 1_000_000;
 
 const sizes = (lists: ReadonlyArray<ReadonlyArray<string>>) => lists.map(({ length }) => length);
 
@@ -139,3 +142,78 @@ it.for([
     );
   },
 );
+
+it.for([
+  [
+    "X refuses to say how the job stands",
+    (x: XOverDays) => {
+      x.instead = (call) =>
+        call.startsWith("GET /2/compliance/jobs/") ? new Response(null, { status: 401 }) : null;
+    },
+  ],
+  [
+    "the answer to the list is lost and X does not cancel the job",
+    (x: XOverDays) => {
+      x.keepsAnswerOfUpload = true;
+      x.cancels = false;
+    },
+  ],
+  [
+    "X names a state of the job that is not known here",
+    (x: XOverDays) => {
+      x.instead = (call) =>
+        call.startsWith("GET /2/compliance/jobs/")
+          ? Response.json({ data: { id: "1", status: "queued" } })
+          : null;
+    },
+  ],
+] as const)(
+  "X bills no more than the limit, and the Daily check counts it, when %s and the job runs on",
+  async ([, fail], t) => {
+    const { instance, x, day, tick, limit, addReplies, check, spent } = await overDays(t);
+
+    addReplies(await savedPost(instance, post(0)), FIRST + 1n, 999);
+    await limit(ONE_USD);
+    x.balanceUsd = 50;
+    x.bills = true;
+    fail(x);
+    await tick(0, 1);
+    await tick(0, 2);
+    assert.equal(check()?.state, "failed");
+
+    x.instead = null;
+    x.keepsAnswerOfUpload = false;
+    await tick(0, 70);
+    x.finish();
+    for (const minute of [71, 140, 800]) await tick(0, minute);
+
+    assert.deepEqual(sizes(x.lists), [600]);
+    assert.ok(x.billedMicros <= spent(0), `${String(x.billedMicros)} billed`);
+    assert.equal(spent(0), ONE_USD);
+    x.cancels = true;
+    assert.deepEqual(sizes(await day(1)), [600]);
+    assert.deepEqual(sizes(await day(2)), [400]);
+  },
+);
+
+it("counts the whole part when X neither ends nor cancels a job in time", async (t) => {
+  const { instance, x, tick, limit, check, spent } = await overDays(t);
+
+  await savePosts(instance, 1, 2, 3);
+  await limit(TWO_POSTS);
+  x.balanceUsd = 50;
+  x.cancels = false;
+  await tick(0, 1);
+  await tick(1, 1000);
+  assert.deepEqual([check()?.reason, spent(0)], ["timed-out", TWO_POSTS]);
+});
+
+it("the Daily check takes the first part when every post after the last one is gone", async (t) => {
+  const { instance, day, limit } = await overDays(t);
+  const [, , third] = await savePosts(instance, 1, 2, 3);
+
+  await limit(TWO_POSTS);
+  await day(0);
+  assert.equal((await instance.send("DELETE", `/api/v1/items/${String(third)}`)).status, 204);
+  assert.deepEqual(await day(1), [[post(1), post(2)]]);
+});

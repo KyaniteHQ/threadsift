@@ -283,7 +283,12 @@ export function countedRun(db: Database, fence: Readonly<Fence>, counted: Readon
 
 export type Outcome =
   | { readonly kind: "done"; readonly counts?: Counts }
-  | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly counts?: Counts };
+  | {
+      readonly kind: "failed";
+      readonly reason: XCheckFailure;
+      readonly counts?: Counts;
+      readonly jobMayRun?: boolean;
+    };
 
 export async function endedRun(
   db: Database,
@@ -292,6 +297,7 @@ export async function endedRun(
   outcome: Readonly<Outcome>,
   lease: Readonly<CheckLease>,
 ): Promise<CheckRow | null> {
+  const keepsReservation = outcome.kind === "failed" && outcome.jobMayRun === true;
   const ending = db
     .update(xChecks)
     .set({
@@ -299,6 +305,7 @@ export async function endedRun(
       endedAt: now,
       touchedAt: now,
       reason: outcome.kind === "failed" ? outcome.reason : null,
+      reservedMicros: keepsReservation ? 0 : sql`${xChecks.reservedMicros}`,
       looked: outcome.counts?.looked ?? sql`${xChecks.looked}`,
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
       downloadedAt: outcome.kind === "done" ? null : sql`${xChecks.downloadedAt}`,

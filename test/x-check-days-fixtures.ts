@@ -4,7 +4,12 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DAY_MS, MINUTE_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
-import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
+import {
+  MICROS_PER_USD,
+  X_API_BATCH_ID_MICROS,
+  X_API_USAGE_READ_MICROS,
+  XApiSettingsViewSchema,
+} from "../src/core/contract/x-api-contract.ts";
 import { utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { listening } from "./loopback-server.ts";
@@ -32,6 +37,9 @@ export class XOverDays {
   readonly lists: Array<ReadonlyArray<string>> = [];
   ends: "complete" | "failed" = "complete";
   cancels = true;
+  keepsAnswerOfUpload = false;
+  bills = false;
+  billedMicros = 0;
   balanceUsd: number | null = null;
   instead: ((call: string) => Response | null) | null = null;
   readonly #jobs: Array<Job> = [];
@@ -57,9 +65,13 @@ export class XOverDays {
     if (other !== null) return other;
 
     if (call === "GET /2/usage/credits") {
-      return this.balanceUsd === null
-        ? new Response(null, { status: 500 })
-        : Response.json({ data: { total_balance: this.balanceUsd } });
+      if (this.balanceUsd === null) return new Response(null, { status: 500 });
+
+      this.#bill(X_API_USAGE_READ_MICROS);
+
+      return Response.json({
+        data: { total_balance: this.balanceUsd - this.billedMicros / MICROS_PER_USD },
+      });
     }
 
     if (call === "POST /2/compliance/jobs") {
@@ -84,7 +96,7 @@ export class XOverDays {
         job.status = "in_progress";
         this.lists.push(job.ids);
 
-        return new Response(null, { status: 200 });
+        return new Response(null, { status: this.keepsAnswerOfUpload ? 500 : 200 });
       case "GET /results":
         return new Response(
           job.ids
@@ -106,7 +118,14 @@ export class XOverDays {
   finish(): void {
     const job = this.#job;
 
-    if (job?.status === "in_progress") job.status = this.ends;
+    if (job?.status !== "in_progress") return;
+
+    job.status = this.ends;
+    this.#bill(job.ids.length * X_API_BATCH_ID_MICROS);
+  }
+
+  #bill(micros: number): void {
+    if (this.bills) this.billedMicros += micros;
   }
 }
 

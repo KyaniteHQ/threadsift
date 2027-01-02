@@ -6,7 +6,7 @@ import { loadXApi } from "./x-api-token.ts";
 import { balanceMicros, reservationOf, reservedBatch } from "./x-check-charge.ts";
 import { cancelledQuietly, endedBatch, failedBatch, uploadedBatch } from "./x-check-end.ts";
 import type { OpenBatch, Part } from "./x-check-end.ts";
-import { storedPostCount, storedPostIds } from "./x-check-ids.ts";
+import { EVERY_ID, storedPostCount, storedPostIds } from "./x-check-ids.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
@@ -66,6 +66,16 @@ interface Before {
   readonly next: string | null;
 }
 
+async function partAfter(db: Database, { row, next }: Readonly<Before>, now: number) {
+  const scope = scopeAfter(row, next, now);
+  const ids = await storedPostIds(db, scope);
+  const isNewerHalf = row?.state === "done" && next === null;
+
+  return ids.length > 0 || scope.slice !== "recent" || isNewerHalf
+    ? { scope, ids }
+    : { scope: EVERY_ID, ids: await storedPostIds(db) };
+}
+
 function sizeOf(db: Database, ids: number, roomMicros: number): Promise<number> {
   const paid = postsPaidBy(roomMicros);
 
@@ -74,7 +84,7 @@ function sizeOf(db: Database, ids: number, roomMicros: number): Promise<number> 
 
 export async function startedBatch(
   ports: Readonly<CheckPorts>,
-  { row: previous, next }: Readonly<Before>,
+  before: Readonly<Before>,
   now: number,
   lease: Readonly<CheckLease>,
 ): Promise<void> {
@@ -83,14 +93,14 @@ export async function startedBatch(
 
   if (auth.kind !== "token" || !(await sameLibraryOpen(db, lease))) return;
 
+  const { row: previous } = before;
   const limitMicros = limits.checkLimitMicros;
   const roomMicros = await checkRoomOn(db, utcDayOf(now), limitMicros);
 
   if (waitsForRoom(previous, limitMicros, roomMicros)) return;
 
-  const scope = scopeAfter(previous, next, now);
+  const { scope, ids } = await partAfter(db, before, now);
   const jobName = jobNameOf(previous);
-  const ids = await storedPostIds(db, scope);
   const size = await sizeOf(db, ids.length, roomMicros);
   const claim = {
     trigger: "schedule",
