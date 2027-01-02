@@ -2,6 +2,7 @@ import { createContext, use, useId } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 
+import { FORMULA } from "../../../src/core/contract/formulas.ts";
 import {
   FOOTNOTE_LABEL,
   FOOTNOTE_LABEL_ID,
@@ -18,7 +19,6 @@ import { CodeText } from "./CodeText.tsx";
 import type { CodePart } from "./CodeText.tsx";
 import { DiagramBlock, isDiagram } from "./DiagramBlock.tsx";
 import { Formula, FormulaBlock } from "./Formula.tsx";
-import { FORMULA } from "./formulas.ts";
 import { Mark } from "./Mark.tsx";
 import type { MarkdownParts, PartProps } from "./MarkdownTree.tsx";
 import type { HeadingTag } from "./post-headings.ts";

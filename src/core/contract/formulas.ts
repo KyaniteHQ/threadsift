@@ -1,7 +1,7 @@
-import { TEXT } from "../../../src/core/contract/text-projection.ts";
-import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { isMath, texShownAs } from "./formula-tex.ts";
-import { textOf } from "./ReaderLink.tsx";
+import { TEXT } from "./text-projection.ts";
+import type { HastNode } from "./text-projection.ts";
+import { treeNodes } from "./tree-nodes.ts";
 
 export const FORMULA = "formula";
 
@@ -15,6 +15,11 @@ const LETTER =
 const SPACE = /\s/u;
 
 const OPENS_CALL = /[$({]/u;
+
+const textOf = (node: Readonly<HastNode>): string =>
+  treeNodes<HastNode>(node)
+    .map(({ value = "" }) => value)
+    .join("");
 
 interface Dollars {
   readonly child: number;

@@ -15,11 +15,12 @@ import { HighlightAction } from "./HighlightAction.tsx";
 import { useHighlights } from "./highlights-context.ts";
 import { NO_HIGHLIGHTS, REMOVE_GROUP, named } from "./reader-text.ts";
 import { removeAndRefocus } from "./remove-and-refocus.ts";
+import { exactSelector } from "./use-exact-quotes.ts";
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
-  const { remove, open, show, quoteLanguage } = useHighlights();
+  const { remove, open, show, quoteLanguage, exactQuote } = useHighlights();
   const { guard } = useGuard();
-  const { exact } = highlight.selector;
+  const { exact } = exactSelector(exactQuote, highlight);
 
   const showIt = useCallback((): void => {
     show(highlight);

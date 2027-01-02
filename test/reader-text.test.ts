@@ -10,7 +10,7 @@ import { postMarkdown } from "../src/core/contract/pasted-text-contract.ts";
 import { projectTree, projectText } from "../src/core/contract/text-projection.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { DrawRequestSchema } from "../web/src/reader/diagram-messages.ts";
-import { copiedText, projectDom } from "../web/src/reader/dom-projection.ts";
+import { copiedText, holdsDrawn, projectDom } from "../web/src/reader/dom-projection.ts";
 import { markIds } from "../web/src/reader/highlight-ids.ts";
 import type { MarkSpan } from "../web/src/reader/highlight-marks.ts";
 import { POST_KEY } from "../web/src/reader/highlight-target.ts";
@@ -32,6 +32,7 @@ const { createElement } = await import("react");
 
 const HIGHLIGHTS = {
   quoteLanguage: () => "",
+  exactQuote: (_commentId: string | null, shown: string) => shown,
   items: [],
   spans: new Map(),
   failure: null,
@@ -517,16 +518,23 @@ describe("the text a Highlight is anchored in", () => {
     }
   });
 
-  it("copies raised words, a break in a cell and a drawing as the words that it shows", async () => {
+  it("copies raised words, a break in a cell, a drawing and a formula as the words that it shows", async () => {
     const { close } = await openPost(
-      "10<sup>36</sup> and 2<sup>(1/2)</sup>[^1]\n\n| a | b |\n|---|---|\n| INT<br>INTEGER | `<br>` |\n\n<svg><title>A map</title><desc>Two roads</desc><path/></svg> and <svg/>\n\n[^1]: Note.",
+      "10<sup>36</sup> and 2<sup>(1/2)</sup>[^1]\n\n| a | b |\n|---|---|\n| INT<br>INTEGER | `<br>` |\n\n<svg><title>A map</title><desc>Two roads</desc><path/></svg> and <svg/>\n\nLet $\\{a\\}$ and $\\{\\unheardof\\}$ be.\n\n[^1]: Note.",
     );
     const range = wholePage();
 
     assert.equal(
       copiedText(body(), range),
-      "10³⁶ and 2^(1/2)\na\tb\nINT\nINTEGER\t<br>\nA map: Two roads and Drawing\nNote.",
+      "10³⁶ and 2^(1/2)\na\tb\nINT\nINTEGER\t<br>\nA map: Two roads and Drawing\nLet $\\{a\\}$ and $\\{\\unheardof\\}$ be.\nNote.",
     );
+    await close();
+  });
+
+  it("copies the words that it shows, and not the quote, when a formula is all that is drawn", async () => {
+    const { close } = await openPost(String.raw`Let $\{a\}$ be.`);
+
+    assert.equal(holdsDrawn(body(), wholePage()), true);
     await close();
   });
 

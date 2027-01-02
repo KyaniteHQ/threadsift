@@ -2,10 +2,10 @@ import type { PluggableList } from "unified";
 
 import { unitIndexAt } from "../../../src/core/contract/code-points.ts";
 import { isImageRouteOf } from "../../../src/core/contract/file-keys.ts";
+import { rehypeFormulas } from "../../../src/core/contract/formulas.ts";
 import { TEXT, imageText, projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode, Piece } from "../../../src/core/contract/text-projection.ts";
 import { rehypeCallouts } from "./callouts.ts";
-import { rehypeFormulas } from "./formulas.ts";
 import { rehypeHeadingLinks } from "./heading-links.ts";
 import { idsAttribute } from "./highlight-ids.ts";
 import { rehypeDirection } from "./post-direction.ts";

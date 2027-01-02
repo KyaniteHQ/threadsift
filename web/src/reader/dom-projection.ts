@@ -11,6 +11,7 @@ import {
 } from "../../../src/core/contract/projection-markers.ts";
 import { projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { treeNodes } from "../../../src/core/contract/tree-nodes.ts";
 import { COPIED } from "./highlight-target.ts";
 
 interface DomProjection {
@@ -47,6 +48,13 @@ function isAdded(node: HTMLElement): boolean {
   return node.localName === "button" || Object.hasOwn(node.dataset, "projectionIgnore");
 }
 
+function lettersIn(nodes: ReadonlyArray<HastNode>): number {
+  return treeNodes<HastNode>({ type: "root", children: nodes }).reduce(
+    (letters, { value = "" }) => letters + value.length,
+    0,
+  );
+}
+
 function copiedPart(node: Node, range: Range): HastNode | null {
   if (!range.intersectsNode(node)) return null;
 
@@ -71,12 +79,16 @@ function copiedPart(node: Node, range: Range): HastNode | null {
     return { type: "text", value: raisedInPlainText(node.localName, text) };
   }
 
-  return elementOf(node, children);
+  const { exact } = node.dataset;
+
+  return exact !== undefined && lettersIn(children) === node.textContent.length
+    ? { type: "text", value: exact }
+    : elementOf(node, children);
 }
 
 export function holdsDrawn(root: Element, range: Range): boolean {
-  return Array.from(root.querySelectorAll(`sup, sub, ${COPIED}:not([hidden])`)).some((part) =>
-    range.intersectsNode(part),
+  return Array.from(root.querySelectorAll(`sup, sub, [data-exact], ${COPIED}:not([hidden])`)).some(
+    (part) => range.intersectsNode(part),
   );
 }
 

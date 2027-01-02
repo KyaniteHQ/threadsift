@@ -64,7 +64,9 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
     db
       .select({
         itemId: highlights.itemId,
+        commentId: highlights.commentId,
         exact: highlights.exact,
+        start: highlights.start,
         status: highlights.status,
         note: highlights.note,
       })

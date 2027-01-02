@@ -1,3 +1,4 @@
+import { exactText } from "../../../core/contract/exact-quotes.ts";
 import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { searchPiece } from "../../../core/contract/search-marks.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
@@ -24,6 +25,17 @@ function searchQueries(db: Database, filters: Readonly<ItemFilters>, wanted: Wan
 
 type RankedRow = Awaited<ReturnType<typeof rankedItems>>[number];
 
+function textShown(
+  kind: RankedRow["ranked"]["kind"],
+  source: RankedRow["source"],
+  piece: string,
+): string {
+  if (kind === "comment") return exactText(piece);
+  if (kind !== "post-text") return projectText(piece);
+
+  return source === "x" ? projectText(piece) : exactText(postMarkdown(source, piece));
+}
+
 function placeText(
   { kind, body }: RankedRow["ranked"],
   from: RankedRow["source"],
@@ -36,9 +48,7 @@ function placeText(
   const [shown = body] = isPost ? shownBodies(from, body, [body]) : [body];
   const piece = searchPiece(shown, words, MARKDOWN_AROUND);
 
-  return piece === null
-    ? null
-    : searchPiece(projectText(isPost ? postMarkdown(from, piece) : piece), words);
+  return piece === null ? null : searchPiece(textShown(kind, from, piece), words);
 }
 
 function answered(
