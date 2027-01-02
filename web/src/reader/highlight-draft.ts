@@ -2,7 +2,7 @@ import { unitIndexAt } from "../../../src/core/contract/code-points.ts";
 import { selectorAt } from "../../../src/core/contract/highlight-anchor.ts";
 import type { PlacedSelector } from "../../../src/core/contract/highlight-anchor.ts";
 import type { HighlightTarget } from "../../../src/core/contract/highlight-contract.ts";
-import { copiedText, projectDom } from "./dom-projection.ts";
+import { copiedText, holdsDrawn, projectDom } from "./dom-projection.ts";
 import { BODY_SELECTOR, targetOfKey } from "./highlight-target.ts";
 
 export interface SelectionDraft {
@@ -98,5 +98,12 @@ export function draftOf(selection: Selection): SelectionDraft | null {
   const { from, to } = trimmed(projection.text, span.start, span.end);
   const selector = from < to ? selectorAt(projection.text, from, to - from) : null;
 
-  return selector === null ? null : { target, selector, range, copied: copiedText(body, range) };
+  return selector === null
+    ? null
+    : {
+        target,
+        selector,
+        range,
+        copied: holdsDrawn(body, range) ? copiedText(body, range) : selector.exact,
+      };
 }

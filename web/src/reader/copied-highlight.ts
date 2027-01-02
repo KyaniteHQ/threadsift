@@ -1,5 +1,6 @@
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
-import { copiedText } from "./dom-projection.ts";
+import { copiedText, holdsDrawn } from "./dom-projection.ts";
+import { HIDDEN_TAG } from "./highlight-ids.ts";
 import { BODY_SELECTOR } from "./highlight-target.ts";
 
 export function copiedHighlight({
@@ -9,8 +10,11 @@ export function copiedHighlight({
   const marks = Array.from(
     document.querySelectorAll(`${BODY_SELECTOR} mark[data-highlights~="${String(id)}"]`),
   );
-  const first = marks.at(0);
-  const last = marks.at(-1);
+  const shown = marks.filter(
+    (mark) => mark.closest(`${HIDDEN_TAG}, [data-projection-ignore]`) === null,
+  );
+  const first = shown.at(0);
+  const last = shown.at(-1);
   const body = first?.closest(BODY_SELECTOR);
 
   if (first === undefined || last === undefined || !body) return selector.exact;
@@ -20,5 +24,7 @@ export function copiedHighlight({
   range.setStartBefore(first);
   range.setEndAfter(last);
 
-  return copiedText(body, range);
+  return marks.some((mark) => mark.closest(HIDDEN_TAG) !== null) || holdsDrawn(body, range)
+    ? copiedText(body, range)
+    : selector.exact;
 }

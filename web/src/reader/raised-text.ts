@@ -1,9 +1,11 @@
 import {
-  drawingWords,
+  cutAtTags,
   drawnTagPairs,
+  holdsWords,
   isBreakTag,
-  isDrawnTag,
+  wordsOfDrawing,
 } from "../../../src/core/contract/drawn-tags.ts";
+import type { WrittenPart } from "../../../src/core/contract/drawn-tags.ts";
 import { FORMULA } from "../../../src/core/contract/formulas.ts";
 import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
@@ -18,9 +20,9 @@ export const DRAWING_DESCRIPTION = "drawing-description";
 
 const MAY_DRAW = /<(?:sup|sub|br|svg)\b/iu;
 
-const NOT_MARKUP = /<(?:!|\?|script\b|style\b|textarea\b)/iu;
+const MARKUP = /^<[a-z/!?]/iu;
 
-const TAGS = /(<\/?[a-z](?:[^<>"']|"[^"<]*"|'[^'<]*')*>)/iu;
+const WHOLE_TAG = /^<\/?[a-z](?:[^"'>]|"[^"]*"|'[^']*')*>$/iu;
 
 const CELLS: ReadonlySet<string | undefined> = new Set(["td", "th"]);
 
@@ -36,12 +38,20 @@ const element = (tagName: string, children: Nodes): HastNode => ({
 const tagOf = ({ type, value = "" }: Readonly<HastNode>): string | null =>
   type === "raw" ? value : null;
 
-function cutAtTags(node: Readonly<HastNode>): Nodes {
-  const tag = tagOf(node);
+const isPicture = ({ tagName }: Readonly<HastNode>): boolean => tagName === "img";
 
-  if (tag === null || isDrawnTag(tag) || !MAY_DRAW.test(tag) || NOT_MARKUP.test(tag)) return [node];
+function partOf(node: Readonly<HastNode>): WrittenPart {
+  const html = tagOf(node) ?? "";
 
-  return tag.split(TAGS).flatMap((value) => (value === "" ? [] : [{ type: "raw", value }]));
+  return { tag: MARKUP.test(html) ? html : null, hasWords: () => holdsWords(node, isPicture) };
+}
+
+function piecesOf(node: Readonly<HastNode>): Nodes {
+  const html = tagOf(node);
+
+  return html === null || WHOLE_TAG.test(html) || !MAY_DRAW.test(html)
+    ? [node]
+    : cutAtTags(html).map((value) => ({ type: "raw", value }));
 }
 
 function drawing(nodes: Nodes): HastNode {
@@ -49,15 +59,17 @@ function drawing(nodes: Nodes): HastNode {
   let shown = 0;
   let from = 0;
 
-  for (const words of drawingWords(nodes.map((node) => tagOf(node)))) {
+  for (const words of wordsOfDrawing(nodes.map((node) => partOf(node))) ?? []) {
     const text = nodes.slice(words.from, words.to);
 
     if (text.every((node) => textOf(node).trim() === "")) continue;
 
-    children.push(
-      ...hidden(nodes.slice(from, words.from)),
-      ...(shown === 0 ? text : [element(DRAWING_DESCRIPTION, text)]),
-    );
+    children.push(...hidden(nodes.slice(from, words.from)));
+
+    for (const node of shown === 0 ? text : [element(DRAWING_DESCRIPTION, text)]) {
+      children.push(node);
+    }
+
     shown += 1;
     from = words.to;
   }
@@ -66,8 +78,8 @@ function drawing(nodes: Nodes): HastNode {
 }
 
 function drawnIn(written: Nodes, inCell: boolean): Nodes {
-  const nodes = written.flatMap((node) => cutAtTags(node));
-  const pairs = drawnTagPairs(nodes.map((node) => tagOf(node)));
+  const nodes = written.flatMap((node) => piecesOf(node));
+  const pairs = drawnTagPairs(nodes.map((node) => partOf(node)));
 
   const between = (from: number, to: number): Nodes => {
     const drawn: Array<HastNode> = [];

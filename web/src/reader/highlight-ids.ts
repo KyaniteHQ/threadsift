@@ -16,12 +16,23 @@ export function markIds(mark: HTMLElement): Array<number> {
   return highlightIds(mark.dataset["highlights"] ?? "");
 }
 
+export const HIDDEN_TAG = '[hidden=""]';
+
 export function firstMarkOf(ids: ReadonlyArray<number>): HTMLElement | null {
-  return ids.length === 0
-    ? null
-    : document.querySelector<HTMLElement>(
-        ids.map((id) => `mark[data-highlights~="${id}"]:not([hidden] *)`).join(),
-      );
+  const marks =
+    ids.length === 0
+      ? []
+      : Array.from(
+          document.querySelectorAll<HTMLElement>(
+            ids.map((id) => `mark[data-highlights~="${id}"]`).join(),
+          ),
+        );
+
+  return (
+    marks.find((mark) => mark.closest(HIDDEN_TAG) === null) ??
+    marks[0]?.closest(HIDDEN_TAG)?.parentElement ??
+    null
+  );
 }
 
 export function joinedHighlights(attributes: ReadonlyArray<string>): string | null {

@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 
 import { parseHTML } from "linkedom";
+import type { ContextType } from "react";
 import { afterAll, beforeAll, describe, it, onTestFinished, vi } from "vitest";
 
 import { codePointCount } from "../src/core/contract/code-points.ts";
 import type { CommentNode } from "../src/core/contract/comment-view.ts";
 import { postMarkdown } from "../src/core/contract/pasted-text-contract.ts";
-import { projectText } from "../src/core/contract/text-projection.ts";
+import { projectTree, projectText } from "../src/core/contract/text-projection.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { DrawRequestSchema } from "../web/src/reader/diagram-messages.ts";
-import { copiedText, projectDom } from "../web/src/reader/dom-projection.ts";
+import { copiedText, holdsDrawn, projectDom } from "../web/src/reader/dom-projection.ts";
 import { markIds } from "../web/src/reader/highlight-ids.ts";
 import type { MarkSpan } from "../web/src/reader/highlight-marks.ts";
 import { POST_KEY } from "../web/src/reader/highlight-target.ts";
@@ -17,8 +18,11 @@ import { HighlightsContext } from "../web/src/reader/highlights-context.ts";
 import { ArrivalContext } from "../web/src/reader/place-arrival.ts";
 import { postHeadingsIn } from "../web/src/reader/post-headings.ts";
 import { PostText } from "../web/src/reader/PostText.tsx";
+import { rehypeRaisedText } from "../web/src/reader/raised-text.ts";
 import { useCommentPages } from "../web/src/reader/use-comment-pages.ts";
 import { useStartFirst } from "../web/src/reader/use-start-first.ts";
+import { quoteLines } from "../web/src/reader/x-quote-lines.ts";
+import { XAttributionScope } from "../web/src/reader/XPostByline.tsx";
 import { heldTimers } from "./held-timers.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { DATABASE, drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
@@ -296,6 +300,10 @@ const RAISED: ReadonlyArray<readonly [text: string, drawn: string]> = [
     "DrawingDrawing",
   ],
   [
+    "Wrap the icon in <svg> tags, *add* paths, and end with </svg> always.",
+    "Wrap the icon in <svg> tags, add paths, and end with </svg> always.",
+  ],
+  [
     "5<sup><svg><path d='M0 0'/></svg></sup> <svg><title>Not closed</title>",
     "5^{Drawing} <svg><title>Not closed</title>",
   ],
@@ -308,6 +316,9 @@ const DRAWN_BESIDE = [
   ...FORMULAS.map(([text]) => text),
   ...RAISED.map(([text]) => text),
 ];
+
+const rawTags = (...names: ReadonlyArray<string>) =>
+  names.map((name) => ({ type: "raw", value: `<${name}>` }));
 
 const ARRIVED = { place: null, waiting: () => false, end: () => {} };
 
@@ -400,7 +411,11 @@ describe("the text a Highlight is anchored in", () => {
     restore();
   });
 
-  const openPost = (text: string, spans: ReadonlyArray<MarkSpan> = []) =>
+  const openPost = (
+    text: string,
+    spans: ReadonlyArray<MarkSpan> = [],
+    attribution: ContextType<typeof XAttributionScope> = null,
+  ) =>
     openOn(
       page,
       createElement(
@@ -409,18 +424,30 @@ describe("the text a Highlight is anchored in", () => {
         createElement(
           HighlightsContext,
           { value: HIGHLIGHTS },
-          createElement(PostText, {
-            text,
-            targetKey: POST_KEY,
-            language: "tr",
-            spans,
-            itemId: ITEM_ID,
-            images: IMAGES,
-            pasted: text === PASTED,
-          }),
+          createElement(
+            XAttributionScope,
+            { value: attribution },
+            createElement(PostText, {
+              text,
+              targetKey: POST_KEY,
+              language: "tr",
+              spans,
+              itemId: ITEM_ID,
+              images: IMAGES,
+              pasted: text === PASTED,
+            }),
+          ),
         ),
       ),
     );
+
+  const wholePage = () => {
+    const range = { intersectsNode: () => true, startContainer: page, endContainer: page };
+
+    assert.ok(isRange(range));
+
+    return range;
+  };
 
   const body = () => page.querySelector(".md") ?? page;
 
@@ -495,13 +522,8 @@ describe("the text a Highlight is anchored in", () => {
     const { close } = await openPost(
       "10<sup>36</sup> and 2<sup>(1/2)</sup>[^1]\n\n| a | b |\n|---|---|\n| INT<br>INTEGER | `<br>` |\n\n<svg><title>A map</title><desc>Two roads</desc><path/></svg> and <svg/>\n\nLet $\\{a\\}$ and $\\{\\unheardof\\}$ be.\n\n[^1]: Note.",
     );
-    const range = {
-      intersectsNode: () => true,
-      startContainer: page,
-      endContainer: page,
-    };
+    const range = wholePage();
 
-    assert.ok(isRange(range));
     assert.equal(
       copiedText(body(), range),
       "10³⁶ and 2^(1/2)\na\tb\nINT\nINTEGER\t<br>\nA map: Two roads and Drawing\nLet $\\{a\\}$ and $\\{\\unheardof\\}$ be.\nNote.",
@@ -509,9 +531,43 @@ describe("the text a Highlight is anchored in", () => {
     await close();
   });
 
+  it("copies the words that it shows, and not the quote, when a formula is all that is drawn", async () => {
+    const { close } = await openPost(String.raw`Let $\{a\}$ be.`);
+
+    assert.equal(holdsDrawn(body(), wholePage()), true);
+    await close();
+  });
+
+  it("copies the line above a quoted post on X", async () => {
+    const text = "Own words.\n\n> [@someone](https://x.com/someone/status/10)\n>\n> Quoted words.";
+    const quoted = { id: "10", author: "someone", postedAt: null, start: text.indexOf(">") };
+    const { close } = await openPost(text, [], {
+      itemId: ITEM_ID,
+      profiles: {},
+      quotes: quoteLines(text, [quoted]),
+    });
+    const stored = projectText(text);
+
+    assert.ok(page.querySelector(".x-byline"));
+    assert.equal(stored, "Own words.\n@someone\nQuoted words.");
+    assert.equal(copiedText(body(), wholePage()), stored);
+    await close();
+  });
+
+  it("draws a drawing with a title of any length", () => {
+    const title = Array.from({ length: 150_000 }, () => ({ type: "text", value: "a" }));
+    const children = [...rawTags("svg", "title"), ...title, ...rawTags("/title", "/svg")];
+    const tree = { type: "root", children };
+
+    assert.equal(
+      projectTree(rehypeRaisedText()(tree, { value: "<svg>" })).text,
+      projectTree(tree).text,
+    );
+  });
+
   it("keeps the meaning of raised words in the contents", async () => {
     const { close } = await openPost(
-      "## 10<sup>36</sup> m<sup>2</sup>, 2<sup>(1/2)</sup> and H<sub>2</sub>O[^1]\n\nText.\n\n[^1]: Note.",
+      "## 10<sup>36</sup> m<sup>2</sup>, 2<sup>(1/2)</sup> and H<sub>2</sub>O[^1] <svg><path/></svg>\n\nText.\n\n[^1]: Note.",
     );
 
     assert.deepEqual(

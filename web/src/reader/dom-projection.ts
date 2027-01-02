@@ -12,6 +12,7 @@ import {
 import { projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { treeNodes } from "../../../src/core/contract/tree-nodes.ts";
+import { COPIED } from "./highlight-target.ts";
 
 interface DomProjection {
   readonly text: string;
@@ -64,13 +65,11 @@ function copiedPart(node: Node, range: Range): HastNode | null {
     return { type: "text", value: node.data.slice(from, to) };
   }
 
-  if (
-    !(node instanceof HTMLElement) ||
-    node.getAttribute("hidden") === "" ||
-    (isAdded(node) && !Object.hasOwn(node.dataset, "copied"))
-  ) {
-    return null;
-  }
+  if (!(node instanceof HTMLElement)) return null;
+
+  const isShown = node.getAttribute("hidden") !== "" && !isAdded(node);
+
+  if (!isShown && !node.matches(COPIED)) return null;
 
   const children = Array.from(node.childNodes).flatMap((child) => copiedPart(child, range) ?? []);
 
@@ -85,6 +84,12 @@ function copiedPart(node: Node, range: Range): HastNode | null {
   return exact !== undefined && lettersIn(children) === node.textContent.length
     ? { type: "text", value: exact }
     : elementOf(node, children);
+}
+
+export function holdsDrawn(root: Element, range: Range): boolean {
+  return Array.from(root.querySelectorAll(`sup, sub, [data-exact], ${COPIED}:not([hidden])`)).some(
+    (part) => range.intersectsNode(part),
+  );
 }
 
 export function copiedText(root: Element, range: Range): string {
