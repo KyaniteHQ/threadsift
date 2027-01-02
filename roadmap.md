@@ -46,9 +46,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 They wait for nothing above, except where a line says so.
 
 - **`counts=topics` for `GET /api/v1/items`**, so that a list read counts only what it needs. Today each first page counts every Source, Topic and Tag. The library's Tag filter still reads the Tags, so the web app gains only when a new layout drops it.
-- **`domutils`.** Six advisories in a build tool of the Extension wait for a `cheerio-select` that takes `domutils` 4 ([Dependency updates](docs/architecture/ci-releases-and-rollback.md#dependency-updates)).
 - **`node-forge` 1.7.0**, also only in a build tool. When pnpm takes it: `pnpm update -r --depth Infinity node-forge`.
-- **`ws` 8.23.2.** One advisory in development tools waits for a `miniflare` and a `@cloudflare/vite-plugin` that no longer pin `ws` 8.23.1.
 
 ## Questions for the owner
 
