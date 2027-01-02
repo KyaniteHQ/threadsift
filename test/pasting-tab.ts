@@ -34,7 +34,7 @@ function OtherPage() {
     pasteDrawn(paste);
   });
 
-  return null;
+  return createElement("input", { ref: paste.field });
 }
 
 function LibraryPage({ items }: Readonly<{ items: ReadonlyArray<Item> }>) {

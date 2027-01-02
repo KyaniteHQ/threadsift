@@ -4,7 +4,6 @@ import type { RefObject } from "react";
 import { isTimeout } from "../../../src/core/contract/deadline.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isItem, pathOf } from "../base/address.ts";
-import { MESSAGES } from "../base/messages.ts";
 import { useRoute } from "../base/navigate-context.ts";
 import { pageAt } from "../base/pages.ts";
 import type { NoticeKey } from "../base/text.ts";
@@ -18,7 +17,7 @@ import { offersNewText } from "./paste-card.ts";
 import type { Face } from "./paste-card.ts";
 import { shownFace } from "./shown-face.ts";
 import type { Origin, SetShown, Shown } from "./shown.ts";
-import { forgetUnsaved, isLost, tellUnsaved } from "./unsaved-link.ts";
+import { isLost, newTry, tellUnsaved } from "./unsaved-link.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
 import { useManyLinks } from "./use-many-links.ts";
 import { usePasteField } from "./use-paste-field.ts";
@@ -159,21 +158,19 @@ function useSaveValue(inputs: SaveInputs) {
     async (target: SaveTarget, origin: Origin) => {
       const { url } = target;
       const place = placeOf(now().address);
-      const closings = MESSAGES.titledClosings();
+      const { isLastAfter } = newTry(url);
 
       setShown(null);
-      forgetUnsaved(url);
       waitingRemovals.keepSaved([url]);
       const outcome = url === "" ? EMPTY : await attempt(save, target, deletions.keep);
 
       if (outcome.kind === "item") settled([url], []);
 
+      const isLast = isLastAfter(outcome);
       const isLeft = field.current === null || placeOf(now().address) !== place;
 
       if (isLeft && outcome.kind === "notice" && isLost(target, origin, outcome.notice)) {
-        if (MESSAGES.titledClosings() === closings) {
-          tellUnsaved(url, outcome.notice, () => saveAgain(target));
-        }
+        if (isLast) tellUnsaved(url, outcome.notice, () => saveAgain(target));
 
         return;
       }

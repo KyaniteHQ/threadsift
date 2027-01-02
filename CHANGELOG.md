@@ -301,7 +301,7 @@
 - **Remove** on a Waiting link waits 8 seconds and offers **Undo** in its row and in a message, as **Delete** does on an Item. Before, the link was gone at once. Closing the tab removes it at once.
 - On a phone the Waiting links are folded under **Show links**, where they filled the first screen. An open list folds again, at every width.
 - The library list shows new links and loads more while a very large import is worked through. Before, with many pages loaded, it stood still until the import ended or you reloaded the page.
-- A pasted link, or a new address from **Fix address**, is no longer lost when its save fails after you opened another page. A message names the link, with **Try again**.
+- A pasted link, or a new address from **Fix address**, is no longer lost when its save fails after you opened another page. A message names the link, with **Try again** where a new try can help.
 - With thousands of Waiting links the library loads 50 of them at a time, with **Show more**, where it loaded and drew all of them again every minute. The number still counts all, and **Try all again** still tries all.
 - **Show all items** also clears the filters, and **Clear filters** stays when nothing matches.
 - Control or Command with K no longer leaves Settings or the Highlights while you type in a field.
