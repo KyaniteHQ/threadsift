@@ -118,6 +118,7 @@
 - Settings lists Claude Code or Codex under "Not available on this instance" when the container cannot start it, and says why: the program is not on the `PATH`, Codex's home folder holds content that the app keeps empty, or Codex returned no usable model catalog. Before, the Provider was left out with no reason, and only the container's log told a missing program from a refused Codex home. `GET /api/settings/ai` gains `unavailable`, the list of those Providers with `reason`.
 - Verifying a long Author thread takes less time. Threadsift finds the first follow-up to each post in one pass through the replies.
 - Settings counts saved X posts faster in a large library.
+- A container answers sooner after a start or an update. The image is about 7 MB larger.
 - A very long page shows its first lines sooner, and a Highlight appears in a long text sooner.
 - Search finds and marks your words faster in long passages, especially in languages written without spaces between words.
 - Searching your Highlights and Notes is faster in a large library.

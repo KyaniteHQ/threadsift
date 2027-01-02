@@ -12,6 +12,7 @@ import {
 import { projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { treeNodes } from "../../../src/core/contract/tree-nodes.ts";
+import { COPIED } from "./highlight-target.ts";
 
 interface DomProjection {
   readonly text: string;
@@ -62,9 +63,9 @@ export function selectedPart(text: Text, range: Range): string {
 }
 
 export function leftOutOfCopy(node: HTMLElement): boolean {
-  return (
-    node.getAttribute("hidden") === "" || (isAdded(node) && !Object.hasOwn(node.dataset, "copied"))
-  );
+  const isShown = node.getAttribute("hidden") !== "" && !isAdded(node);
+
+  return !isShown && !node.matches(COPIED);
 }
 
 function copiedPart(node: Node, range: Range): HastNode | null {
@@ -86,6 +87,12 @@ function copiedPart(node: Node, range: Range): HastNode | null {
   return exact !== undefined && lettersIn(children) === node.textContent.length
     ? { type: "text", value: exact }
     : elementOf(node, children);
+}
+
+export function holdsDrawn(root: Element, range: Range): boolean {
+  return Array.from(root.querySelectorAll(`sup, sub, [data-exact], ${COPIED}:not([hidden])`)).some(
+    (part) => range.intersectsNode(part),
+  );
 }
 
 export function copiedText(root: Element, range: Range): string {

@@ -22,6 +22,7 @@
 
 - The image is Debian-based, because the vendors' AI CLIs expect an ordinary Linux. It ships none of them: Claude Code has no open licence, and the CLIs update faster than the image.
 - `sharp` shrinks a made picture, which Codex writes as a PNG of almost 3 MB. It adds 20 MB to the image; Debian's `webp` package would add 219 MB. Only the container loads it.
+- The image holds the compiled code of the server's modules (`NODE_COMPILE_CACHE`), which takes about a quarter off a start. Its folder names the Node version and the user, so the build fills it as the user that runs the server. When the folder does not fit or cannot be written, Node compiles as before.
 - Add no `# syntax=` line to the `Containerfile`, because it makes each Buildx build pull the frontend image.
 - Keep-alive is 65 seconds, because Node's default of 5 resets a batch of saves.
 - The Node entry reads an unread request body to its end itself. The server library gives up after 500 ms and closes a socket the client may already use again.

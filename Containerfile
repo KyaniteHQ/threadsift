@@ -19,11 +19,11 @@ RUN pnpm exec vite build --config vite.web.config.ts
 
 FROM node
 LABEL org.opencontainers.image.source=https://github.com/KyaniteHQ/threadsift
-ENV NODE_ENV=production DATA_DIR=/data PORT=8080 NPM_CONFIG_PREFIX=/data/cli CLAUDE_CONFIG_DIR=/data/claude CODEX_HOME=/data/codex
+ENV NODE_ENV=production NODE_COMPILE_CACHE=/app/compile-cache DATA_DIR=/data PORT=8080 NPM_CONFIG_PREFIX=/data/cli CLAUDE_CONFIG_DIR=/data/claude CODEX_HOME=/data/codex
 ENV PATH=/data/cli/bin:$PATH
 RUN apt-get update && apt-get install --yes --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN mkdir -p /data/cli /data/claude /data/codex && chmod 700 /data/codex && chown -R node:node /data && ln -s /data /app/.data
+RUN mkdir -p /data/cli /data/claude /data/codex compile-cache && chmod 700 /data/codex && chown -R node:node /data compile-cache && ln -s /data /app/.data
 VOLUME /data
 EXPOSE 8080
 CMD ["node", "src/targets/node/index.ts"]
@@ -36,4 +36,5 @@ RUN --mount=type=bind,from=base,source=/app,target=/mnt/manifests \
 COPY --parents src migrations ./
 COPY --from=web-build /app/dist/web dist/web
 USER node
+RUN node -e 'Promise.all(["targets/node/ports", "targets/node/http-server", "targets/node/web-routes", "http/app"].map((name) => import(`/app/src/${name}.ts`))).then(() => process.exit())'
 LABEL org.opencontainers.image.version=0.9.2
