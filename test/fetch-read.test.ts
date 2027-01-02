@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { claimNextDue, runJob } from "../src/core/compose/jobs.ts";
+import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
@@ -258,6 +259,23 @@ describe("what a fetch job reads, and from whom", () => {
     assert.equal(read.fetched.found.title, "Sent");
     assert.deepEqual(asked, []);
   });
+
+  it.for([
+    ["an article", "https://site.test/long", "Words of the page that the browser saw. ".repeat(20)],
+    ["a short text", "https://site.test/short", "Few words."],
+    ["a video", "https://vimeo.com/76979871", "Words below the video."],
+  ] as const)(
+    "shortens the long title that the browser sent with %s",
+    async ([, url, markdown]) => {
+      const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
+        url,
+        page: { title: "🌿".repeat(2000), markdown },
+      });
+
+      await instance.settledItem(item.id);
+      assert.equal((await instance.detail(item.id)).title, `${"🌿".repeat(1024)}…`);
+    },
+  );
 
   it("never asks a plug-in for a repository", async () => {
     const { asked, ports } = recordingPorts();

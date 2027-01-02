@@ -168,7 +168,7 @@ export function readSuppliedPage(page: SuppliedPage): ArticleReading {
   const parsed = postText.includes("![") ? projectWithTree(postText) : undefined;
 
   return assembled({
-    title: collapsed(page.title),
+    title: shortened(collapsed(page.title), MAX_ARTICLE_TITLE),
     author: page.author ?? "",
     postText,
     words: parsed === undefined ? articleWordCount(postText) : wordCount(parsed.text),
