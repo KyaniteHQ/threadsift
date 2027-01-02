@@ -41,6 +41,12 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 - The bot never moves back to an older release.
 - A routine run cannot save a skill. It stages the file, and the owner's next chat turn saves it, so for a while a new script runs under the previous release's skill.
 
+### The order of bookmarks
+
+X lists the newest bookmark first, and the later link of a batch stands higher in the library, so `send` turns each page round. It does not turn the order of the pages: an import of several pages stands with the page of the oldest bookmarks on top. To repair that, the script would have to keep the pages and send the last one first, which changes the skill, the counts it prints and what a run that stops leaves behind.
+
+One call on Cloudflare opens at most `OPENING_REQUESTS.cloudflare` links. The rest of a page become Waiting links: since the page is turned round, these are its newest bookmarks. The sweep saves them in the order sent, so a single page ends in X's order after some minutes, and the links of several pages can mix.
+
 ### Links that wait
 
 The script has no word for a link that does not open now but may later. `save` then prints `failed`, and `bookmarks-send` counts the link as refused. The link is a Waiting link by then, so nothing is lost and saving it again does no harm. When the owner removes or changes that Waiting link at the same moment, `save` prints `closed`, a word that its skill explains only for tasks.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## bot-v26
+
+- A bookmark sync that finds up to 100 new bookmarks on one page saves them in X's order, so the newest one stands on top of your library. Before, the oldest one did. A longer import goes page by page: inside each page the newest bookmark is on top, but the page with the oldest bookmarks stands first. An Instance on Cloudflare saves at most 45 new bookmarks of a page at once. The rest, which are the newest, follow within a few minutes, and the page then stands in X's order. In a longer import there, the pages can mix. Items that are already saved keep their place.
+
 ## bot-v25
 
 - The bot saves links that Threadsift accepts and it refused before: a link that starts with capitals, such as `HTTPS://`, and a link over 2,000 characters.
