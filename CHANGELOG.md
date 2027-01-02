@@ -295,6 +295,7 @@
 - The browser bar has the background colour of the chosen Theme and Style.
 - **Remove** on a Waiting link waits 8 seconds and offers **Undo** in its row and in a message, as **Delete** does on an Item. Before, the link was gone at once. Closing the tab removes it at once.
 - On a phone the Waiting links are folded under **Show links**, where they filled the first screen. An open list folds again, at every width.
+- The library list shows new links and loads more while a very large import is worked through. Before, with many pages loaded, it stood still until the import ended or you reloaded the page.
 - **Show all items** also clears the filters, and **Clear filters** stays when nothing matches.
 - Control or Command with K no longer leaves Settings or the Highlights while you type in a field.
 - Saving an empty new address for a Waiting link says what to enter. Before, nothing happened. On a narrow screen the Tab key reaches **Add** and the file button of the paste field.

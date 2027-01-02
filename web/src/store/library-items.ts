@@ -5,7 +5,16 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isFiltered } from "../base/filters.ts";
 import { fetchItem } from "./api.ts";
 import { keepItems, knownItem, markOpened } from "./known-items.ts";
-import { DETAILS, HIGHLIGHTS, LISTS, SEARCHES, TIDYINGS, WAITING, readAgain } from "./queries.ts";
+import {
+  DETAILS,
+  HIGHLIGHTS,
+  LISTS,
+  SEARCHES,
+  TIDYINGS,
+  WAITING,
+  readAgain,
+  readOnceMore,
+} from "./queries.ts";
 import type { Lists } from "./queries.ts";
 
 export interface LibraryItems {
@@ -55,12 +64,12 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
   };
 
   const reload = () => {
-    readAgain(client, LISTS);
-    readAgain(client, HIGHLIGHTS);
+    readOnceMore(client, LISTS);
+    readOnceMore(client, HIGHLIGHTS);
   };
 
   const reloadSearch = () => {
-    readAgain(client, SEARCHES);
+    readOnceMore(client, SEARCHES);
   };
 
   const take = (copy: Item, askedAt: number) => {
@@ -91,9 +100,11 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
         client.setQueriesData<Lists>({ queryKey: LISTS }, (lists) =>
           lists === undefined ? lists : withNewItem(lists, item),
         );
+        readAgain(client, LISTS);
+        readOnceMore(client, HIGHLIGHTS);
+      } else {
+        reload();
       }
-
-      reload();
     },
     opened: (id) => {
       markOpened(client, id);

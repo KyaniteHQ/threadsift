@@ -78,13 +78,17 @@ describe("the list of the Library", () => {
     let failing = !loads;
     let waiting = 0;
     const asked: Array<string> = [];
+    const signals: Array<RequestInit["signal"]> = [];
 
     const pasted: Array<RequestInit["signal"]> = [];
 
     fetchStandIn(async (path, init) => {
       const reads = init.method === "GET" && READS.some((read) => path.startsWith(read));
 
-      if (reads) asked.push(path);
+      if (reads) {
+        asked.push(path);
+        signals.push(init.signal);
+      }
       if (init.method === "POST") pasted.push(init.signal);
 
       const answer = await instance.request(path, opensPage(init));
@@ -146,6 +150,7 @@ describe("the list of the Library", () => {
       rows,
       more,
       timesAsked: (part: string) => asked.filter((path) => path.includes(part)).length,
+      signals,
       pasted,
       close,
       waiting: () => lastDrawn(draws).waiting,
@@ -190,6 +195,42 @@ describe("the list of the Library", () => {
       rows().map(({ id }) => id),
       Array.from({ length: ITEMS }, (_, at) => ITEMS - at),
     );
+  });
+
+  it("lets a running read end while Items settle, and then reads once more", async () => {
+    const { instance, items, rows, timesAsked, signals, holding } = await opened();
+    const before = timesAsked("/api/v1/items?");
+    const { reached, release } = holding();
+
+    items().reload();
+    await reached();
+    instance.database.exec("update items set author = ? where id = ?", "Later", ITEMS);
+    items().reload();
+    items().reload();
+    assert.equal(signals.at(-1)?.aborted, false);
+    release();
+    await until(() => rows()[0]?.author === "Later", "the changed Item");
+    await drawn();
+    assert.equal(timesAsked("/api/v1/items?"), before + 2);
+  });
+
+  it("loads the next page before the read that is owed", async () => {
+    const { library, items, rows, timesAsked, holding } = await opened();
+    const older = holding();
+
+    items().reload();
+    await older.reached();
+    library().more();
+    await drawn();
+    items().reload();
+    older.release();
+
+    const next = holding();
+
+    await next.reached();
+    assert.equal(timesAsked("cursor"), 1);
+    next.release();
+    await until(() => rows().length === ITEMS, "the next page");
   });
 
   it("keeps its rows while other filters are read and when a new read fails", async () => {
