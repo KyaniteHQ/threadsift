@@ -92,7 +92,13 @@ describe("the notices of the library page", () => {
 
   it("say that background work stopped, and since when, until it runs again", async (t) => {
     const instance = await withItem(t);
-    const now = Date.now();
+    const now = new Date(Date.now() + DAY_MS).setHours(12, 0, 0, 0);
+
+    await atClock(
+      () => now,
+      () => instance.tick(),
+    );
+
     const stoppedAt = now + 20 * MINUTE_MS;
     const [shown, ...others] = await noticesAt(instance, stoppedAt);
 
