@@ -492,6 +492,41 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.equal(postText.split("First explanation.").length, 2);
   });
 
+  it("stores a definition once when a panel lists its places by number", async () => {
+    const definitions = ["audio", "video", "image"].map(
+      (term) =>
+        `<dt><dfn id="dfn-${term}">${term}</dfn></dt><dd><p>The ${term} <a href="#dfn-page" id="ref-for-dfn-${term}-2">page</a>. ${PARAGRAPH}</p></dd>`,
+    );
+    const panels = ["audio", "video", "image"].map(
+      (term) =>
+        `<div class="dfn-panel" hidden><a href="#dfn-${term}">Permalink</a><ul><li><a href="#ref-for-dfn-${term}-1">§ 1. Terms</a> <a href="#ref-for-dfn-${term}-2">(2)</a></li></ul></div>`,
+    );
+    const page = HTML.replace(
+      "</article>",
+      `<div><dl>${definitions.join("")}</dl></div>${panels.join("")}</article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.equal(postText.split("The video").length, 2);
+    assert.doesNotMatch(postText, /\[\^/u);
+  });
+
+  it("keeps the numbers of linked figures and stores each figure once", async () => {
+    const figures = [7, 8, 9].map(
+      (number) =>
+        `<div id="figure-${String(number)}"><p>Drawing ${String(number)} of the exchange.</p></div>`,
+    );
+    const page = HTML.replace(
+      "</article>",
+      `<section>${figures.slice(0, 2).join("")}</section><section>${figures.slice(2).join("")}</section>
+      <p>In both (Figures <a class="internal xref" href="#figure-7">7</a> and <a class="internal xref" href="#figure-8">8</a>), as in step <a href="#step-4">4</a> and step <a href="#step-5">5</a>, the copy opens. ${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.match(postText, /Figures \[7\]\([^)]*#figure-7\) and \[8\]\([^)]*#figure-8\)/u);
+    assert.equal(postText.split("Drawing 7").length, 2);
+  });
+
   it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
     const { document } = parseHTML(
       `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p>${BOXES.map(([, box]) => box).join("")}<table><tr><td><aside id="section-2-3"><p id="section-2-3.1"><b>Note:</b> Text.</p></aside></td></tr></table>${`<p>${PARAGRAPH}</p>`.repeat(5)}<h2 id="next-steps">Next steps</h2><p>Copy.</p></body></html>`,

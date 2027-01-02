@@ -18,6 +18,8 @@ const CONTENT_NAME = "entry";
 const REPLY_NAME = /comment|discussion|repl/u;
 const LAST_PART =
   /^(?:advertisements?|sponsor(?:s|ed)?(?:-.*)?|promoted(?:-.*)?|newsletter|subscribe(?:-.*)?|(?:about-)?(?:the-)?author|see-also|read-(?:next|more|also)|further-reading|(?:related|recommended|latest)-(?:articles?|content|news|posts?|reads?|reading|stories)|more-(?:articles?|posts?|stories|from-.*|like-this))$/u;
+const DEFINITION_PANEL_LINKS = ".dfn-panel a[href]";
+const NUMBER_LINK = ".xref";
 const NOTE_MARK = /^\[\p{N}{1,4}\]$/u;
 const CONTROL_LABEL = /^(?:back|go|jump|return|scroll|skip)-(?:back-)?to-/u;
 const CONTROL_ADDRESS = /^#(?:content|top|site-content|page-header|main.*)$/iu;
@@ -244,7 +246,8 @@ function keepHeadingWords({ links, measures }: Survey): void {
 
 function keepLinkWords({ links, measures }: Survey, base: string): void {
   for (const { link, text, heading, block, around: aside } of links) {
-    if (heading !== null || aside !== null || !WORD.test(text) || isNoteLink(link)) continue;
+    if (heading !== null || aside !== null || isNoteLink(link)) continue;
+    if (!WORD.test(text) && !link.matches(NUMBER_LINK)) continue;
     if (CONTROL_LABEL.test(slugOf(text))) continue;
 
     const address = link.getAttribute("href") ?? "";
@@ -262,6 +265,8 @@ function keepLinkWords({ links, measures }: Survey, base: string): void {
 }
 
 export function renameContentParts(document: Document, base: string): void {
+  for (const link of document.querySelectorAll(DEFINITION_PANEL_LINKS)) endLink(link);
+
   const survey = surveyOf(document);
   const hasReplies = document.querySelector(REPLIES) !== null;
 
