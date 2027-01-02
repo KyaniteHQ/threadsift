@@ -29,6 +29,7 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
     assert.deepEqual(await bookmarkPages([moved]), ["ok 2 0 0 stop"]);
     assert.notEqual(await idOf(postUrl(post(6))), undefined);
     assert.notEqual(await idOf(postUrl(post(7))), undefined);
+    assert.ok(Number(await idOf(postUrl(post(7)))) > Number(await idOf(postUrl(post(6)))));
   });
 
   it("keeps a deleted Item out after a page-one removal following an addition", async () => {

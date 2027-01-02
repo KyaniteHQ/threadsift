@@ -271,7 +271,7 @@ def send(mode, run):
         sys.exit("expected a page of post ids")
     links, state = page(run, data["ids"], mode)
     if links:
-        write("request", {"links": [{"url": f"https://x.com/i/status/{i}"} for i in links]})
+        write("request", {"links": [{"url": f"https://x.com/i/status/{i}"} for i in reversed(links)]})
     print("send" if links else "skip", state)
 
 if action == "start":
