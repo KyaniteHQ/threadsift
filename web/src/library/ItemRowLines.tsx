@@ -8,6 +8,7 @@ import { postedLabel } from "../data/item-text.ts";
 import { TopicLink } from "../frame/TopicLink.tsx";
 import { rowFacts } from "../store/kept-strip.ts";
 import { NEW_LABEL } from "../store/view-text.ts";
+import { QuoteLine } from "./QuoteLine.tsx";
 import { WithBreaks } from "./WithBreaks.tsx";
 
 function shownDate(
@@ -70,7 +71,9 @@ export function RowMeta({
 export function RowHighlight({ item: { highlightLine } }: Readonly<{ item: Item }>) {
   return highlightLine === null ? null : (
     <p className="it-highlight" dir="auto" lang={UNKNOWN_LANGUAGE}>
-      <q>{highlightLine}</q>
+      <q>
+        <QuoteLine text={highlightLine} />
+      </q>
     </p>
   );
 }
