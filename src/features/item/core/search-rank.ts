@@ -37,14 +37,14 @@ function wantedRows({ queries }: Wanted): SQL {
   return sql`json_each(${JSON.stringify(queries)}) as wanted join search_words on search_words match wanted.value join ${searchParts} on ${searchParts.id} = search_words.rowid`;
 }
 
-export function matching(wanted: Wanted): SQL {
-  return sql`${items.id} in (select ${searchParts.itemId} from ${wantedRows(wanted)} group by ${searchParts.itemId} having count(distinct wanted.key) >= ${wanted.least})`;
+export function matchedItems(wanted: Wanted): SQL {
+  return sql`select ${searchParts.itemId} as id, 1 as units from ${wantedRows(wanted)} group by ${searchParts.itemId} having count(distinct wanted.key) >= ${wanted.least}`;
 }
 
-export function partMatching(terms: ReadonlyArray<string>): SQL {
+export function matchedEntries(terms: ReadonlyArray<string>): SQL {
   const query = everyWord(terms).queries.join(" ");
 
-  return sql`${searchParts.id} in (select rowid from search_words where search_words match ${query})`;
+  return sql`select ${searchParts.itemId}, ${searchParts.highlightId} from search_words cross join ${searchParts} on ${searchParts.id} = search_words.rowid where search_words match ${query} and (${searchParts.highlightId} is not null or ${searchParts.kind} = 'note')`;
 }
 
 function ranked(db: Database, wanted: Wanted, scope: SQL | undefined): SQL {
