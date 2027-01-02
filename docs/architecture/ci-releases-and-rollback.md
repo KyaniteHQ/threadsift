@@ -33,7 +33,7 @@ Renovate is the only update bot. Dependabot's version and security pull requests
 
 - The gate stops only on a high advisory in a package that ships (`pnpm audit --prod`), so a fault in a build tool does not hold up a change. Dependabot alerts list the rest.
 - Try `pnpm update -r --depth Infinity <package>` before an override. Without an override, a version that a parent pins exactly moves only with a release of the parent.
-- An override in `pnpm-workspace.yaml` names the version of the package that asks, so it ends when that package moves. Prove one below `web-ext` with `pnpm run package:extension`, which runs `web-ext lint`. `domutils` 4 breaks `cheerio-select` 2.1.0, so its advisories wait for the next `cheerio-select`.
+- An override in `pnpm-workspace.yaml` names the version of the package that asks, so it ends when that package moves. Prove one below `web-ext` with `pnpm run package:extension`, which runs `web-ext lint`. `domutils` 4 no longer exports `isTag`, which `cheerio-select` 2.1.0 and `css-select` 5.2.2 read from it, so a patch of each takes it from `domhandler`. Remove the two patches with the overrides when `cheerio` moves.
 - pnpm refuses a version younger than 3 days, also a security fix. Add such a package to `minimumReleaseAgeExclude`, and remove the entry in the next pull request that touches the package.
 - After a combined update lands, leave a Renovate pull request open when the Dependency Dashboard lists newer versions for its branch.
 - Renovate cannot update devenv, so `devenv.lock` moves by hand:

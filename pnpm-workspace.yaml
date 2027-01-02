@@ -8,6 +8,11 @@ overrides:
   "multimatch@8.0.0>minimatch": 11.0.28
   "cheerio-select@2.1.0>css-what": 8.1.0
   "css-select@5.2.2>css-what": 8.1.0
+  "cheerio@1.2.0>domutils": 4.1.2
+  "cheerio-select@2.1.0>domutils": 4.1.2
+  "css-select@5.2.2>domutils": 4.1.2
+  "miniflare@5.20261217.1>ws": 8.23.4
+  "@cloudflare/vite-plugin@2.2.3>ws": 8.23.4
   "htmlparser2@10.1.0>domutils": 4.1.2
   "cheerio@1.2.0>parse5": 8.1.1
   "cheerio@1.2.0>parse5-htmlparser2-tree-adapter": 8.0.2
@@ -25,4 +30,6 @@ saveExact: true
 projectScopedOptionalPeers: true
 verifyDepsBeforeRun: error
 patchedDependencies:
+  cheerio-select@2.1.0: patches/cheerio-select@2.1.0.patch
+  css-select@5.2.2: patches/css-select@5.2.2.patch
   defuddle@0.19.13: patches/defuddle@0.19.13.patch
