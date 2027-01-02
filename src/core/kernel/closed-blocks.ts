@@ -1,7 +1,5 @@
-import { markdownTree } from "../../../core/kernel/markdown-images.ts";
-import type { MarkdownNode } from "../../../core/kernel/markdown-images.ts";
-
-export const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/u;
+import type { MarkdownNode } from "./markdown-images.ts";
+import { markdownTree } from "./markdown-images.ts";
 
 const FENCE = /^(?:`{3,}|~{3,})/u;
 
