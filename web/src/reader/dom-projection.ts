@@ -55,6 +55,12 @@ function lettersIn(nodes: ReadonlyArray<HastNode>): number {
   );
 }
 
+export function leftOutOfCopy(node: HTMLElement): boolean {
+  const isShown = node.getAttribute("hidden") !== "" && !isAdded(node);
+
+  return !isShown && !node.matches(COPIED);
+}
+
 function copiedPart(node: Node, range: Range): HastNode | null {
   if (!range.intersectsNode(node)) return null;
 
@@ -65,11 +71,7 @@ function copiedPart(node: Node, range: Range): HastNode | null {
     return { type: "text", value: node.data.slice(from, to) };
   }
 
-  if (!(node instanceof HTMLElement)) return null;
-
-  const isShown = node.getAttribute("hidden") !== "" && !isAdded(node);
-
-  if (!isShown && !node.matches(COPIED)) return null;
+  if (!(node instanceof HTMLElement) || leftOutOfCopy(node)) return null;
 
   const children = Array.from(node.childNodes).flatMap((child) => copiedPart(child, range) ?? []);
 
@@ -90,6 +92,10 @@ export function holdsDrawn(root: Element, range: Range): boolean {
   return Array.from(root.querySelectorAll(`sup, sub, [data-exact], ${COPIED}:not([hidden])`)).some(
     (part) => range.intersectsNode(part),
   );
+}
+
+export function holdsWhole(range: Range, formula: HTMLElement): boolean {
+  return copiedPart(formula, range)?.value === formula.dataset["exact"];
 }
 
 export function copiedText(root: Element, range: Range): string {
