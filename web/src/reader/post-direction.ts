@@ -1,6 +1,6 @@
+import { FORMULA } from "../../../src/core/contract/formulas.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { CALLOUT_HEAD } from "./callouts.ts";
-import { FORMULA } from "./formulas.ts";
 import { quoteAt } from "./x-quote-lines.ts";
 import type { QuoteLines } from "./x-quote-lines.ts";
 

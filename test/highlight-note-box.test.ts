@@ -144,6 +144,7 @@ describe("the note in the box of a Highlight", () => {
         note: null,
         announce: NOTHING,
         actions,
+        exactQuote: (_commentId: string | null, shown: string) => shown,
         children: createElement(Words, { free }),
       };
 

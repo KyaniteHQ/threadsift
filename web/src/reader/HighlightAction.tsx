@@ -22,6 +22,7 @@ import {
 import { readerTitleOf } from "./reader-title.ts";
 import { neighbourOf } from "./remove-and-refocus.ts";
 import { Act, CopyAction, SelectionActions } from "./SelectionActions.tsx";
+import { exactSelector } from "./use-exact-quotes.ts";
 import { usePlacedPopover } from "./use-placed-popover.ts";
 
 function carries(mark: HTMLElement, left: ReadonlyArray<number>): boolean {
@@ -153,8 +154,8 @@ function RowPart({
 }
 
 function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highlight: Highlight }>) {
-  const { quoteLanguage } = useHighlights();
-  const { exact, prefix, suffix } = highlight.selector;
+  const { quoteLanguage, exactQuote } = useHighlights();
+  const { exact, prefix, suffix } = exactSelector(exactQuote, highlight);
   const { head, tail } = quoteEnds(exact);
   const before = contextTail(prefix);
   const id = useId();

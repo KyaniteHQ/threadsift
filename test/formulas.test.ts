@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { rehypeFormulas } from "../web/src/reader/formulas.ts";
+import { rehypeFormulas } from "../src/core/contract/formulas.ts";
 import { MarkdownTree } from "../web/src/reader/MarkdownTree.tsx";
 import { keptGlobals } from "./kept-globals.ts";
 

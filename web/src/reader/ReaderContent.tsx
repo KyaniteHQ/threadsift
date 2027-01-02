@@ -12,6 +12,7 @@ import { ReaderMine } from "./ReaderMine.tsx";
 import { Original } from "./ReaderOriginal.tsx";
 import { Related } from "./Related.tsx";
 import type { ContentsList } from "./use-contents.ts";
+import { useExactQuotes } from "./use-exact-quotes.ts";
 import type { DetailActions } from "./use-item-detail.ts";
 import { quoteLines } from "./x-quote-lines.ts";
 import { XAttributionScope } from "./XPostByline.tsx";
@@ -63,12 +64,14 @@ export function ReaderContent({
 }>) {
   const { detail } = state;
   const attribution = useXAttribution(item, detail);
+  const exactQuote = useExactQuotes(item.source, detail);
   const ids = useSectionIds();
 
   return (
     <HighlightsProvider
       item={item}
       view={detail.highlights}
+      exactQuote={exactQuote}
       note={detail.note.body}
       actions={actions}
       announce={announce}

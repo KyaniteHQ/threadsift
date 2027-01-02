@@ -27,6 +27,7 @@ const { createElement } = await import("react");
 
 const HIGHLIGHTS = {
   quoteLanguage: () => "",
+  exactQuote: (_commentId: string | null, shown: string) => shown,
   items: [],
   spans: new Map(),
   failure: null,
