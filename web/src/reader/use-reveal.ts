@@ -6,7 +6,7 @@ import { whenOnPage } from "../base/when-on-page.ts";
 import { firstMarkOf } from "./highlight-ids.ts";
 import { keyOf } from "./highlight-target.ts";
 import type { Reveal } from "./highlights-context.ts";
-import { scrollAndFocus } from "./jump-to-comments.ts";
+import { scrollAndFocus } from "./jump-to-part.ts";
 import { useArrival } from "./place-arrival.ts";
 import type { Arrival } from "./place-arrival.ts";
 

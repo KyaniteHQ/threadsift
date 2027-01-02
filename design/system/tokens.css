@@ -35,7 +35,6 @@
   --t-intro: max(var(--t-floor-ui), 1.125rem); --t-sheet: 1.625rem; --t-empty: 1.75rem; --t-zero: clamp(2.5rem, 5vw, 4rem);
   --t-peek: clamp(1.625rem, 2.4vw, 2.5rem); --t-quote-narrow: max(var(--t-floor-ui), 1.3125rem);
   --t-door: clamp(2rem, 3.4vw, 3rem); --t-door-lead: clamp(2.75rem, 5vw, 4.5rem); --t-door-lead-max: 2.75rem;
-  --t-display-bare: clamp(2.375rem, 4vw, 4.25rem);
   --t-cover-min: 0.8125rem; --t-cover-card: 2rem; --t-cover-max: 3.25rem;
   --pop-w: 28rem;
   --pop-end: 0px;

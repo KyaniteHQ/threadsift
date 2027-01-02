@@ -11,17 +11,19 @@ export function ReaderBar({
   look,
   panel,
   listsComments,
+  toMine,
 }: Readonly<{
   item: Item;
   controls: ReaderControls;
   look: Look;
   panel: PanelState;
   listsComments: boolean;
+  toMine: boolean;
 }>) {
   return (
     <div className="rd-bar">
       <BackControl close={controls.close} />
-      <ReaderActions {...{ item, controls, look, panel, listsComments }} />
+      <ReaderActions {...{ item, controls, look, panel, listsComments, toMine }} />
     </div>
   );
 }

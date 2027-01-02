@@ -1,7 +1,7 @@
 .app, .app *, .app *::before, .app *::after { box-sizing: border-box; }
 [hidden]:not([hidden="until-found"]) { display: none !important; }
 :where(.app) fieldset > legend { float: inline-start; padding: 0; }
-.vh, .app[data-style="gallery"]:not([data-bp~="single"]) .rd-contents .rd-h { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: clip; clip: rect(0 0 0 0); white-space: nowrap; }
+.vh { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: clip; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .app { height: var(--vh); overflow: clip; background: var(--bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); -webkit-font-smoothing: antialiased; accent-color: var(--acc); }
 .app ::selection { background: var(--acc-soft); color: var(--text); }

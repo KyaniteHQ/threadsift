@@ -14,7 +14,7 @@ import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { APP_LANGUAGE } from "../base/language.ts";
 import { useInternalLink } from "../base/routing.ts";
 import { BODY_SELECTOR } from "./highlight-target.ts";
-import { scrollAndFocus } from "./jump-to-comments.ts";
+import { scrollAndFocus } from "./jump-to-part.ts";
 import type { PartProps } from "./MarkdownTree.tsx";
 import { useArrival } from "./place-arrival.ts";
 

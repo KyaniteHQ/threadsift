@@ -169,7 +169,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 - **The One Edge Rule.** In a column, plain text, pictures, fields and text buttons start on one line. A filled or outlined button, a field and a card put their box on that line. A touch area wider than its label reaches out on both sides and moves nothing.
 - Things side by side line up on the first line of their text. Rows of one line each line up on their middle.
 - **The Rank Rule.** Size ranks first, then weight, then the space around a thing, and colour last. Two heading levels on a page never look alike. Separate with space before you add a line or a box.
-- A page keeps within `--page-max`, and saved text within `--measure-read`. The default is 74 characters a line, inside Atlassian's 60 to 80. Only the reader's own Wide setting goes past it. Each Style draws its own columns, so Atlassian's twelve are not used. A dialog, a menu and a message sit outside the columns.
+- A page keeps within `--page-max`, and saved text within `--measure-read`. The default is 74 characters a line, inside Atlassian's 60 to 80. Only the reader's own Wide setting goes past it. Each Style draws its own columns, except in the [Reader](DESIGN.md#reader-signature), so Atlassian's twelve are not used. A dialog, a menu and a message sit outside the columns.
 - Nothing reaches past the page's edge or scrolls the page sideways. Text that is cut short can be read whole somewhere.
 - A display face whose capitals sit off the middle of their line gets corrected metrics in `design/system/faces/`, or every row it shares looks crooked.
 - **The Still Root Rule.** The app root never scrolls. Only the page under the masthead does.
@@ -208,6 +208,9 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 
 ### Reader (signature)
 
+- **The Middle Rule.** The text column stands in the middle of the page in every Style and at every Text width, as on Medium. The two sides take equal room, and when the window is small the text gives way before they do. All Styles share these columns, because people know where an article sits. A Style dresses only the head, and Desk also keeps its paper.
+- The title, the facts and the picture take the width of the text and start on its edge, and the picture is cut to 50:21, as on dev.to, so the first lines show without scrolling. Marker lets the picture hang over the lower edge of its band. Field stands it on that edge. Desk puts it across the top of the paper. Gallery hangs it on a wall across the top of the page, above the title, because a wall at the side pushes the text out of the middle.
+- Contents stands at the left of the text, and the Highlights and the Note at the right. Both stay in sight while the text scrolls. Entries of Contents other than the current one are muted, so the text leads. In the `medium` band and below there is no room for sides: Contents is absent, the Highlights and the Note follow the text, and **More** leads to them.
 - A section with nothing to show is absent, its heading included.
 - Only the indent shows the depth of a comment.
 - The line above a code block holds its language, **Wrap lines** and **Copy**, and never hides them behind a hover. A block that names no language shows none, and **Wrap lines** shows only where a line is too long. Above a drawn diagram stands **Show code** in place of **Wrap lines**.

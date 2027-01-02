@@ -275,14 +275,10 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  display: none;
 }
 .app .rd-whole:focus-visible {
   outline-offset: -6px;
   box-shadow: inset 0 0 0 10px var(--rd-mat, var(--bg));
-}
-.reader:has(.md-lead) .rd-whole {
-  display: block;
 }
 .reader:has(.rd-whole) .md-lead {
   display: none;
@@ -307,6 +303,7 @@
 }
 
 .reader .rd-h {
+  scroll-margin-top: var(--s5);
   font-weight: var(--dw-strong);
   letter-spacing: var(--heading-tracking);
   line-height: var(--lh-heading);

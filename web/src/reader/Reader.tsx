@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { useToday } from "../base/today.ts";
+import { useVisitor } from "../data/database-context.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
@@ -10,6 +11,7 @@ import type { PanelState } from "../kit/use-panel.ts";
 import type { Look } from "../look/look.ts";
 import { useArrivalCancel } from "./arrival-cancel.ts";
 import type { DetailState } from "./detail-state.ts";
+import { holdsMine } from "./reader-sections.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
@@ -108,7 +110,8 @@ export function Reader({
   useArrivalCancel(slot);
 
   const { state, actions } = useItemDetail(item, controls.listed);
-  const contents = useContents(item, state, !look.wide);
+  const contents = useContents(item, state, !look.medium);
+  const visitor = useVisitor();
   const topic = item.digestTopicColor ?? "none";
 
   return (
@@ -120,6 +123,7 @@ export function Reader({
         look={look}
         panel={panel}
         listsComments={contents.listsComments}
+        toMine={look.medium && holdsMine(state, visitor)}
       />
       <ReaderCol
         item={item}

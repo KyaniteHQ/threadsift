@@ -5,6 +5,7 @@ export interface Look {
   readonly ready: boolean;
   readonly narrow: boolean;
   readonly single: boolean;
+  readonly medium: boolean;
   readonly wide: boolean;
   readonly settings: Settings;
   readonly unsaved: ReadonlyArray<SharedKey>;

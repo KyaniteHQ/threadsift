@@ -6,6 +6,7 @@ import {
   KEY_POINTS_LABEL,
   SECTION_TITLES,
 } from "../../../src/core/contract/reader-text.ts";
+import type { DetailState } from "./detail-state.ts";
 import { HEADING_LEVELS } from "./post-headings.ts";
 import type { HeadingLevel, PostHeading } from "./post-headings.ts";
 import {
@@ -48,15 +49,6 @@ export type ContentsEntry =
 const CONTENTS_MIN = 2;
 
 const HEADING_BUDGET = 12;
-
-const COLUMN_MIN = 8;
-
-export function needsColumn(entries: ReadonlyArray<ContentsEntry>): boolean {
-  return (
-    entries.length >= COLUMN_MIN ||
-    entries.some((entry) => entry.kind === "heading" && entry.depth > 1)
-  );
-}
 
 export interface CommentsSection {
   readonly note: string | null;
@@ -105,6 +97,17 @@ function digestEntries({ digest }: Readonly<ItemDetail>): ReadonlyArray<Contents
       ? [sectionEntry("fromComments", FROM_COMMENTS_LABEL)]
       : []),
   ];
+}
+
+export function holdsMine(state: Readonly<DetailState>, visitor: boolean): boolean {
+  if (state.status === "failed") return false;
+
+  if (!visitor) return true;
+
+  return (
+    state.status === "ready" &&
+    (state.detail.note.body !== null || state.detail.highlights.items.length > 0)
+  );
 }
 
 export function holdsDigestLines(detail: Readonly<ItemDetail>): boolean {

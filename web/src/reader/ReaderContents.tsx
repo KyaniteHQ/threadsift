@@ -4,9 +4,8 @@ import type { RefObject } from "react";
 import { languageOf } from "../base/language.ts";
 import { useInternalLink } from "../base/routing.ts";
 import { focusHeir } from "./focus-heir.ts";
-import { scrollInto } from "./jump-to-comments.ts";
+import { scrollInto } from "./jump-to-part.ts";
 import { useArrival } from "./place-arrival.ts";
-import { needsColumn } from "./reader-sections.ts";
 import type { ContentsEntry, SectionIds } from "./reader-sections.ts";
 import { CONTENTS_TITLE } from "./reader-text.ts";
 import { useSectionInView } from "./use-section-in-view.ts";
@@ -100,12 +99,7 @@ export function Contents({
   useKeptInView(list, current);
 
   return (
-    <nav
-      ref={nav}
-      className="rd-contents"
-      data-column={needsColumn(entries) || undefined}
-      aria-labelledby={heading}
-    >
+    <nav ref={nav} className="rd-contents" aria-labelledby={heading}>
       <h2 id={heading} className="rd-h">
         {CONTENTS_TITLE}
       </h2>

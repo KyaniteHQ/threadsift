@@ -13,6 +13,7 @@ import { CARD_TITLES, DIGEST_FAILURE_CAUSES, digestFailureText } from "../base/t
 import { PICTURE_LABEL } from "../data/item-text.ts";
 
 export const MORE_LABEL = "More";
+export const MINE_LABEL = "Highlights and note";
 export const PREVIOUS_ITEM = "Previous item";
 export const NEXT_ITEM = "Next item";
 export const READER_LOADING = "Loading item…";
