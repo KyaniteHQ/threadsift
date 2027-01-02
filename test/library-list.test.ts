@@ -10,6 +10,7 @@ import { NavigateContext, RouteContext } from "../web/src/base/navigate-context.
 import { startRoute } from "../web/src/base/route-state.ts";
 import { useRouting } from "../web/src/base/routing.ts";
 import { useWaitingLinks } from "../web/src/library/use-waiting-links.ts";
+import { WAITING_LINKS } from "../web/src/library/waiting-text.ts";
 import type { LibraryItems } from "../web/src/store/library-items.ts";
 import { useLibraryStore } from "../web/src/store/library-store.ts";
 import { useLibrary } from "../web/src/store/library.ts";
@@ -22,8 +23,10 @@ import { readyOf } from "./list-fixtures.ts";
 import { drawn, giveWindow, lastDrawn, openOn, reactPage } from "./react-page.ts";
 import { opens } from "./reading-fixtures.ts";
 import { databaseNameOf } from "./session-fixtures.ts";
+import { shownTexts } from "./shown-messages.ts";
 import { seedTopicItems } from "./topic-fixtures.ts";
 import { until } from "./until.ts";
+import { numberedLink, waitingFrom } from "./waiting-fixtures.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
 
@@ -536,5 +539,57 @@ describe("the list of the Library", () => {
     await until(() => waiting().links[0]?.url === later, "the answer after the removal");
     await drawn();
     assert.equal(timesAsked("/api/v1/items?"), before);
+  });
+
+  it("loads the next Waiting links, and counts all of them also after a removal", async () => {
+    const { waiting, holding } = await opened({ seed: waitingFrom(1, 120) });
+
+    await until(() => waiting().links.length === 50, "the first Waiting links");
+    assert.equal(waiting().count, 120);
+
+    waiting().loadMore();
+    await until(() => waiting().links.length === 100, "the second page");
+    assert.equal(waiting().links.at(-1)?.url, numberedLink(21));
+    assert.equal(waiting().count, 120);
+
+    const { reached, release } = holding();
+
+    waiting().remove({ url: numberedLink(21), claim: null });
+    window.dispatchEvent(new window.Event("pagehide"));
+    await reached();
+    await until(() => waiting().removing.size === 0, "the answer of the removal");
+    assert.deepEqual([waiting().links.length, waiting().count], [99, 119]);
+    release();
+    await until(() => waiting().links.at(-1)?.url === numberedLink(20), "the pages read again");
+    assert.equal(waiting().count, 119);
+  });
+
+  it("finds every Waiting link for Try all again, but not one that is being removed", async () => {
+    const { waiting, timesAsked } = await opened({ seed: waitingFrom(1, 120) });
+
+    await until(() => waiting().links.length === 50, "the first Waiting links");
+    waiting().remove({ url: numberedLink(100), claim: null });
+    await drawn();
+
+    const found = await waiting().everyUrl();
+
+    assert.equal(new Set(found).size, 119);
+    assert.deepEqual([found[0], found.at(-1)], [numberedLink(120), numberedLink(1)]);
+    assert.ok(!found.includes(numberedLink(100)));
+    assert.equal(timesAsked("/api/waiting-links?cursor="), 2);
+    assert.equal(waiting().links.length, 50);
+  });
+
+  it("finds no Waiting link for Try all again when a page fails, and says so", async () => {
+    const { waiting, fails } = await opened({ seed: waitingFrom(1, 120) });
+
+    await until(() => waiting().links.length === 50, "the first Waiting links");
+    fails(true);
+    assert.deepEqual(await waiting().everyUrl(), []);
+    assert.deepEqual(shownTexts(), [WAITING_LINKS.noneTried]);
+
+    fails(false);
+    assert.equal((await waiting().everyUrl()).length, 120);
+    assert.deepEqual(shownTexts(), []);
   });
 });

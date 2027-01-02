@@ -5,6 +5,7 @@ import type { TestContext } from "vitest";
 
 import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { WaitingLinksSchema } from "../src/core/contract/waiting-contract.ts";
 import { dueTries } from "../src/core/waiting-links/waiting-rows.ts";
 import { tokensWithRoom } from "../src/features/access/core/agent-token-budget.ts";
 import { pasteLinksThenSaveCursor } from "../src/features/paste/core/batch-paste.ts";
@@ -21,11 +22,14 @@ import {
   answers,
   instanceBefore,
   leadsTo,
+  numberedLink,
   page,
   removed,
   save,
   sweepAt,
+  waitingFrom,
   waitingLinks,
+  waitingPageAfter,
 } from "./waiting-fixtures.ts";
 
 const LATE = "https://late.test/page";
@@ -39,6 +43,9 @@ const NEW_TODAY = "https://new.test/today";
 const HOSTS = ["late.test", "fixed.test", "new.test", "site.test", "loop.test", "t.co"];
 
 const PAGE = { title: "A page", markdown: "Text that somebody read in a tab.\n\n".repeat(20) };
+
+const urls = (from: number, to: number) =>
+  Array.from({ length: from - to + 1 }, (_, at) => numberedLink(from - at));
 
 const savedUrls = (instance: Instance) => storedItems(instance).map(({ url }) => url);
 
@@ -283,6 +290,48 @@ describe("a Waiting link", () => {
       (await waitingLinks(instance)).map(({ state, nextTryAt }) => ({ state, nextTryAt })),
       loops.map(() => ({ state: "unreached", nextTryAt: null })),
     );
+  });
+
+  it("stands on one page of the list, also when others come and go between two reads", async (t) => {
+    const { instance } = await instanceBefore(t, HOSTS, () => answers(502));
+
+    instance.database.script(waitingFrom(1, 120));
+
+    const first = await instance.read("GET", "/api/waiting-links", WaitingLinksSchema);
+
+    assert.deepEqual(
+      first.links.map(({ url }) => url),
+      urls(120, 71),
+    );
+    assert.partialDeepStrictEqual(first, { total: 120, triesAgain: true });
+    assert.ok(first.next !== null);
+
+    instance.database.script(waitingFrom(121, 125));
+    instance.database.script(
+      `delete from waiting_links where typed_url in ('${[120, 71, 60].map((number) => numberedLink(number)).join("','")}')`,
+    );
+
+    const second = await waitingPageAfter(instance, first.next);
+
+    assert.deepEqual(
+      second.links.map(({ url }) => url),
+      [...urls(70, 61), ...urls(59, 20)],
+    );
+    assert.ok(second.next !== null);
+
+    const last = await instance.send("GET", `/api/waiting-links?cursor=${second.next}`);
+
+    assert.deepEqual(JSON.parse(last.body), {
+      links: urls(19, 1).map((url) => ({
+        url,
+        state: "unopened",
+        lastTriedAt: null,
+        nextTryAt: 99_999_999_999_999,
+        claim: null,
+      })),
+      next: null,
+    });
+    assert.equal((await instance.send("GET", "/api/waiting-links?cursor=newest")).status, 400);
   });
 
   it("keeps no user name and no password of its address", async (t) => {

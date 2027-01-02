@@ -32,6 +32,8 @@ export const HighlightParamsSchema = IdParamSchema.extend({
   highlightId: CanonicalNumberTextSchema,
 });
 
+export const WaitingQuerySchema = z.object({ cursor: CanonicalNumberTextSchema.optional() });
+
 export function cursorParam<Cursor>(parse: (text: string) => Cursor | null) {
   return z
     .string()

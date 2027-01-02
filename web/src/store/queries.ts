@@ -12,6 +12,7 @@ import type { HighlightsList } from "../../../src/core/contract/highlights-page-
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { ItemPage } from "../../../src/core/contract/item-route-wire.ts";
 import type { SearchReport } from "../../../src/core/contract/search-contract.ts";
+import type { WaitingHead, WaitingPage } from "../../../src/core/contract/waiting-contract.ts";
 import { clamp } from "../base/clamp.ts";
 import { isSearching } from "../base/filters.ts";
 import type { Filters, ListQuery } from "../base/filters.ts";
@@ -27,7 +28,7 @@ import type { ItemRead } from "./api.ts";
 import { keepItems } from "./known-items.ts";
 import { precedes } from "./list-order.ts";
 import { fetchTidyings } from "./tidying-api.ts";
-import { fetchWaitingLinks } from "./waiting-api.ts";
+import { fetchWaitingLinks, fetchWaitingLinksAfter } from "./waiting-api.ts";
 
 const POLL_MS = 1000;
 const SLOW_POLL_MS = 5000;
@@ -275,9 +276,25 @@ export function highlightsQuery(filters: Filters) {
   });
 }
 
-export const WAITING = queryOptions({
+interface WaitingPart extends WaitingPage {
+  readonly head: WaitingHead | null;
+}
+
+export type WaitingRead = InfiniteData<WaitingPart>;
+
+async function waitingPart(cursor: string, signal: AbortSignal): Promise<WaitingPart> {
+  if (cursor !== "") return { ...(await fetchWaitingLinksAfter(cursor, signal)), head: null };
+
+  const { links, next, ...head } = await fetchWaitingLinks(signal);
+
+  return { links, next, head };
+}
+
+export const WAITING = infiniteQueryOptions({
   queryKey: ["waiting-links"],
-  queryFn: ({ signal }) => fetchWaitingLinks(signal),
+  initialPageParam: "",
+  getNextPageParam: ({ next }: WaitingPart) => next,
+  queryFn: ({ pageParam, signal }) => waitingPart(pageParam, signal),
 });
 
 export const TIDYINGS = queryOptions({

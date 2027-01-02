@@ -16,6 +16,8 @@ export const WAITING_LINKS = {
   save: "Save",
   cancel: "Cancel",
   unread: "Couldn’t load the waiting links.",
+  loadingAll: "Loading all links…",
+  noneTried: "Couldn’t load all waiting links, so none was tried again.",
   fold: "Hide links",
   foldMore: "Show fewer links",
 } as const;

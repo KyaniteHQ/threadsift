@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { useVisitor } from "../data/database-context.ts";
@@ -9,7 +9,7 @@ const HOLD_MS = 1000;
 export function useNoticesSettled(): boolean {
   const enabled = !useVisitor();
   const tidyings = useQuery({ ...TIDYINGS, enabled });
-  const waiting = useQuery({ ...WAITING, enabled });
+  const waiting = useInfiniteQuery({ ...WAITING, enabled });
   const [late, setLate] = useState(false);
   const pending = enabled && !late && (tidyings.isPending || waiting.isPending);
 
