@@ -8,10 +8,12 @@ import { NOTHING } from "../src/core/contract/nothing.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { JobLoop } from "../src/targets/node/job-loop.ts";
 import { claims, releaseClaim } from "./claim-fixtures.ts";
+import { botProviderInstance } from "./grok-bot-provider-fixtures.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import { silent } from "./loopback-server.ts";
+import { outsideServer } from "./outside-server.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
 const EARLY_WORK_MS = 200;
@@ -24,7 +26,15 @@ async function digestLoop(instance: Instance, attempts: number): Promise<JobLoop
   await instance.setUp();
   await saveProvider(instance);
 
-  const ports = () => ({ ...instance.core, jobs: loop.queue });
+  return loopWithDigest(instance, attempts);
+}
+
+async function loopWithDigest(
+  instance: Instance,
+  attempts: number,
+  network = instance.core.network,
+): Promise<JobLoop> {
+  const ports = () => ({ ...instance.core, network, jobs: loop.queue });
   const loop = new JobLoop(ports, ports);
 
   instance.database.exec(
@@ -245,6 +255,39 @@ describe("the job loop of the container", () => {
       }
     },
   );
+
+  it("records the send to the Grok Bot that a planned stop waits for, so that it is not sent again", async () => {
+    const accepted = Promise.withResolvers<Response>();
+    const outside = await outsideServer(() => accepted.promise);
+    const instance = await botProviderInstance();
+
+    vi.spyOn(instance.core.jobs, "wake").mockImplementation(NOTHING);
+
+    try {
+      const loop = await loopWithDigest(instance, 0, outside.network);
+
+      await loop.start();
+      await until(
+        "the job sends its task",
+        () => outside.asked.length,
+        (sends) => sends === 1,
+      );
+      await loop.stop(() => {
+        accepted.resolve(new Response(null));
+      });
+
+      assert.equal(untriedAgain(instance, 0), 1);
+      assert.equal(
+        instance.database.rowCount("ai_tasks", "state = 'running' and sent_at is not null"),
+        1,
+      );
+      assert.equal(outside.asked.length, 1);
+    } finally {
+      accepted.resolve(new Response(null));
+      await outside.stop();
+      await instance.close();
+    }
+  });
 
   it("reads a new link while the Digests that were queued before it wait for the Provider", async () => {
     const model = await silent();

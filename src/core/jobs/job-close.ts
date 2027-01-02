@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { cutOffTasks, givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
-import { GROK_BOT_EXECUTOR, OPEN } from "../ai-tasks/ai-task-state.ts";
+import { CLI_EXECUTOR, GROK_BOT_EXECUTOR, OPEN, RUNNING } from "../ai-tasks/ai-task-state.ts";
 import { AI_JOB_KINDS, INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
@@ -42,7 +42,10 @@ function closeJobs(db: Database, which: Readonly<SQLWrapper> | undefined) {
   return db.update(jobs).set(CLOSED_JOB).where(and(which, jobOpen()));
 }
 
-const AI_WORK_NOT_AT_THE_BOT = sql`${jobs.kind} in (${listed(AI_JOB_KINDS)}) and not exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${aiTasks.executor} = ${GROK_BOT_EXECUTOR} and ${OPEN})`;
+const hasTask = (executor: string, state: Readonly<SQLWrapper>) =>
+  sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${aiTasks.executor} = ${executor} and ${state})`;
+
+const AI_WORK_NOT_AT_THE_BOT = sql`${jobs.kind} in (${listed(AI_JOB_KINDS)}) and (not ${hasTask(GROK_BOT_EXECUTOR, OPEN)} or ${hasTask(CLI_EXECUTOR, RUNNING)})`;
 
 export async function runningGivenBack(db: Database, which: "all" | "ai-work"): Promise<void> {
   const givenBack = db.select({ id: jobs.id }).from(jobs).where(jobIs("queued"));
