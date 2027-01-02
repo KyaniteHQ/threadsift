@@ -1,0 +1,106 @@
+# Y07
+
+### Y07-1 Lookup of Items stored under an older spelling of a YouTube link
+- Kind: removal
+- What / which older thing it serves: a page save first looks for an Item whose stored `normalized_url` is another spelling of the same video (`m.youtube.com/watch?...`, or the same path with any query) and then uses that older key. It serves Items saved before `parseLink` gave each video one key.
+- Places: in the share `src/features/paste/core/page-save.ts:13`, `:68` (`storedLink`). The mechanism: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), and the list of `addresses` in `namingOf`/`firstStored` (`:101`, `:130`). Other callers: `src/features/paste/core/save-link.ts:98`, `:242`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122`.
+- Proof: commit 72853412 gives the reason: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". d912940c already dropped most of the older spellings, and the YouTube part stayed. Today every new key comes from `parseLink`, which gives a video exactly `https://youtube.com/watch?v=<id>`. The tests have to write the other keys straight into the table. I ran `parseLink` twice over 389,025 generated YouTube addresses. Its result was stable except where a query pair itself starts with `?` and is left in front after filtering (`/?t=1&??v=abc` is stored as `/??v=abc`, which reads as `/?v=abc`). Only for such malformed links can today's build reach the lookup. Without it, a second malformed spelling becomes a second Item.
+- Keep: `storedLink` shrinks to `parseLink(address)`; `needsResolving` and the alias lookup for short links stay; `holdsNoItems`, `holdsEveryItem` and the unique key stay.
+- Needs a step first: convert once. Rewrite each `items.normalized_url` to `parseLink(normalized_url).normalizedUrl`, and do the same for the keys in `item_aliases` and `waiting_links`. Two Items can get the same key, so he has to merge or delete one of them by hand, without losing a Note or Highlight. Then take a new Export, because an old one brings the old keys back.
+
+### Y07-2 Second length check of the normalized link in `savePage`
+- Kind: removal (goes with Y07-1)
+- What / which older thing it serves: `storedLinkRefusal(link.normalizedUrl, ...)` checks the length of a key that was read from the database, because an older key can be longer than today's.
+- Places: `src/features/paste/core/page-save.ts:71`, the first argument only.
+- Proof: `savePage` has one caller, `paste.ts:36`, and `paste.ts:64` has already run `pageLinkRefusal` on the same address, which checks `parseLink(absoluteUrl).normalizedUrl` (`page-save.ts:41`). Once Y07-1 is gone, line 71 checks the same string again.
+- Keep: the `originalUrl` argument. `itemAddressFor` rewrites an address that holds credentials, and percent-encoding can make it longer than what was typed. Keep `LONG_SAVED_LINK` too: an Item saved by a long link alone keeps its long `original_url`, and a later page for a shorter spelling meets it.
+- Needs a step first: the step of Y07-1
+
+### Y07-3 The Daily copy ends when another build started it
+- Kind: removal, my choice
+- What / which older thing it serves: each slice of a Daily copy compares `copy_layout` (a hash of the newest migration, format and columns) with that of the running build, and ends the run as `replaced` when they differ. It serves only a copy that an older or newer build started.
+- Places: in the share `src/features/backup/core/export-job.ts:93-98` (the part of `copyIsCurrent` that is about the layout). The chain: `src/features/backup/core/daily-copy-rules.ts:12-18` (`NEWEST_MIGRATION`, `DATABASE_IS_OF_THIS_BUILD`, `currentLayout`), `:35`; `src/features/backup/core/export-format.ts:137` (`buildLayout`); `src/features/backup/core/daily-copy.ts:73`, `:75`, `:80`; `src/features/backup/core/copy-upload.ts:48`; `src/core/export-runs/export-state.ts:70-75`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187-199` and the test after it ("a build that is older than the database").
+- Proof: within one build `currentLayout` is a constant, and `openedCopy` writes that constant. The only other value is `""`, set by `copiesNoLongerCurrent` at the start of a Restore, and the same batch ends every running copy (`restore-start-clearing.ts:17-20`), so no slice meets it. Both tests of the mismatch write a made-up layout by hand.
+- What he loses: after an update that changes the schema, the next copy comes up to a day later instead of at once. Until then the newest copy is one that the new build cannot restore. Without the check in `copy-upload.ts:48`, an old build that still runs beside a migrated database can mark its copy as good, so he stops the Instance before an update.
+- Keep: `inBucket` and `dailyCopy.kind === "none"` in the same condition, because the owner can change the bucket during a copy. Keep the failure `replaced`, which a new Export and a changed bucket use. Keep one mark for "made before a Restore" (today `copy_layout = ''`), read by `daily-copy-status.ts:44` and by the due condition; a flag is enough.
+- Needs a step first: let no Daily copy run during the update; the column change belongs in the new baseline
+
+### Y07-4 CSS token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: the wash on the Highlight that the Reader jumps to, from the look of #1140. Nothing draws it any more.
+- Places: in the share `design/system/styles/gallery.css:23`; the same token in `desk.css:24`, `field.css:23`, `marker.css:24`.
+- Proof: `git grep highlight-flash` finds only these four definitions. The theme entry that read it (`--color-highlight-flash`) went in b3a62fcb (#1416), the check that named it in 5a4f4fcb (#1430), and its row in DESIGN.md is gone too. It is the only token of `gallery.css` with no reader outside the Style files.
+- Needs a step first: none
+
+### Y07-5 Chrome store sign-in with a stored private key
+- Kind: unsure (a removal once he confirms the setting below)
+- What / which older thing it serves: a second way to sign in to the Chrome Web Store, with `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`, used only when the workflow has no Google identity provider set.
+- Places: `tools/extension-store-access.ts:13-17` (`CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `:23-24`, `:30-32`, `:52`, `:64-77`, `:177-201` (only the `token` line stays, and the `scope` parameter goes); `tools/extension-stores.ts:98-102`; the two secrets in `.github/workflows/release.yml:357-358` and `.github/workflows/extension-stores.yml:69-70`; the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` in both workflows; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: with the variable set, the Google step gives a token or fails the job, and `ChromeSignInSchema` takes the token first, so the key is never used. The doc says "The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token." The repository cannot show whether the variable is still set, so this is not proven dead. `encodedJwt` and `issuedNow` stay for Firefox.
+- Needs a step first: check that the variable is set in the environment `extension-stores`; then delete the two secrets and the key at Google
+
+### Y07-6 `ownerKey` in the info file of the screenshot tool
+- Kind: removal
+- What / which older thing it serves: no older version; a field that is written and parsed but that nobody reads.
+- Places: `tools/screenshots/info.ts:11`, `tools/screenshots/serve.ts:37`.
+- Proof: the only reader of the file is `tools/screenshots/shoot.ts:63`, which signs in with `cookie` and never names `ownerKey`. The layout-check skill, which tells agents how to use the file, names only `cookie` and `base`. `tools/ui-notes/serve.ts:26` takes the key from the Instance and not from this file. The field came with ea72726c (#1451). `Instance.ownerKey` in `tools/sample-instance/instance.ts` stays for `ui-notes`.
+- Needs a step first: none
+
+### Y07-7 Test and smoke calls to the old bot addresses
+- Kind: removal (goes with `BOT_ADDRESSES`, `src/http/app.ts:15-23`)
+- What / which older thing it serves: these calls use `/api/items`, which has no route of its own. It works only because `BOT_ADDRESSES` maps the old address of the installed bot script to `/api/v1/items`.
+- Places: in the share `smoke/saved-item.ts:24` and `test/bot-script-links.test.ts:49`. Outside it, `test/bot-bookmark-sync-harness.ts:31` and `test-worker/built-worker.test.ts:121`.
+- Proof: no route file registers `/api/items` without a further part; the list and the save are at `/api/v1/items`. None of these calls is the bot script, so they only keep the mapping in use. Change them to `/api/v1/items`. `/api/items/{id}/status` in `smoke/saved-item.ts:48` is a current route and stays.
+- Needs a step first: none for these calls. The mapping itself goes only after the bot script (`bot/scripts/threadsift.sh:31-37`) uses `/api/v1` and his Grok Bot is updated.
+
+## Looked old but stays
+
+- `test/bot-script-links.test.ts:156` (`bot-v14`): a made-up installed release; the script's `update` needs some release tag in `VERSION`.
+- `web/src/bot-setup/bot-setup-text.ts:47` ("An earlier token keeps working"): the owner can create two tokens with today's build.
+- `src/features/paste/core/page-save.ts:83` (`LONG_SAVED_LINK`): reached by a long link saved alone, then a page for a shorter spelling.
+- `src/features/backup/core/export-job.ts:82` (`generations`): names the stored pieces of each slice, so a retried slice does not mix files.
+- `src/features/backup/core/export-job.ts:57-62` (`rebuild`): the library can change while a slice is built.
+- `src/core/schema/media-tables.ts:7` (`failed`): today's picture fetch writes it, and the removal of an X post reads it.
+- `src/core/contract/sealed-credential.ts:7` (`unreadable`): a changed or lost secret key causes it today.
+- `src/features/ai/core/ai-task-progress.ts:9` (`reported`, `applied`): a bot error and a finished task enter these states today.
+- `src/features/x/core/x-intake-writes.ts:28` (`itemAtGeneration`): refuses an answer for an Item that changed after the task was sent.
+- `web/src/grok-bot/grok-bot-api.ts:39` (409): today's answer when the bot is still the saved Provider.
+- `web/src/reader/PostTextComponents.tsx:142` (`PASTED_COMPONENTS`): the current display of a pasted text.
+- `web/src/paste/shown-face.ts:7` (`WITHOUT_OPEN`): an Item whose deletion is being sent.
+- `tools/checks/writes/tested-findings.ts:15` (`VERSIONS`): both column names exist in the current schema.
+- `test/browser-storage.ts:38` (`ownKeys`): the app calls `Object.keys(localStorage)`.
+
+## Files
+
+- ~/.cache/threadsift-compat/src/tools/checks/writes/tested-findings.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-job.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/shown-face.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/info.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/page-reader-worker.ts: read
+- ~/.cache/threadsift-compat/src/test/browser-storage.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/MoreTopics.tsx: read
+- ~/.cache/threadsift-compat/src/test/bot-script-links.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterDialog.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-intake-body.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/HighlightList.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-text.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/gallery.css: read
+- ~/.cache/threadsift-compat/src/tools/social-preview/build.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-intake-writes.ts: read
+- ~/.cache/threadsift-compat/src/smoke/saved-item.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-store-access.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/App.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/github-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/media-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/database-connection.ts: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/sealed-credential.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/page-save.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-reveal.ts: read
+- ~/.cache/threadsift-compat/src/test/x-reader-waits.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BackupState.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-progress.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/PostTextComponents.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/similar-items.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-visits.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/page-unreadable.ts: read

@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-8 -> T14-4 (the test at `test/bot-kinds-apply.test.ts:27,38` is listed there; the rest of that test stays)
+- H04-1 -> T14-1
+- H04-2 -> T14-4
+- H07-11 -> T16-4 (the old kind in the test; the test itself stays, because it is the only read of a closed task) and T16-1 (the `null` of `describerOf` and the optional chaining, `src/features/ai/core/bot-task-kinds.ts:35-40`, `src/features/ai/core/ai-task-read.ts:32-34`; verdict "my choice"). Both already keep the `null` of `botKindOf`, which an X link task posted to the result route reaches (`src/features/ai/core/bot-answer.ts:44-46`)
+- H08-8 -> T14-4 (`kindForBot`), T14-1 (`BOT_ADDRESSES`), T16-4 (`topic_proposals` in the test), T19-10 (`refused_with`: the comparison stays, only the rule that freezes the sentences goes)
+- Q1-15 -> T16-1, T16-4. Its reason does not hold as written: closed rows never reach `describerOf`, because `src/features/ai/core/ai-task-read.ts:30` answers "closed" first. Only an open task of another build does, which is why T16-1 has a check before the update
+- U2-2 -> T14-1
+- U5-4 -> T14-4
+- U6-4 -> T14-1
+- Y09-5 -> T14-4 (`src/features/ai/http/ai-task-routes.ts:69` only passes on what `readableTask` returns and needs no change)
+- Y16-2 -> T14-1 and T14-4 (the sentences in `roadmap.md:27`), T15-3 (the `summary` of the example Digest)
+
+## Changes to known entries
+None. The places that the script flagged lie inside ranges or symbols that T14-1, T14-4, T16-1 and T16-4 already name. Own searches for the three addresses, `BOT_ADDRESSES`, `servedPath`, `getPath`, `kindForBot`, `describerOf` and the four old kinds found no further place in T14-1 or T14-4.
+
+## New entries
+None.
+

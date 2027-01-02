@@ -1,0 +1,105 @@
+# Y39
+
+### Y39-1 A Restore that failed after it wrote rows, and the release check between its units
+- Kind: removal
+- What / which older thing it serves: the state "failed with `wrote` = 1, still holds the library". Only a Restore that one build started and another build goes on with can reach it.
+- Places in the share: `src/core/schema/restore-tables.ts:38-69` allows the combination (no CHECK ties `failed` to `wrote` = 0); `test/one-digest-migration.test.ts:42-45,110-117` and its `FAILED_RESTORE` / `LATER_RESTORE`.
+- Places of the chain: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`), `restore-phase.ts:14-23` (`afterRelease`); `src/core/library-hold/restore-hold.ts:20` (second branch of `HOLDS_LIBRARY`); `"failed"` as a start of the move `undo` in `restore-lifecycle.ts:16,28` (`STOPPABLE`; `cancelUnwritten` still needs it); `holdsLibrary` in `src/core/contract/restore-contract.ts:269`, `restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts:132-160,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); sentences in `src/features/backup/http/restore-route-text.ts:49,71,73`, `src/http/openapi.ts:96`, `docs/architecture/export-backup-and-restore.md:36,38`; tests `restore-holding.test.ts`, `library-hold.test.ts:35`, `restore-steps.test.ts:96` (and the "after an update" half of `:82`), `restore-object-recovery.test.ts:70`, `test/migration-fixtures.ts:57-74`.
+- Proof: the move `refuse` is made only by `refusedUnit`, which has two callers. `checkUnit` runs in the phase `check`, before any row: `wrote` is set only by `libraryWritten`, called only at `restore-records.ts:117` in the phase `tables`. `verifiedRelease` runs in the later phases but turns only `other-release` and `other-build` into a refusal. Both compare the same uploaded manifest with the migration and the table layout of the running build, which the check phase had already accepted, so they change only when the build or its schema changes in the middle of the run. All tests reach it by inserting a migration `9999_newer.sql` or by writing the row by hand. Every other error of these phases is thrown, and ends as `paused`.
+- What stays: the comparison inside `readManifest` and `readRelease`, which refuses a zip of another build in the check phase. The later phases that read the zip still call `releaseFor`; an update in the middle would then make the unit throw and the run end as `paused`, which the owner can cancel. `search` and `highlights` do not use the release, so they would go on without a check. `wrote` stays: it chooses between `cancelUnwritten` and `undo`, and `CURRENT_RUN` in `item-file-objects.ts:26` uses it.
+- Needs a step first: finish or cancel every Restore on each Instance, also a failed one that still holds the library, and from then on do so before each update.
+
+### Y39-2 A separate first read of the manifest, and separate answers, for an Export of another release
+- Kind: removal, my choice
+- What / which older thing it serves: `ReleaseSchema` reads `migration` alone before the whole manifest, so that an Export in an earlier manifest form is named "made by another release" and not "not in the export format".
+- Places in the share: `test/restore-check-variants.ts:119-130` (a manifest with `format: 3` and `0001_daily_copy.sql`, "the release before this one") and `:137-145` (`other-build`).
+- Places of the chain: `src/features/backup/core/restore-check.ts:24,49-59`; codes `other-release` and `other-build` in `src/core/contract/restore-contract.ts:130-131`; texts in `web/src/settings/restore-text.ts:105-108`, of which "Restore it with the release that made it, then update that instance" speaks only to the holder of an old Export.
+- Proof: an Export of today's build always has `format` 4 (`export-format.ts:15`), today's migration and today's layout, so neither code can be reached by it. Without the first read `ManifestSchema` refuses another `format` as `format`. The comparisons of migration and layout must stay as refusals, but they can answer with `format` too.
+- He loses: the sentence that tells him why an older Export or Daily copy is refused, and what to do with it.
+- Needs a step first: take a fresh Export after the update and restore it once, before older Exports are thrown away.
+
+### Y39-3 Test of the migration to one Digest form
+- Kind: removal
+- What / which older thing it serves: `0002_one_digest.sql`, which converts a library from before 30 December 2026 (Proposals, log entries, `reading_progress`, stored Reddit text, Summary).
+- Places: `test/one-digest-migration.test.ts:1-123` (whole file); with the other migration tests, `test/migration-fixtures.ts`.
+- Proof: the test builds its database from the migrations before `0002` and only checks the conversion. With one baseline there is no earlier schema to build. `olderLibrary`, `converted`, `OPEN_RESTORES`, `FAILED_RESTORE` and `assertRefusedWhole` are used only by this file and by `change-scope-migration`, `highlight-note-migration` and `tidy-migration`.
+- Needs a step first: migrate every own Instance to the newest migration, before the chain becomes one baseline.
+
+### Y39-4 `data-sort` on the app's root
+- Kind: removal
+- What / which older thing it serves: an attribute with the sort order of the list, which nothing reads. Its last reader was a browser test that was removed.
+- Places: `design/system/tokens.css:4` (the word `data-sort`); `design/system/settings-table.ts:52`; written through `rootAttributes` in `design/system/settings.ts:75-82`, which maps all `SETTINGS`, `SORT` included. `attribute` then belongs to the rows of `LOOK_ROWS` only.
+- Proof: `git grep data-sort` finds only these two lines: no selector, script, tool or test. `attribute` is read in three places (`settings.ts:80`, `tools/theme-script.ts:11`, `web/src/look/use-settings.ts:49-52`), and all of them only write it out. Commit 344f84bf (24 December 2026) removed the test that read it. The sort order itself is a setting and stays.
+- Needs a step first: none
+
+### Y39-5 `-1` for a database without a migration in the live deploy
+- Kind: removal
+- What / which older thing it serves: `COALESCE(MAX(...), -1)` answers for an empty `d1_migrations` table. No older version is linked to it; it is a dead fallback.
+- Places: `tools/live-deploy.sh:74` (the `COALESCE(..., -1)` only)
+- Proof: the query runs after `cf d1 migrations apply` at line 54 succeeded (`set -e`), and the repository always holds at least the baseline, so the table has a row. If it were empty, `MAX` would give null, `numbers` at line 76 would refuse it, and the script would stop with its own message. The `CASE` that refuses a time it cannot read stays.
+- Needs a step first: none
+
+### Y39-6 A quoted post whose place is outside the post text
+- Kind: unsure
+- What / which older thing it serves: the test first covered X posts that an older build had stored without a place (`start` and `length` null). The baseline commit made the columns required, and the test was rewritten to put the place at 1,000,000.
+- Places: `test/x-withdraw-rows.test.ts:130-134,147,194,205-210` (`misplaced`); `src/features/x/core/x-passage.ts:31-41` (`spansOf` answers null) and `:121`; the same hand-made place in `test/x-short-link-refetch.test.ts:65`.
+- Proof so far: commit d912940c changed `unplaced` (`set start = null, length = null`) to `misplaced`. I found no write of today's build that gives such a place, but I did not follow every writer. Restore may let one in: `X_POST_RULE` (`src/features/backup/core/restore-rules.ts:82`) checks the row alone, not against the text, so a forged or damaged zip could hold one. Then this branch is what makes the removal clear the whole post instead of leaving withdrawn words. If it is kept, it is for that case only.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/live-deploy.sh:68-94`: puts back the Worker that served before, when the new one does not answer. This is the normal deploy, for any failed build, not for one particular older build.
+- `test/live-deploy.test.ts:23` `threadsift-old`: a second database in the list, which proves that the script compares the whole name.
+- `test/live-deploy.test.ts:168`: the earlier Worker is not put back past a migration. A safety rule of the automatic rollback.
+- `src/core/schema/restore-tables.ts:45` `parts_released`, `:46` `wrote`, `:80` `published`, `:81` `absent`: all written and read by today's Restore (resume, cancel, file reservation, missing files).
+- `src/core/schema/restore-tables.ts:40-43` defaults of `phase`, `cursor`, `restored`, `dropped`: `restoreCreated` relies on them.
+- `src/core/schema/restore-tables.ts:91-92` indexes `item_file_objects_copies` and `_run`: used by `copiesOf`, and by `objectsOfRun`, `mappedJobId` and the foreign key.
+- `src/features/backup/core/zip-directory.ts:86-92` and `isFolderEntry`: accept folder entries, which the Export never writes, but an Export that the owner unpacked and zipped again without compression has them.
+- `src/features/backup/core/zip-directory.ts:35-58,117-146`: ZIP64, which today's Export writes when it is large; the rest refuses malformed zips.
+- `src/features/backup/core/restore-changes.ts:22-25`: two line forms, a deleted key and a changed row, both of today's Export.
+- `src/core/waiting-links/waiting-rows.ts:203-225`: ends the tries of a link whose token was revoked, or whose day passed while the Instance was off.
+- `src/core/waiting-links/waiting-rows.ts:233` `library: null`: the sweep has no screen whose library could have changed.
+- `src/core/digest-state/digest-waiting.ts:10`: a caller's Digest that waits for its next attempt after a failure.
+- `src/core/contract/guarded-delete-contract.ts:32` `too-early`: refuses a deadline that is too far ahead.
+- `src/http/unrouted.ts:5-9`: gives an unmatched address under `/api/files` the strict file headers; `/api/files` itself is not an old address.
+- `test/x-withdraw-rows.test.ts:75-108`: replies that only a Highlight still holds; a later read of an X thread can leave a reply out.
+- `src/features/x/core/x-check-refresh.ts:59-61` `hasOlderDigest`: a Digest made from an earlier read of the Item, a current state.
+- `design/system/tokens.css:21-22,70` `--vh`: set by `tools/screenshots/measure.ts:29`.
+- `design/system/tokens.css:122` `--bp-*`: read by `web/src/app/bands.ts:12`.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/contract/guarded-delete-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-check-variants.ts: read
+- ~/.cache/threadsift-compat/src/test/passage-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenFormFields.tsx: read
+- ~/.cache/threadsift-compat/src/test/library-change-triggers.test.ts: read
+- ~/.cache/threadsift-compat/src/design/system/tokens.css: read
+- ~/.cache/threadsift-compat/src/test/one-digest-migration.test.ts: read
+- ~/.cache/threadsift-compat/src/bot/routines/threadsift-bookmarks.md: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-refresh.ts: read
+- ~/.cache/threadsift-compat/src/test/worker-adapters.test.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/LICENSE: read
+- ~/.cache/threadsift-compat/src/test/hook-page.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/digest-fields.ts: read
+- ~/.cache/threadsift-compat/src/test/note-orders.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/unrouted.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/restore-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/guarded-delete.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SwapButton.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/zip-directory.ts: read
+- ~/.cache/threadsift-compat/src/test/lost-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/test/passkey-device.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/related-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/fetch-result.ts: read
+- ~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-rows.ts: read
+- ~/.cache/threadsift-compat/src/test/x-author-pictures.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check.ts: read
+- ~/.cache/threadsift-compat/src/tools/live-deploy.sh: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryPage.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-changes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-return-focus.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/AuthShell.tsx: read
+- ~/.cache/threadsift-compat/src/test/live-deploy.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-waiting.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-rows.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-cancel.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-job.ts: read

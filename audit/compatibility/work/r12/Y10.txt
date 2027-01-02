@@ -1,0 +1,114 @@
+# Y10
+
+### Y10-1 The named import cursor: `import` in the batch call, its table and its read
+- Kind: removal
+- What / which older thing it serves: `import: {name, cursor, previous, previousUpdatedAt}` stores a resume position per name. It was made for the old bot script's bookmark cursor and for the web app's old Import page at `/import`, and both are gone.
+- Places: `src/core/contract/batch-wire.ts:4`, `:17` (request), `:21` (`field: "import"`), `:33` (answer `import`, sent as null on every answer today). Chain outside the share: `src/core/contract/import-contract.ts:5-38`, `:64-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, both write schemas, `ImportStateSchema`); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/core/batch-paste.ts` (`pasteAll`, `pasteLinksThenSaveCursor`, `BatchDone.import`); `src/features/paste/http/batch-routes.ts` (route text, 400 and 503 texts, `invalidBatch`); `src/features/paste/http/import-route.ts` and `src/http/routes.ts:31`, `:59`; table `imports` in `src/core/schema/import-tables.ts:7`, `src/features/backup/core/backup-tables.ts:151`, `tools/checks/table-owners.json:23`, `tools/checks/writes/derived-rows.ts:206`; cases in `test/batch.test.ts`, `restoring`, `restore-limits`, `restore-row-rules`, `table-rows.ts`, `token-budget`, `token-scopes`, `waiting-links`, `served-reads`, `openapi`; the words "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`.
+- Proof: no client of today's build sends or reads it. The web app sends only `batchOf(links)` and reads only `results` (`web/src/paste/batch-api.ts:23`, `:30`); commit 623d12bd removed the Import page, the last sender. The bot sends only `{"links": ...}` and keeps its position in `bookmark_window` through `/api/imports/x-bookmarks-marker` (a6bbff8a, b18827cf). `skills/threadsift-api/SKILL.md` names neither the field nor the read.
+- Counter-evidence to weigh: the v1 document for agents still describes `import` in the batch text, so an outside agent could use it. But `GET /api/imports/{name}`, which gives the `updatedAt` that a guarded write needs, is not under `/api/v1`, and the v1 document leaves it out (`src/http/served-document.ts`, `servedDocument`). Without the feature an agent sends the same links again, which the guide calls safe.
+- Stays: `bookmark_window`, its two routes, `BookmarkWindow*` and `BATCH_LINKS_MAX`. `BOOKMARK_IMPORT` stays as the route's name; only the rule that reserves it in `ImportNameSchema` goes.
+- Needs a step first: check that no script of his own sends `import` to the batch call. Dropping the table is a schema change, so it belongs in the new baseline, with a fresh Export after it.
+
+### Y10-2 `PROBED_WRITE_DEADLINE`: 15 extra seconds for saving the X reader
+- Kind: removal
+- What / which older thing it serves: the save of "Read X links with" waits `PROBE_MS` longer than a database write, because the answer once probed the Grok CLI. That reader was removed in c8dedb30.
+- Places: `web/src/base/write-deadlines.ts:23`; only user `web/src/settings/x-api.ts:15`, `:38` (`saveXReader`), which takes `DATABASE_WRITE_DEADLINE` instead.
+- Proof: `PUT /api/settings/x` runs `chooseXReader` (`src/features/x/core/x-settings.ts`): one database write, then `readXSettings`, which reads rows and opens sealed keys. `grokBotConnection` and `xApiTokenState` call nothing outside and start no CLI. The constant dates from c59c543c, when the settings view held the CLI's state and version. The sibling save of the X token uses a plain saved setting, and `saveXLimits` already uses `DATABASE_WRITE_DEADLINE`.
+- Stays: `PROBE_MS` and `AI_SAVE_DEADLINE` (`:25`). An AI save really probes a CLI twice: `cliRefusal` and then `readAiSettings`.
+- Needs a step first: none
+
+### Y10-3 The wake for a bot on an older release
+- Kind: removal, my choice
+- What / which older thing it serves: on each tick the Instance looks for a reported bot release below the expected one and sends it a throwaway sample Digest task, so that the old bot updates itself. It serves every older bot, no particular one.
+- Places: `src/features/ai/core/bot-release-wake.ts` (whole file); `src/core/compose/tick.ts:3`, `:45`; `src/features/ai/core/bot-release-ready.ts` (only caller is the wake); `wakeOwner` in `src/features/ai/core/bot-task-start.ts:44`; `src/features/ai/core/ai-task-writes.ts:14`; purpose `release-wake` and column `release` in `src/core/schema/ai-task-tables.ts:7`, `:30`, `:38`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`; the setting `THREADSIFT_BOT_RELEASE_ORIGIN` with `botReleaseOrigin` (`src/targets/shared/settings.ts:14`, `public-origin.ts:39-48`, `src/core/contract/instance-config.ts:15`); `test/bot-release-wake.test.ts`, `test/ai-task-lifecycle.test.ts:287`, `test/instance.ts:49`, `:153`.
+- Proof: `checkRelease` acts only when `REPORTED_RELEASE < RELEASE` (`:59`). With today's bot and today's Instance that is never true.
+- What he loses: an idle bot stays on its old release until its next webhook task or bookmark sync. Both already ask for the expected release and install it (`bot/skills/threadsift/SKILL.md:180`). Roadmap item 3 plans to replace the sample Digest with a ping, so decide this together with it. If he counts the wake as the normal way to update the bot, it stays.
+- Needs a step first: after each later bot release, start one bot run or say "update threadsift". The column and the purpose go with the new baseline.
+
+### Y10-4 The state "unreadable scopes" of an agent token
+- Kind: unsure
+- What / which older thing it serves: a token whose stored scopes this build cannot read gets its own shape on the wire and its own sentence in Settings. In practice that is a list with a scope name of another build, or damaged text.
+- Places: `web/src/settings/TokenRow.tsx:248-249`; `web/src/base/access-text.ts:200` (`scopesNone`); `web/src/settings/token-marks.ts:11`; `src/core/contract/agent-token-contract.ts:11-18` (union, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102-106` (the split into `TokenSchema` and `CreatedTokenSchema`); `src/features/access/core/tokens.ts:54`; the sentence in `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:283`.
+- Proof so far: only `createToken` writes `scopes`, from a list that `ScopeListSchema` checked, and agent tokens are in no Export or Restore (84605e5b). So today's build alone never stores such a value. Migration 0007 deliberately leaves a list with an unknown name as it is.
+- Why unsure: the state also covers damaged data, and it tells the owner why a token has no access. The refusal itself must stay: `scopesOf(...) ?? []` in `verifyToken` answers 403, and the log line `token-scopes-unreadable` reports it. Without the state, the list needs another answer for such a row, such as no scopes.
+- Needs a step first: look at Agent tokens in Settings, and revoke and recreate any token that shows this sentence.
+
+### Y10-5 The Extension's second check for the Read scope
+- Kind: removal
+- What / which older thing it serves: after a 200 from `/api/scopes` the Extension checks the answer for `read` and `add`. The `read` half can never fail; no older version is known that needed it.
+- Places: `extension/lib/address-check.ts:13` (`EXTENSION_SCOPES`), used at `:53`. Only `"read"` goes.
+- Proof: `GET /api/scopes` is itself gated with `access("read")` (`src/features/access/http/access-contract.ts:46`, `:212`), so a token without Read gets 403 with `scope: "read"`, which `addressCheckOfRefusal` turns into the same `scope-refused` (`extension/lib/refusal.ts`). A 200 therefore always lists `read`. It was already so when the check was added (c9415780 mapped that 403 too).
+- Stays: the check for `add`, because a token with Read alone gets a 200.
+- Needs a step first: none
+
+### Y10-6 The image filter on an Item's stored images
+- Kind: removal
+- What / which older thing it serves: `noteInputOf` keeps a stored file as an image only when `itemFileOf(key)?.kind === "image"`. The condition is always true; its origin is 72853412, and no older form is known.
+- Places: `src/features/item-note/core/item-files.ts:91` (becomes `stored.map(({ key }) => key)`), and the import of `itemFileOf` at `:3`.
+- Proof: `storedFiles` comes only from `storedFilesOfItems` (`src/features/item/core/media-reads.ts`), which reads `media.file_key`. Today's two writers build that key with `imageKey` and the stem `img-` (`article-images.ts:161`, `made-picture.ts:72-73`). Restore refuses a `media` row whose key is not an image key of that Item (`holdsFileReference` with `kind: "image"`, `src/core/contract/file-references.ts:31`).
+- Needs a step first: none
+
+## Looked old but stays
+- `Containerfile:26` `ln -s /data /app/.data`: an empty `DATA_DIR=` falls back to `/app/.data`, which must be the volume (7451bfcd).
+- `Containerfile:5`, `:35` `extension/package.json` in the image build: the frozen lockfile covers the whole workspace.
+- `src/features/item-note/core/item-files.ts:102-112` `unstorable`: an altered zip can name a file with a name too long to store; Restore keeps the Item without the file, and the next Export has to pass it (`test/restore-altered-zip.test.ts:60`, `test/missing-text-fixtures.ts:21`).
+- `src/features/item-note/core/item-files.ts:106`, `:113` `missing` and `foreign`: refuse a lost file or a key of another Item.
+- `src/core/x-verifications/x-verification-read.ts:27` `unreadable`: refuses a damaged check and ends its job; it recognises no particular old form.
+- `src/core/kernel/failure-log.ts:6` SQLite names beside `errcode`: D1 gives the name in its message, `node:sqlite` gives the number.
+- `src/targets/node/web-routes.ts:38`, `:47` `/index.html` and `/_headers`: the container answers like Cloudflare's asset server, and both files are in today's web build.
+- `src/core/contract/provider-families.ts:6` `blankAsUnset`: today's form sends an empty model or effort (`web/src/settings/ai-form-input.ts`).
+- `src/core/contract/batch-wire.ts:10` `digest` of a batch link: no client here sends it, but the v1 document offers it to agents and it works without any other route.
+- `src/core/contract/batch-wire.ts:21` the numeric `field` of a refused batch: tells an agent which link is wrong.
+- `src/core/contract/supplied-page.ts:14` `unsupported-reddit`: an agent can still send a page with a Reddit link.
+- `src/features/paste/core/item-queue.ts:84` `held` and `repeated`: `saveRun` guards only the held ones.
+- `src/features/backup/core/export-run.ts:75-77` `removing` and `expired`: current states of an ended Export.
+- `test/restore-finish.test.ts:87` "its old Digests": the Digests of the restored library, a current rule.
+- `test/item-reads-neighbour.test.ts:29` "Older.": an earlier generation of the same thread, a current state.
+- `web/src/base/use-flow.ts:6` `inTransition`: the session view passes true.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/kernel/failure-log.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/item-queue.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/github-owners.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-checkpoint.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-section-in-view.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/provider-families.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/passkey-challenge.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-instance-look.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-wake.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/LoadMore.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/grok-bot/grok-bot-text.ts: read
+- ~/.cache/threadsift-compat/src/test/x-stored-replies.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-run.ts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-spec.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/TokenRow.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/place-popover.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/thread-requirements.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/service-text.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/ub-mode/LICENSE: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-rebuilt.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/EmptyResult.tsx: read
+- ~/.cache/threadsift-compat/src/src/targets/node/web-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-ai-form.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-many-links.ts: read
+- ~/.cache/threadsift-compat/src/tools/worker-headers.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed.test.ts: read
+- ~/.cache/threadsift-compat/src/Containerfile: read
+- ~/.cache/threadsift-compat/src/src/core/contract/request-waits.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/batch-wire.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/address-check.ts: read
+- ~/.cache/threadsift-compat/src/test/list-copies.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/plugin-fetch.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item-note/core/item-files.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/supplied-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-names.ts: read
+- ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-read.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/produce.ts: read
+- ~/.cache/threadsift-compat/src/test/item-reads-neighbour.test.ts: read
+- ~/.cache/threadsift-compat/src/test/token-budget-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/reset-retry.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/write-deadlines.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemGroups.tsx: read
+- ~/.cache/threadsift-compat/src/test/agent-token.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-finish.test.ts: read

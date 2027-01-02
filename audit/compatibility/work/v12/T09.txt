@@ -1,0 +1,45 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# T09 Daily copy: hunt round 12
+
+Checked at d87f10a4 by reading the code and by searching the whole tree for `copy_layout`, `copyLayout`, `currentLayout`, `buildLayout`, `layoutOf`, `DATABASE_IS_OF_THIS_BUILD`, `NEWEST_MIGRATION`, `NEWEST_APPLIED`, `copyIsCurrent`, `runWithCopyCheck`, `copiesNoLongerCurrent`, `openedCopy`, `_journal` and "changes the database". Every hit that has to change is in T09-1 or T09-2. Nothing was run for this theme.
+
+All 17 raw finds describe T09-1 (the database check), T09-2 (the hash) or both. The places that the script marks as unknown are wider ranges, or lines that stay:
+- `src/features/backup/core/daily-copy-rules.ts:12-41`: T09-1 and T09-2 list `:12`, `:14`, `:16-18` and `:35`. The rest of `runWithCopyCheck` (`:30-34`, `:36-41`) stays for the check of the bucket.
+- `test/daily-copy-races.test.ts:187-218`: two tests. `:187-203` is in T09-2 and `:205-218` in T09-1.
+- `src/features/backup/core/daily-copy.ts:17`: in Q2-4 this is the script's reading of `:17`, which there means `daily-copy-rules.ts:17` (T09-2).
+
+## Covered
+- H11-13 -> T09-2
+- Q1-7 -> T09-2
+- Q13-11 -> T09-1 (`module-rules.md:54` included) and T09-2 (`self-hosting.md:146` included)
+- Q2-3 -> T09-2
+- Q2-4 -> T09-1; `NEWEST_MIGRATION` and `test/daily-copy.test.ts:9,40` -> T09-2
+- Q5-11 -> T09-2
+- U3-12 -> T09-1 and T09-2
+- U5-14 -> T09-1 and T09-2
+- Y05-7 -> T09-1; `NEWEST_MIGRATION` and its test -> T09-2
+- Y06-2 -> T09-2
+- Y07-3 -> T09-2 (the hash) and T09-1 (`daily-copy.ts:73`, `copy-upload.ts:48`); that `replaced` stays is T09-3
+- Y13-6 -> T09-1
+- Y22-2 -> T09-2 (`copiesNoLongerCurrent` is at `export-state.ts:112-117`, not `:172-177`)
+- Y26-7 -> T09-2 and T09-1
+- Y37-3 -> T09-2; `daily-copy.ts:73` -> T09-1
+- Y43-3 -> T09-2 (`daily-copy-text.ts:14` included)
+- Y44-2 -> T09-2
+
+Claims that differ from the known entries, where the known entries stand:
+- Q13-11, U3-12, U5-14, Y07-3 and Y26-7 put the database check (T09-1) under "my choice". "Delete now" stands: the check matters only while an old and a new build share one database, or after a rollback.
+- Y37-3 says that the emptied value also ends a running copy (`export-job.ts:96`), so the mark would be needed there. It is not: the start of a Restore ends every unfinished copy in the same batch (`restore-start-clearing.ts:19-20`, `export-state.ts:100-110`). T09-2 is right to leave only `inBucket` at `daily-copy-rules.ts:35`.
+- Several finds name no step, or only "let no copy run". The steps in T09-1 and T09-2 are more exact: an old Worker can also start a copy, and every old copy must get the mark 0 in the conversion.
+
+Tidying only, so no change: after T09-1, `NEWEST_APPLIED` (`export-format.ts:161`) is used only in its own file and no longer needs `export`. No check of the repository fails on that.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+
+Note on the limits: two searches with the pattern `v?` also printed lines from `v6`, `v7` and `v9`, which the task does not name. No decision here rests on them.
+

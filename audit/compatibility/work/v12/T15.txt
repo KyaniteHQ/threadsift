@@ -1,0 +1,14 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-19 -> T16-4 (T15-4 is part of it). Only the old kind and its old answer go; the case stays, because it is the only one that READS a closed task (`test/bot-task-route.test.ts:136`). The test before it (`:101-126`) only posts answers.
+- H04-4 -> T16-4 (T15-4 is part of it), as H03-19
+- H12-23 -> T16-4 (T15-4 is part of it), as H03-19
+- Q10-15 -> T16-4 (T15-4 is part of it). It asks for exactly what the entry says: keep the test with a current kind, drop the old name and the old answer.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

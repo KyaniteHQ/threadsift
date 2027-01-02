@@ -1,0 +1,23 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-15 -> T28-1 (lists `extension/lib/access.ts:12-15`, `:17-23`, `:48`, `:50-52`; the script's comment missed line 12. The open question about `host_permissions` is answered there: only the test copy of `tools/extension-chrome-save.ts:42-55` has them, and line 92 gets the changed expected text)
+- H03-16 -> T28-3
+- H04-16 -> T28-1 (the Reddit relay script of 8205dd7a was an unlisted script registered at run time, never a `content_scripts` key of the manifest, so the entry's "no shipped manifest has ever had either key" holds)
+- H05-18 -> T28-1 (`extension/lib/access.ts:46-60` is `reconcile`, of which only lines 48 and 50-52 change)
+- H12-19 -> T28-1 (the same correction about the Reddit scripts as for H04-16; the package check is handled by the changed line 92)
+- Q11-22 -> T28-1
+- U2-7 -> T28-1 (hosts that WXT's development server adds are no case: `extension/package.json` has no script that starts it)
+- Y18-8 -> T28-2 (same listener, same reason from 1a54df54, same step first)
+- Y29-5 -> T28-4 for `extension/lib/address-check.ts:11`, T28-13 (stays, tidying only) for `extension/lib/save-request.ts:10`; no new fact for the second
+- Y31-7 -> T28-1
+- Y35-4 -> T28-6 for `test/extension-refusals.test.ts`, T28-7 for `test/batch.test.ts:197-198`
+- Y49-1 -> T28-12 (stays: an agent can send a `page` for a Reddit link today and gets this documented code). The places in no known entry, `test/reddit-link.test.ts:16,19`, are the input of the test for that current refusal. They stay, and T28-6 relies on that test
+- Y50-9 -> T28-1
+
+## Changes to known entries
+none
+
+## New entries
+none
+

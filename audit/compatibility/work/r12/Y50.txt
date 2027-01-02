@@ -1,0 +1,133 @@
+# Finder 12, share Y50
+
+### Y50-1 `none` for bot releases without a manifest
+- Kind: removal
+- What / which older thing it serves: `manifest_hash_at` prints `none` for a tag whose tree has no `bot/RELEASE.sha256`. It serves only the tags `bot-v1` to `bot-v13`.
+- Places: `tools/bot-release.sh:56`
+- Proof: Commit d64a5542 (#847) added the manifest and this line together. `git cat-file -e <tag>:bot/RELEASE.sha256` fails for v1 to v13 and succeeds for v14 to v25. The function is called only for the tag that `SKILL.md` pins (`:202`, `:242`, `:252`), which is `bot-v24` at this commit, and releases only count up. Without the line, a tag that lacks the file makes `git show` fail, the hash of empty input differs, and the same three comparisons still refuse it.
+- Needs a step first: none
+
+### Y50-2 Silenced error for bot releases without a setup skill
+- Kind: removal
+- What / which older thing it serves: `2> /dev/null` in `setup_skill_at` hides the git error for a tag that has no `skills/threadsift-setup/SKILL.md`. Only `bot-v1` to `bot-v18` lack it.
+- Places: `tools/bot-release.sh:134` (only the redirection; the function stays)
+- Proof: Commit 1fe0492b (#971) added the skill and this line together. All tags from `bot-v19` hold the file, and only the currently pinned tag is asked (`:206`, `:243`). The result does not change without the redirection: a missing file still gives another hash and `:138` refuses it. `sums_at` (`:142`), which reads a file every tag has, has no such redirection.
+- Needs a step first: none
+
+### Y50-3 Copy of `expected-bot-release.ts` into the work folder, with a guard for its absence
+- Kind: removal
+- What / which older thing it serves: `building` copies the module to the work folder if it exists. The guard fits only a tree from before the module was added (#847), and nothing uses the copy.
+- Places: `tools/bot-release.sh:109`
+- Proof: After `building`, both modes that call it (`refresh` `:207-213`, `release` `:219-228`) run `expected_written`, which overwrites the work copy with `>` (`:188`) before `installed` copies it back. Nothing between them reads `$expected`. So the line has no effect, whether or not the file exists.
+- Needs a step first: none
+
+### Y50-4 Creating folders that always exist
+- Kind: removal
+- What / which older thing it serves: Two `mkdir -p` calls for the folder of `expected-bot-release.ts`. They date from when the script wrote a new file, and the folder now always exists.
+- Places: `tools/bot-release.sh:125` (`installed`), `tools/bot-release.sh:187` (`expected_written`)
+- Proof: `:125` makes `src/features/ai/core` in the checkout, which holds tracked source files such as `bot-install.ts`. `:187` makes the same folder inside the work folder, which `building` already made at `:107`; `expected_written` is called only after `building` (`:212`, `:227`). Keep `:107`.
+- Needs a step first: none
+
+### Y50-5 `createdAt` as the time of a good daily copy
+- Kind: removal
+- What / which older thing it serves: `good.finishedAt ?? good.createdAt` falls back to the start time for a good copy without an end time. No row can have that form; the origin is the nullable column, not a known older build.
+- Places: `src/features/backup/core/daily-copy-status.ts:56`
+- Proof: Only `copyStored` writes `copyState: "good"` (`src/core/export-runs/export-state.ts:136`), and its one caller requires `state = 'ready'` in the same batch (`src/features/backup/core/copy-upload.ts:48`). Only `exportAdvanced` writes `ready`, always with `finishedAt: now` (`export-state.ts:95`). No code sets `finished_at` back to null, and `exports` is not a table that Restore fills. The column stays nullable for running Exports, so the code still has to satisfy the type, for example by selecting the column as not null for good copies.
+- Needs a step first: none
+
+### Y50-6 First reading of only `migration` from the manifest
+- Kind: removal, my choice
+- What / which older thing it serves: `readManifest` parses the manifest twice: first with `ReleaseSchema`, which knows only `migration`, then with `ManifestSchema`. The first pass exists so that a manifest in another build's shape gets `other-release` and not `format`.
+- Places: `src/features/backup/core/restore-check.ts:24` (`ReleaseSchema`), `:26` (the `schema` parameter of `manifestOf`), `:50`, `:59`; test variant `test/restore-check-variants.ts:119-130` ("a manifest of the release before this one", `format: 3`)
+- Proof: Every manifest that today's build writes fits `ManifestSchema`, so one parse followed by the comparison of `migration` accepts and refuses the same zips. Only the refusal code of a zip with another shape changes: `ManifestSchema` refuses it as `format`. The comparison itself (`:52`) is a check that refuses a mismatch and stays.
+- What he loses: for an Export whose manifest has another shape, the message that names another release; it says instead that the zip is not in the export format.
+- Needs a step first: none
+
+### Y50-7 A migration name that can be null
+- Kind: removal
+- What / which older thing it serves: The manifest, the reading of the ledger and the Restore check all allow `migration: null`, a database with no applied migration. Such a database has no tables, so it can neither export nor restore.
+- Places: `src/features/backup/core/restore-check.ts:24`, `:39` (`running: string | null`), `:52` (`migration === null ||`); the chain: `src/features/backup/core/export-format.ts:37`, `:161`, `:200`, `src/features/backup/core/restore-check-unit.ts:22`, `:28`, `:49`, `:74`, `:98`, `src/features/backup/core/restore-job.ts:34`, `:54`, `:58`, `test/zip-fixtures.ts:26`
+- Proof: Both targets insert the name of each migration they apply into `d1_migrations` (`src/targets/node/database.ts:70`, `src/targets/worker/migrate.ts:46`). The tables `exports` and `restores` come from those migrations, so `max(name)` has a value whenever an Export or Restore job runs. This stays true with a single baseline. With a plain `z.string()`, a hostile manifest with `null` is refused as `format`. `max(name)` is typed as nullable, so one place must assert the value.
+- Needs a step first: none
+
+### Y50-8 Store listing rules for permission kinds the Extension no longer has
+- Kind: removal
+- What / which older thing it serves: The intro demands headings for an "optional permission" and for a "required host permission (of `host_permissions` or a content script's `matches`)", and a whole sentence gives the form of that heading. They served the Extension that had the optional permission `cookies` and the Reddit features.
+- Places: `extension/store-listing.md:3` (the words "optional permission," and "required host permission (...)", and the sentence "A required host permission needs a heading ... of its own.")
+- Proof: The manifest (`extension/wxt.config.ts:46-58`) has `permissions`, `optional_host_permissions` and, for Firefox, required data collection permissions only. It has no `optional_permissions`, `host_permissions` or `content_scripts`, and `extension/entrypoints/capture.ts` is an unlisted script. No heading of these kinds is on the page. `cookies` was an optional permission in 2b3260b2 (#852), and the Reddit features left with 1a54df54 (#1438). The rules for permissions, data collection permissions and optional host permissions stay.
+- Needs a step first: none
+
+### Y50-9 Required hosts in the Extension's access cleanup
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` reads `host_permissions` and `content_scripts` from the manifest so that the cleanup does not try to remove them. Found by following Y50-8; the file is outside this share.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), `:48`, `:51` (`!required.has(origin)`)
+- Proof: The built manifest has neither key (see Y50-8), so the set is always empty and the condition always true. The repository has no script that runs `wxt` in development mode (`extension/package.json` has only build, prepare and zip), the one mode in which WXT may add hosts of its own. A later step should confirm with a built manifest; I did not build one.
+- Needs a step first: none. A browser that still holds a host grant from an older Extension loses it in the same cleanup, with or without this code.
+
+### Y50-10 `.wrangler` in the ignore lists
+- Kind: unsure
+- What / which older thing it serves: The state folder of Wrangler, which 5ab47c6f (#1269) dropped from the repository.
+- Places: `.dockerignore:20`, `.gitignore:21`
+- Proof: No script, config or doc of the repository names `.wrangler`, and local state now goes to `.cloudflare` (`playwright.config.ts:73`). Unsure because the installed `cf` 1.4.0 still contains code that refers to `.wrangler` (it reads `.wrangler/deploy/config.json`), and I did not prove that `cf` and the Cloudflare Vite plugin never write the folder. Remove both lines together, because `tools/checks/automation.ts:206` compares the two files.
+- Needs a step first: delete any `.wrangler` folder left in a checkout, or it shows up in git and goes into the image build context.
+
+## Looked old but stays
+- `src/features/backup/core/daily-copy-status.ts:44` `copyLayout <> ''`: the start of a Restore empties the field today (`copiesNoLongerCurrent`), so Settings does not show a copy of the library before it.
+- `src/features/backup/core/daily-copy-status.ts:16-25`: every listed failure is written by today's Export, copy or Restore code.
+- `src/features/backup/core/restore-check.ts:52` and the `unknown-table` refusals: they reject a mismatched or hostile zip.
+- `src/features/x/core/x-owed-reads.ts:18` `OWES_A_READER`: an X post saved while the reader is "auto" and none is set up gets no note (`x-reader.ts` `NO_READER`).
+- `src/features/x/core/x-owed-reads.ts:44` `else` branch: serves the choice "auto".
+- `src/features/x/core/x-thread.ts:143` `leftOut ?? 0`: only a thread with dropped replies has the field (`x-author-thread.ts:187`).
+- `src/features/x/core/x-thread.ts:98-101`: replies whose parent is not in the thread come from callers and X today.
+- `src/features/item/core/shown-text.ts:30`: short texts are stored in the row and long ones in a file (`post-text-files.ts`), both today.
+- `src/features/access/core/agent-token-budget.ts:80`: a save by the owner has no token and needs the guard that always holds, so the batch keeps its shape.
+- `src/core/contract/error-wire.ts`: every schema and code has a current sender; `code` is optional because many refusals carry none.
+- `src/features/access/core/own-origin.ts:8` `http`: loopback and plain HTTP installs are supported.
+- `tools/bot-release.sh:18` `SHA256SUMS` beside `RELEASE.sha256`: `SKILL.md` pins the first, and the second holds the hash of `SKILL.md`, so one list cannot serve both.
+- `.agents/resume:14-21`: the marker stops a second resume of the same orb from adding the hook twice.
+- `.agents/resume:23-25`: works around a current limit of the orb's `/dev/shm`.
+- `.dockerignore:3` `design/prototype`: the owner's checkout still holds private files there (`AGENTS.md:88`).
+- `extension/store-listing.md:83`, `:131` "removes every other host it holds": happens today when the owner changes the address.
+- `test/save-again.test.ts` "a short link that died": a site outage today, not an old link form.
+- `test/session-first-read.test.ts` "the Library before it": a Restore in another tab today.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-status.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-item.ts`: read
+- `~/.cache/threadsift-compat/src/test/session-first-read.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/waiting-links/waiting-tries.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/reader-flows.ts`: read
+- `~/.cache/threadsift-compat/src/extension/store-listing.md`: read
+- `~/.cache/threadsift-compat/src/extension/lib/worker-ports.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-owed-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-filtering.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/shown-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-check-charge.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceSign.tsx`: read
+- `~/.cache/threadsift-compat/src/.dockerignore`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-check.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch-results.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/own-origin.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-terms.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-7.svg`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/sweep.ts`: read
+- `~/.cache/threadsift-compat/src/test/save-again.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/bot-release.sh`: read
+- `~/.cache/threadsift-compat/src/test/token-use.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-shown-card.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/public-host.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/agent-token-budget.ts`: read
+- `~/.cache/threadsift-compat/src/.vscode/settings.json`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/fetch-content.ts`: read
+- `~/.cache/threadsift-compat/src/test/stored-state-rules.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SettledAnnouncement.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderBar.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ChangeOwnerKeyForm.tsx`: read
+- `~/.cache/threadsift-compat/src/.agents/resume`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/log-recovery.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/job-loop.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-thread.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/error-wire.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-state.ts`: read

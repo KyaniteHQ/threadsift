@@ -1,0 +1,30 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H06-1 -> T06-1 (the repeated comparison, `verifiedRelease`, `afterRelease`, `restore-phase.ts:37-48`, `test/restore-steps.test.ts:84-108`) and T06-2 (the migration read with every unit, the key of `releaseFor`)
+- H06-2 -> T06-1 (hold, `holdsLibrary`, texts, `undo` of a `failed` run, trigger, tests); the guards at the top of 0002, 0006, 0007 and 0008 -> T06-3
+- H09-1 -> T06-1
+- Q1-6 -> T06-1; the guards in the migrations -> T06-3
+- Q2-5 -> T06-1 (`restore-contract.ts:264-270` is its `holdsLibrary` at line 269; the rest of that object stays); the guard in the migrations -> T06-3
+- Y04-8 -> R3-T06-3 (stays; see the note below)
+- Y14-1 -> T06-1 and T06-2
+- Y26-6 -> T06-1 and T06-2 (`restore-phase.ts:54` is only the end of the file). The label "my choice" does not fit: the re-check serves a Restore that an older build started, so class A stands
+- Y32-7 -> R3-T06-3 (stays; its counter-argument is wrong, see the note below)
+- Y39-1 -> T06-1; `test/migration-fixtures.ts:57-74` and `test/one-digest-migration.test.ts` -> T06-1 and T06-3. `src/core/schema/restore-tables.ts:38-69` only lacks a CHECK that ties `failed` to `wrote = 0`; nothing there can be deleted
+- Y41-5 -> T06-1 and T06-2; the first lines of the migrations -> T06-3
+
+Note on the phase `highlights` (Y04-8, Y32-7): Y32-7 says that a missing file changes nothing, because `postDisplay` returns `{}`. That is wrong. When the zip lacks the post text file, `namedFilesMissing` (`src/features/item/core/item-rows.ts:30`) sets `post_text_key` to null. `shownPostText` (`src/features/item/core/shown-text.ts:18`) then answers with the short or empty text of the row, so `postDisplay` does return a text. I ran it in a copy of today's tree: one Item with a text file of more than 1,000,000 bytes and a Highlight at 1,050,076, exported, the file `items/1/post-1-1.md` left out of the zip, then restored.
+- With the phase: the Highlight has `status = 'gone'`, `start = null`.
+- Without it: `status = 'attached'`, `start = 1050076`, a place in a text that no longer exists.
+- With the complete zip both give the exported place.
+
+So the verdict "stays" of R3-T06-3 holds.
+
+Search for missed places: `git grep` over the whole repository for `holdsLibrary`, `STOPPABLE`, `verifiedRelease` and `heldRefusalLabel`, and over `src`, `web`, `test`, `tools`, `docs` and `bot` for `HOLDS_LIBRARY`, the `_HELD` texts, `holdLibrary`, `9999_newer` and "after it wrote". Every hit that has to change is listed in T06-1, T06-2 or T06-3. I did not run the removals of T06-1 and T06-2 again; their entries report that run.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

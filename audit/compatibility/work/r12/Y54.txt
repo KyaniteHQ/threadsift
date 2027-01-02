@@ -1,0 +1,101 @@
+# Y54
+
+### Y54-1 `statusId` and `url` in the stored context of an X intake task
+- Kind: removal
+- What / which older thing it serves: Two fields that each `x_intake` task stores in `ai_tasks.context` and that the schema then requires when it is read back. Nothing uses their values; they have been there since the first intake (f2fc4bc3, 13 November 2026).
+- Places: `src/core/contract/x-intake-contract.ts:24` (`statusId`) and `:25` (`url`) in `IntakeContextSchema`; written at `src/features/x/core/x-intake.ts:45`
+- Proof: The parsed context reaches only two functions (`src/features/ai/core/bot-task-kind.ts`, `botOnlyFace` and `currentOf`): `describe`, which takes `language` (`x-intake.ts:23`), and `holds`, which takes `itemId` and `generation` (`src/features/x/core/x-intake-writes.ts:28`). The bot gets `url` and `statusId` from the task input (`intakeInputText`, `x-intake.ts:46`), not from the context. The answer path reads the address from the Item (`x-intake-answer.ts:56`). The one SQL reader of contexts, `readsItem` (`src/core/ai-tasks/ai-task-state.ts:31`), looks for the keys `id` and `digest`. Keep both fields in `IntakeInputSchema` (`x-intake-contract.ts:14`).
+- Needs a step first: none. The schema is a plain `z.object`, so a context stored with the two extra keys still parses.
+
+### Y54-2 Case field `script` in the neighbour test
+- Kind: removal
+- What / which older thing it serves: An optional SQL script per case that no case sets any more. It prepared unfetched Items for the cases of `itemPromoted`, which are gone.
+- Places: `test/item-writers-neighbour.test.ts:48`, `:189` (`script` in the destructuring), `:196` (`+ (script ?? "")`)
+- Proof: None of the entries of `CASES` (`:79-150`) has `script`. Its last users (`script: UNFETCHED`) were removed in 623d12bd. `database.script(FULL)` does the same.
+- Needs a step first: none
+
+### Y54-3 `beside` in the seeded values of the neighbour test
+- Kind: removal
+- What / which older thing it serves: The address of the second Item, handed to each case. Only the removed `itemPromoted` cases read it.
+- Places: `test/item-writers-neighbour.test.ts:42` (`Seeded.beside`), `:209` (`beside: beside.address`)
+- Proof: The cases read only `address` (`:127`, `:132`) and `held` (`:73`). The last reader was removed in 623d12bd. The local row `beside` at `:198-205` stays, because it asserts that Item 3 exists.
+- Needs a step first: none
+
+### Y54-4 Option `staleRequeues` of the job fixture
+- Kind: removal
+- What / which older thing it serves: A parameter of `queuedJob` that no test passes, so it always has its default 0. I did not find which change removed its last caller.
+- Places: `test/bot-task-fixtures.ts:143` (in the `Pick`), `:159` (default), `:170` (bound value)
+- Proof: Every caller of `queuedJob`, `claimedNew`, `openJobOfKind` and `openJob` in `test/` passes only `kind`, `itemId`, `address`, `attempts` or `attemptGeneration`. Tests that need the count set it through `counters` of `sentTask` (`test/bot-kinds-fixtures.ts:45`, `:68`). The column `stale_requeues` is NOT NULL, so the INSERT at `:166` must still write a literal 0.
+- Needs a step first: none
+
+### Y54-5 Named import cursors, seen here as `GET /api/imports/{name}`
+- Kind: unsure
+- What / which older thing it serves: A caller can store a cursor under a name of its own with `import` in a batch and read it back at this address. It came for imports (ac93e6a2) and no client of today's build uses it.
+- Places: in this share `test/openapi.test.ts:199`; the feature is `src/features/paste/http/import-route.ts:17`, `src/features/paste/core/import-cursor.ts`, `src/core/contract/import-contract.ts` (`ImportNameSchema`, `ImportWriteSchema`, `ImportStateSchema`), the field `import` described in `src/features/paste/http/batch-routes.ts`, and the table `imports`
+- Proof: The web app and the Extension hold no call to `/api/imports`. The bot calls only `/api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which has its own route and table (`bookmark-window-route.ts`, `bookmarkWindow`), and bot-v24 "stores no second cursor" (`bot/CHANGELOG.md`, entry bot-v24). Why unsure: the batch route of the agents' API describes `import` as a current feature, so an agent of the owner may use it. Against that, the served document lists only `/api/v1` paths (`test/openapi.test.ts:112-119`), so it never names the address that reads the cursor.
+- Needs a step first: the owner checks that no script or agent of his sends `import`, and updates the Grok Bot to the current release. Dropping the table also changes the schema and the Export.
+
+### Y54-6 `aliases` line in the Item note of an Export
+- Kind: unsure
+- What / which older thing it serves: Front matter that gives a note app the title as another name. It was added with the Obsidian copy (f08217b5), whose notes were named by Item id; that copy was removed in 11b9f845.
+- Places: in this share `test/item-note-format.test.ts:14`; code at `src/features/item-note/core/item-note.ts:71-73`
+- Proof: Nothing in Threadsift reads the line. The only caller of `itemNote` is the Export (`src/features/backup/core/export-items.ts:77`), where the file name already comes from the title (`noteFileName`) and the title is the first heading. Why unsure: the Export had the line from that same commit on, and someone who opens an exported note in Obsidian still gets the exact title as an alias, which the shortened file name does not give.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/bot-release.test.ts` and the pins it checks: they refuse a release whose files differ from their hashes, which is a current check.
+- `test/d1-migrations.test.ts`: it proves the deploy command on an empty database and works the same with one baseline.
+- `test/export-cleanup.test.ts`, state `removing`: a crash between the change of state and the deletion of the files leaves it today.
+- `src/features/item/core/digest-reads.ts:66`, rule `stored`: an Item fetched again keeps its earlier Digest until the next one, and its title is still shown.
+- `src/core/contract/x-intake-contract.ts:31`, optional `digest`: the bot may answer with the thread alone.
+- `src/features/x/core/x-verify-state.ts`, `unverifiedTails` and `photoless`: the publish step reads both (`x-verify-publish.ts:50-59`).
+- `test/x-replies-ranked.test.ts:59`, `leftOut ?? 0`: today's code leaves the field out when nothing was dropped.
+- `test/bot-task-fixtures.ts:29-30`, `if not exists`: some tests call `saveBot` twice on one Instance.
+- `test/x-intake-stale.test.ts`: "stale" is a real race of today's build, an Item replaced while the bot works.
+- `smoke/reader-items.ts:3`, `oldname`: a link with another handle than the author's, which X allows today.
+- `test/item-note-format.test.ts:92`, `[[Index]]`: the Index page is gone, but the text only tests that wiki links in foreign text are escaped.
+- `web/src/reader/HighlightAction.tsx`, `noteChanged`: a second tab can change the note of a Highlight.
+- `web/src/kit/DemoNotice.tsx`, class `demo-notice`: styled in `design/system/components.css:128`.
+
+## Files
+- `~/.cache/threadsift-compat/src/extension/lib/capture-page.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/last-cleanup.case.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-marker.css`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/live-check.yml`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/reply-long-whole.json`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-intake-contract.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/require-tsconfigs.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-stale.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/scope-text.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/check-stored-state.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify-state.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-opening.test.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-6.svg`: read
+- `~/.cache/threadsift-compat/src/test/x-verify-job.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/social-preview/card.css`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-failed-picture.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/sending-context.ts`: read
+- `~/.cache/threadsift-compat/src/test/openapi.test.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/reader-items.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/repository-ref.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/digest-reads.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-release.test.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/x-live-flow.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ports.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/DemoNotice.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-giveup.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-replies-ranked.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-cleanup.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-writers-neighbour.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/ShownOwnerKey.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/page-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/library-hold/change.ts`: read
+- `~/.cache/threadsift-compat/src/test/short-links-together.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/CodeBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/test/item-note-format.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-answer.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/d1-migrations.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/WebhookForm.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/github-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightAction.tsx`: read

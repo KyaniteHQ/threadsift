@@ -1,0 +1,88 @@
+# Y16: candidates
+
+### Y16-1 Test of the migration 0006
+- Kind: removal
+- What / which older thing it serves: The whole test file builds a library with the migrations before `0006`, runs `0006_tidy.sql` over it, and checks that the old `jobs` rows, the open Export and the sequence are converted. It serves only databases made before 30 December 2026.
+- Places: `test/tidy-migration.test.ts:1-63`. It is one of four users of `test/migration-fixtures.ts` (`olderLibrary:17`, `converted`, `assertRefusedWhole`, `OPEN_RESTORES`); the others are `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts` and `test/one-digest-migration.test.ts`.
+- Proof: `olderLibrary` copies only the migration files named before `NEXT = "0006"`, so the test needs the chain. In one baseline there is no `0006` and no earlier state. On empty storage `0006` converts nothing. The test came with that migration (d33f7b97, changed in ea72726c) and covers no behaviour of a running Instance.
+- Needs a step first: yes. Every Instance of the owner has run all nine migrations, the chain is replaced by one baseline, and the migration records of those databases are rewritten (roadmap item 1). Remove the test in that same change.
+
+### Y16-2 Roadmap sentences that plan the removal of the old bot forms
+- Kind: removal
+- What / which older thing it serves: The sentences in item 3 that describe `kindForBot` (a Tidying sent as `proposals`), `BOT_ADDRESSES` (three old addresses) and the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals` in the skill. They describe support for the installed bot and lose their subject when it goes.
+- Places: `roadmap.md:27`. Code they name: `src/features/ai/core/bot-task-kinds.ts:25`, `src/http/app.ts:15`, `bot/skills/threadsift/SKILL.md:61`, `SKILL.md:121` (`summary`).
+- Proof: `kindForBot` only renames `tidy`, because the skill accepts a fixed list of kinds without it. `BOT_ADDRESSES` only maps `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1`. The bot script in this tree still calls those addresses (`bot/scripts/threadsift.sh:31-34`, `:37`), so the code cannot go before the script and skill change.
+- Needs a step first: yes. Change the script and the skill, install that version on the owner's Grok Bot, then remove the code and these sentences together. The four other faults in the same paragraph are plain bugs and stay until fixed.
+
+### Y16-3 Roadmap text about the unfinished baseline
+- Kind: removal
+- What / which older thing it serves: The introduction of item 1 (several migrations, rewritten migration records, a fresh Export before the old one is thrown away) and the words "both targets migrate a populated database" in its Done when. They describe the one-time conversion of the owner's existing databases.
+- Places: `roadmap.md:7`, `roadmap.md:14` (first condition only).
+- Proof: With one baseline and converted Instances, nothing is left for these words to describe. The bullets at `:8-12` are new work, not compatibility, and stay until done.
+- Needs a step first: yes. The baseline and the conversion of every Instance of the owner.
+
+## Looked old but stays
+- `web/src/access/reset-code-memory.ts:29` `kept.length >= RESET_CODE_MIN`: `madeCode` has always written 43 characters, so no build wrote a shorter one. It is a check that refuses a damaged stored value, there since the first version (f9abb515), not the reading of an old form.
+- `web/src/access/reset-code-memory.ts:27` `kept === undefined`: a browser that refuses to read its storage for a moment; `test/refused-storage.test.ts` covers it.
+- `src/features/item/core/post-text.ts:46-52` `refused-key` and `foreign-key`: refusals of a wrong stored key, not an old key form.
+- `src/features/item/core/post-text.ts:93` inline text or file: both are written today; `INLINE_TEXT_BYTES` decides.
+- `src/features/source/core/stored-thread.ts:20` optional `authors`: only the X reader sets it (`src/features/x/core/x-thread.ts:185`); threads from other Sources have none.
+- `src/features/github/core/repository-asked.ts:13` `not-found` without a token: the anonymous request already answered 404 or 410 (`open-link.ts:135`), and GitHub hides private repositories that way.
+- `src/core/contract/github-contract.ts:15-23`: today's `github-token.ts` returns each of the seven reasons.
+- `src/core/contract/limits.ts`: every constant has a current user outside the file.
+- `src/core/schema/schema.ts`: each exported name has a user in `src`; I did not judge the columns of the tables here.
+- `web/src/access/use-login.ts:11` `owner-key-changed`: a real race, the owner key is replaced while a login runs (`owner.ts:155`).
+- `web/src/reader/ReaderDigest.tsx:20` `tags` undefined: the list row is shown before the Item's detail has loaded.
+- `web/src/library/library-field.css`, `web/src/library/waiting-links.css`: every class and attribute is still set by a component; the Style `field` is a current choice.
+- `web/src/store/kept-strip.ts`: the file name is that of a current part in `DESIGN.md:125`, and both functions are used.
+- `design/system/styles/stroke-1-sepia.svg`: used by `marker.css:188`.
+- `tools/extension-package.ts:33` `COREPACK_HOME`: pnpm comes through Corepack (`devenv.nix:12`, `.github/actions/setup-pnpm/action.yml`), so a custom folder must reach the clean build.
+- `tools/release-git.ts:53-113`, `tools/release-publish.ts:59`: general release steps (annotated and plain tags, shallow clones, a repeated run), for no particular older build.
+- `tools/release-publish.ts:31` `mode ?? "100644"`: every edited file exists in the base commit, so the default never applies, but the type of the split needs it.
+- `test/codex-fixtures.ts`: the forms of the Codex CLI, an outside program; each fixture is used by a test.
+- `test/digest-placed.test.ts:167` "accepts an older catalog": the catalog can change while an answer is on its way; `digest-publish.ts:128` uses `knownAt`.
+- `test/library-list.test.ts` "older answer", "older read": races inside one tab of the same build.
+- `roadmap.md:3`, `roadmap.md:83` pointers to the roadmap at 45209431: they resolve, and items 25 to 31 exist there. History, no support for an older build.
+- `roadmap.md:26` a sample Digest task instead of a ping at a release: today's bot script ends at a ping without looking for an update (`threadsift.sh:514`), so `release-wake` is needed until that changes.
+- `roadmap.md:12` a check for more than one snapshot: planned, keeps the baseline single.
+- `roadmap.md:42` updating a copy made by the Deploy button: the normal way to update.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/item-note/core/item-note.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-publish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-field.css`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/post-text.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-package.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/item-status.ts`: read
+- `~/.cache/threadsift-compat/src/test/library-list.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/waiting-sweep.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-setting-arrival.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderDigest.tsx`: read
+- `~/.cache/threadsift-compat/src/test/noted-library.ts`: read
+- `~/.cache/threadsift-compat/src/test/given-element.ts`: read
+- `~/.cache/threadsift-compat/src/tools/build-icons.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/stored-thread.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/x-settings-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/repository-asked.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/web/src/store/kept-strip.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/rig.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/waiting-links.css`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-near.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/schema.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/use-login.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Countdown.tsx`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-1-sepia.svg`: read
+- `~/.cache/threadsift-compat/src/tools/release-git.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/reset-code-memory.ts`: read
+- `~/.cache/threadsift-compat/src/test/supplied-digest-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/github-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-placed.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/parsers.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/codex-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/popup/index.html`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/scroll-fades.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/clamp.ts`: read
+- `~/.cache/threadsift-compat/src/roadmap.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/limits.ts`: read

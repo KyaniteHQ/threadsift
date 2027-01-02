@@ -1,0 +1,112 @@
+# Y42
+
+### Y42-1 CSS variable `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: the wash that marked the Highlight the Reader jumped to in an earlier look. No rule reads it now.
+- Places: `design/system/styles/field.css:23`; the same line in `design/system/styles/desk.css:24`, `gallery.css:23`, `marker.css:24`
+- Proof: `git grep highlight-flash` over the whole tree finds only these four definitions. Its last consumer, the theme alias `--color-highlight-flash: var(--highlight-flash)`, went in b3a62fcb (#1416), and the test list `READER_WASHES` that named it went in 5a4f4fcb (#1430). Every other variable of `field.css` is referenced outside its own definition.
+- Needs a step first: none
+
+### Y42-2 Second half of the "one open Restore" error pattern
+- Kind: removal
+- What / which older thing it serves: dead fallback `|restores\.` beside `index 'restores_one_open'`. It serves no known build; it was there from the first version (ee2b375f).
+- Places: `src/features/backup/core/restore-upload.ts:14` `ONE_OPEN_RESTORE`; the same construct at `src/features/backup/core/export-start.ts:10` `ONE_LIVE_EXPORT` (`|exports\.`, outside this share)
+- Proof: SQLite writes `table.column` only for an index on plain columns. `restores_one_open` is on the expression `1` (`src/core/schema/restore-tables.ts:64`), and a second open row in a database made from today's migrations fails with exactly `UNIQUE constraint failed: index 'restores_one_open'`. The only other uniqueness of `restores` is its AUTOINCREMENT id, which `restoreCreated` never supplies. Keep the first half: two uploads can be opened, because `restoreGuard` does not count the state `uploading`. For Exports, `test/daily-copy-races.test.ts:251` asserts the index form.
+- Needs a step first: none
+
+### Y42-3 `items.reading_progress` in the migration rules
+- Kind: removal
+- What / which older thing it serves: the removed reading position. The doc orders that the column stays, always null, because `items` must not be rebuilt in a chain of migrations.
+- Places: `docs/architecture/database-and-search.md:38` (second sentence, first half). Chain: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (column, its CHECK and `items_read_at_end_check`), `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8`, `test/restore-row-rules.test.ts:28-29`
+- Proof: no code writes the column. `migrations/0002_one_digest.sql:210-212` emptied it, and 71e9f1fc says it stays only because D1 cannot drop a column that a CHECK names. With it always null, `items_read_at_end_check` is always true. A fresh baseline simply leaves both out. Keep the general advice "Never rebuild `items`".
+- Needs a step first: the one new baseline (roadmap item 1), with the owner's databases converted to it
+
+### Y42-4 Reddit in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit posts, which 0002_one_digest deleted.
+- Places: `docs/architecture/database-and-search.md:38` (second sentence, second half); `src/core/schema/thread-tables.ts:63` `thread_comments_source_check` with `["reddit", "x"]`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and `threads_source_check` already allows only `x`. The list is written out by hand in the schema only so that it matches the database that was not rebuilt. `test/restore-row-rules.test.ts` compares `thread_comments.source` only for `x` and an unknown word, and leaves `reddit` out, while it does test `reddit` for `threads`. Afterwards the CHECK refuses `reddit` itself.
+- Needs a step first: the one new baseline
+
+### Y42-5 Source of a thread as a stored column, and the index that exists for it
+- Kind: unsure
+- What / which older thing it serves: the time when Reddit and X threads shared these tables (4a79c3ab, #685). Today the column can hold only `x`.
+- Places: `docs/architecture/database-and-search.md:64` ("looks redundant and must stay"); `src/core/schema/item-tables.ts:72` `items_id_source`; `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; always-true conditions `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+- Proof: the commit added the column because "no column said which Source a row belongs to"; with one Source that question is gone, and the three reads filter on a constant. Not proven dead: the composite foreign key still makes the database refuse a thread under an Item that is not from X. If that refusal is not wanted, a plain foreign key on `item_id` replaces the column, both CHECKs and the unique index, and the column leaves the Export too.
+- Needs a step first: the one new baseline; a fresh Export afterwards
+
+### Y42-6 `attempt_supplied` keeps its CHECK in the form of an `ALTER TABLE ADD`
+- Kind: removal
+- What / which older thing it serves: the old migration 0015 (b18827cf), which added the column to a filled `jobs` table. SQLite can add a CHECK that way only as part of the column, so the schema got a custom column type for it.
+- Places: `src/core/schema/job-tables.ts:5` (`customType`), `:28` `DIGEST`, `:30-33` `attemptSuppliedColumn`, `:60`
+- Proof: before the last squash the migration read ``ALTER TABLE `jobs` ADD `attempt_supplied` integer constraint jobs_attempt_supplied_check check (...)``. In a table that is created whole, a plain `integer("attempt_supplied")` and a `check("jobs_attempt_supplied_check", ...)` in the table's list, as for the other three CHECKs of `jobs`, refuse the same rows. Only the form goes; the column and its rule are in use (`job-engine.ts:109-111`, `digest-opening.ts:38`). The other custom columns with a CHECK inside (`item-tables.ts:22`, `digest-tables.ts:17`, `export-tables.ts:20`, `ai-settings-tables.ts:46`) deserve the same question; their origin was not traced here.
+- Needs a step first: the one new baseline
+
+### Y42-7 Doc section "Deploying beside the previous release"
+- Kind: removal
+- What / which older thing it serves: the minutes in which the old Cloudflare Worker serves the migrated database.
+- Places: `docs/architecture/database-and-search.md:44-46`
+- Proof: it describes only the overlap of two builds, and says itself that no migration has to avoid it before v1.0.0. That wording also announces that migrations must serve the old Worker after v1.0.0. No code depends on it. In those minutes writes of the old Worker can fail; the owner accepts a short downtime.
+- Needs a step first: none
+
+### Y42-8 Every migration opens with four statements for runs of the older build
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore or an Export that the previous build started. The statements refuse an unfinished Restore, fail each open Export with its job and empty `library_changes`.
+- Places: `docs/architecture/database-and-search.md:34`; the model it names, `migrations/0008_highlight_note.sql` (first four statements)
+- Proof: a migration runs only between two builds, so only a run of the older build can meet these statements. The reference to `0008_highlight_note.sql` also breaks when the chain becomes one baseline. What he loses: a later migration no longer protects itself from a half-done Restore or a running Export, so he has to finish or cancel both before each update.
+- Needs a step first: finish or cancel every Restore and Export before an update
+
+## Looked old but stays
+- `src/features/backup/core/restore-rewrites.ts:55` `["key-refused"]`: a retry after a refused key keeps the marker while its Digest job is open, so today's Export can hold both; the rewrite keeps the Restore from sending that Digest to a Provider unasked (49a5577f).
+- `src/core/schema/note-tables.ts:15` `notes_updated_at`: the query plan of the Highlights page uses it for order and cursor.
+- `src/core/schema/note-tables.ts:11` nullable `body`: a cleared Note keeps its revision, so a late save is refused.
+- `src/core/schema/job-tables.ts:81` `jobs_by_item`: the cascade from `items` needs an index over all jobs; the unique index covers open jobs only.
+- `src/core/schema/job-tables.ts:95-97` three cursors of `file_cleaning`: three current listings (`items/`, `objects/`, abandoned objects of a Restore) each continue from their own.
+- `src/core/kernel/file-store.ts:49,55` `requireStoredKey`: also accepts temporary names, which a crash in the middle of a write leaves today.
+- `src/features/backup/core/restore-upload.ts:72` `previous`: the same part sent twice, not an older build.
+- `src/features/ai/core/bot-release-ready.ts`: part of the current way the bot installs a release; roadmap item 3 plans its simpler form.
+- `src/features/backup/core/restore-cells.ts:51` unknown column type: a check that refuses, for a column declared without a rule.
+- `src/core/kernel/fetcher.ts:5` `.strict()` and the optional fields behind it: answers of an owner's own fetcher module vary today.
+- `web/src/settings/export-api.ts:18,26` tolerated 409 and 404: a second tab started or deleted the Export.
+- `docs/architecture/database-and-search.md:22` Drizzle 1.0: advice about a dependency, not about an older Threadsift.
+- `docs/architecture/database-and-search.md:54,65` a changed folding or identity rule needs a rebuild, existing duplicates stay: a warning for whoever changes the rule; no code supports the old form.
+- `docs/architecture/database-and-search.md:35-37,39-42`: limits of SQLite, D1 and drizzle-kit that hold for any future migration.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-service-trouble.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-reader-wire.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsList.tsx`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/use-save-on-pick.ts`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/look-file.ts`: read
+- `~/.cache/threadsift-compat/src/test/origin-fetch.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/open-link.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-upload.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-release-ready.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/file-store.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/field.css`: read
+- `~/.cache/threadsift-compat/src/web/src/base/provided.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-hostile-text.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-model.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AccessActions.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/app/LibraryScreen.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/fetcher.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-cells.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-changes.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/note-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/job-tables.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/saved-dates.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Wordmark.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-layouts.css`: read
+- `~/.cache/threadsift-compat/src/test/zip-directory.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/export-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-late-save.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-reply-repeat.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/shown.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-store.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyField.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/DescriptionRow.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/database-and-search.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/reading-language.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/http/ai-routes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rewrites.ts`: read

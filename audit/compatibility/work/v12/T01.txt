@@ -1,0 +1,24 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H02-15 -> T01-1 (all four test files and `test/migration-fixtures.ts` are listed there)
+- H04-9 -> T02-1 (newest text in k8/T02.md; `src/core/schema/item-tables.ts:19-20` and `:30-33` are listed. Lines 22-28 in the find's range are `digestMarkerColumn`, which stays, see T01-6.)
+- H05-4 -> T01-1; the rules for writing a migration -> T06-3 (my choice)
+- H05-5 -> T02-4 (`digests.from_comments`), T02-5 (`ai_settings_revision.language`), T01-6 and T02-7 (CHECKs inside column types: stays, tidying only; no new fact), T02-6 (`highlights.note_revision`: stays)
+- H11-4 -> T01-1; `docs/architecture/database-and-search.md:34-42` -> T06-3 and T02-1, which keep lines 35, 41 and 42
+- H12-1 -> T01-1 (the chain and the seeds `migrations/0000_library.sql:1614` and `:1618`), T01-3 (the zeros at `:1619-1629`)
+- H12-6 -> T02-4, T02-5
+- Q10-1 -> T01-1; `docs/architecture/database-and-search.md:38` -> T02-1, T03-3, T06-3; `docs/architecture/export-backup-and-restore.md:38` -> T06-3
+- Q13-19 -> T01-1 (`roadmap.md:7-14`), T14-1, T14-4 and T15-3 (parts of `roadmap.md:27`)
+- U6-12 -> T01-1
+- U6-28 -> T01-1 (`roadmap.md:7-14`), T17-1 (`roadmap.md:26`), T14-1, T14-4 and T15-3 (parts of `roadmap.md:27`)
+- Y33-9 -> T02-4; `migrations/0000_library.sql:136` goes with the whole file in T01-1
+
+## Changes to known entries
+None.
+
+## New entries
+### R11-T01-1 The test helper `everyRow` skips tables named `_cf_*`
+- Verdict: stays. Merged from: Y44-7. Place: `test/guarded-delete-fixtures.ts:65`. Tidying only (class C): one condition in a test helper that names the internal tables of D1, a current platform. No older build is behind it (it came with the helper in 5218ebc4, #1140).
+- The find's proof is wrong: `test/item-opened.test.ts` also runs the helper on a local D1 (`test/reading-targets.ts:7-13`, `test/restore-worker-fixtures.ts:35`). In a throwaway local D1, `_cf_METADATA` appeared in `sqlite_master` after a write through `withSession` and a read of its bookmark. The app opens no D1 session, so no such table appears in that test today, and its 4 tests also passed in a copy without the condition.
+

@@ -1,0 +1,140 @@
+# Y38
+
+### Y38-1 Digest "ahead of its Item"
+- Kind: removal
+- What / which older thing it serves: The deletion, before new text is stored, of a Digest whose `generation` is higher than its Item's, and the "current" / "stored" rule pair built around that state. It serves libraries restored from Exports made before #1092, which read an Item row before a refresh and its Digest after it.
+- Places: in the share `src/features/item/core/publish-sequence.ts:7`, `:77` (`aheadDigestDeletes`) and `src/features/item/core/made-picture.ts:57`, `src/core/digest-state/tidying-rows.ts:61` (the `digestOn` rule argument). Core: `src/core/digest-state/digest-stored.ts:23-74` (`coversGeneration`, `DigestRule`, `digestOn`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`). Users: `src/features/catalog/core/filing.ts:41`, `src/features/item/core/search.ts:152`, `search-rebuilt.ts:125`, `:170-171`, `thread-generation.ts:8-34`, `thread-store.ts:21-37`, `item-selection.ts:58`. Kept alive by `test/served-reads.test.ts:70`, `:118`, `test/digest-state.test.ts:139-156`, `tools/checks/writes/derived-rows.ts:34-35`, `:251-252`, `docs/architecture/module-rules.md:45`.
+- Proof: #1039 (654bde46, 13 December) names the only source: an Export that read the two rows at different moments. Since #1092 (b18827cf, 20 December) an Export writes every changed row again and ends only when no change is left (`export-changes.ts:79`, `upto === from`), so the newest records in a zip are one state of the database. Restore keeps the newest record of each row (`survivingRows`, `restore-changes.ts:197`), and a record it cannot take refuses the whole zip (`restore-check-scan.ts:61`), so no older Item record slips in beside a newer Digest. No writer makes the state either: a Digest gets the generation of its Item under the `generationCurrent` guard (`digest-publish.ts:83`), `digestCarried` copies the Item's generation, and an Item's generation only rises. The tests create the state with a raw `update digests set generation = generation + 1`. #1426 (e53e7dae) extended the rule later and names no new source.
+- Limits: an older Digest (lower generation) is normal after a refresh and stays current, so `hasOlderDigest` and the comparison with the Item's generation in `digest-opening.ts:69` stay. With no Digest ahead, both rules give the same rows, so the rule parameter goes too. After the removal nothing recognises a hand-edited zip with such a pair. If that matters, Restore should refuse it.
+- Needs a step first: on each Instance, `select count(*) from digests join items on items.id = digests.item_id where digests.generation > items.generation` must give 0. Refresh any Item it finds while the old code still runs. Do the same check on `threads` against `items`. Drop old Exports.
+
+### Y38-2 Restore ends AI tasks when it finishes
+- Kind: removal
+- What / which older thing it serves: `oldTasks: written([supersededTasks(db, sql`true`)])` ends the open AI tasks that came out of a zip. Zips have held no AI tasks since #1400.
+- Places: `src/features/backup/core/restore-finish.ts:3` (import), `:35`.
+- Proof: #998 (5edeb461) added it because "a Restore inserted ai_tasks rows with the state, the deadline and the executor of the zip". #1400 (d912940c) took `ai_tasks` out of the Export ("an Export no longer carries AI tasks"), and `src/features/backup` no longer names the table. Tasks from before the Restore are deleted in the batch that starts it (`restore-start-clearing.ts:18`, `deletedTasks`, called from `restore-start.ts:40`). No task can start while the Restore holds the library: the only insert is `openedAiTask`, called only by `insertTask` through `heldBatch` (`src/features/ai/core/ai-task-writes.ts:38`). So the statement matches no row. `supersededTasks` itself has other callers and stays.
+- Needs a step first: none (no Restore may be half done during the update)
+
+### Y38-3 "no-route": the page meets an Instance without the delete route
+- Kind: removal
+- What / which older thing it serves: The refusal `no-route` shows "This page is from a different version of Threadsift." when a delete answers 404 or when the page knows no Instance time. Both mean an Instance of another build.
+- Places: `web/src/store/library-deletions.ts:5`, `:32-34`. Chain: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16`, `:115`, `web/src/store/deletions.ts:64-68`, `:146`.
+- Proof: `POST /api/items/{id}/delete` answers 200 `gone` for a missing Item and declares no 404 (`src/features/item/http/guarded-delete-route.ts:50-65`), so today's build gives 404 only without the route. Every answer carries `threadsift-now` (`src/http/response-headers.ts:31`), and the page hears it on each call (`web/src/base/calls.ts:137`), so `instanceNow()` is not null once a library is shown. `signIn` is a required string of every signed-in session (`src/core/contract/access-wire.ts:29`).
+- After it: a 404 falls to the default branch of `deleteItem`, `refused`, and the Item stays with the "failed" message. The types still need a null check in `press`, which can return false without a message. The fallback `?? this.calls.now()` in `deletion.ts:73` is dead for the same reason.
+- Related, outside the share: the other caller of `showOtherVersion` is `web/src/base/calls.ts:171`, for an answer that does not parse. With both gone, `web/src/base/version-message.ts` and `OTHER_VERSION` (`web/src/base/text.ts:327`) go too. The parse error itself stays.
+- Needs a step first: reload open tabs after the update
+
+### Y38-4 Default of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `.default(sql`'[]'`)` filled the rows that existed when migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:38`; `migrations/0002_one_digest.sql:206`.
+- Proof: the only insert in `src` is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and its caller passes a full row: `DigestWriteInput.stored` is `$inferSelect` without `id` (`src/features/digest/core/digest-writes.ts:17`). Restore writes the column from the zip (`backup-tables.ts:90`, `restore-digest-cells.ts:28`). Only tests leave it out: `test/digest-state.test.ts:49`, `test/guarded-delete-writes.test.ts:73` and raw inserts in `digest-placed`, `tidying`, `tidy-opening`, `x-posts` and `topic-fixtures`. They need the value then.
+- Needs a step first: the new single baseline (D1 and SQLite change a column default only with a table rebuild)
+
+### Y38-5 Inline CHECK of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK is written inside the column's type text because the column came by `ALTER TABLE ... ADD`, which cannot add a table CHECK. In one baseline it is a normal `check(...)`.
+- Places: `src/core/schema/digest-tables.ts:17-25` (`dataType` of `fromCommentsColumn`).
+- Proof: the same rule for `key_points`, which the baseline created, is the table check `digests_key_points_check` with `jsonArray` (`:45`). #1441 (71e9f1fc) added this text with migration 0002. `docs/architecture/database-and-search.md:39` states the D1 limit. Keep the rule itself (Restore and its row-rule test use it) and keep `FromCommentsSchema.parse` on reads. Only the form goes.
+- Needs a step first: the new single baseline
+
+### Y38-6 Default of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: The default `en` filled the one existing row when migration 0002 added the column. It is also what completes the seed of 0000, which names only `id` and `revision`.
+- Places: `src/core/schema/ai-settings-tables.ts:11`, `:55`; `migrations/0000_library.sql:1612`; `migrations/0002_one_digest.sql:93`; `test/restore-worker-fixtures.ts:26` copies the short seed.
+- Proof: no code in `src` inserts into this table. `languageSet` only updates it (`src/features/ai/core/ai-settings-revision.ts:37`). In one baseline the seed row names its language. The first language of a new Instance is current behaviour, so the seed must say `en`. `DEFAULT_READING_LANGUAGE` stays for `src/core/compose/bot-kinds.ts:16`.
+- Needs a step first: the new single baseline, with `language` in its seed insert
+
+### Y38-7 Inline CHECK of `ai_settings_revision.language`
+- Kind: removal
+- What / which older thing it serves: As Y38-5: a custom column type that exists only to carry a CHECK through `ALTER TABLE ... ADD`.
+- Places: `src/core/schema/ai-settings-tables.ts:46-48`.
+- Proof: the type has no `toDriver` or `fromDriver`. The other rules of the table, which the baseline created, are table checks (`:58-59`). `text("language").$type<ReadingLanguage>()` with a table check gives the same rule. Came with #1441 and migration 0002.
+- Needs a step first: the new single baseline
+
+### Y38-8 `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: A branch for an Extension that runs without the `webRequest` permission, from when that permission was optional.
+- Places: `extension/lib/instance-call.ts:105`.
+- Proof: `webRequest` is in the fixed `permissions` of both browsers' manifests (`extension/wxt.config.ts:50`), and a fixed permission is there whenever the Extension runs. The message of #822 (c9415780) shows both steps: first "`webRequest` is an optional permission", then "`webRequest` moves to the fixed permissions". The check stayed. `NO_WATCH` stays for the `catch` at `:120`, where a listener is refused. I did not run the Extension to confirm this.
+- Needs a step first: none
+
+### Y38-9 `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A colour of a highlight animation that no longer exists.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`.
+- Proof: the four definitions are the only places in the repository with this name; nothing reads `var(--highlight-flash)`. Its last reader, the theme entry `--color-highlight-flash: var(--highlight-flash)`, was removed in #1416 (b3a62fcb). It is the only custom property of the four style files that nothing outside them reads.
+- Needs a step first: none
+
+### Y38-10 CSS class `rd-count`
+- Kind: removal
+- What / which older thing it serves: A class of the Reader before the redesign. Its CSS rule left with #1140 (5218ebc4).
+- Places: `web/src/reader/ReaderColumn.tsx:31`.
+- Proof: this line is the only place in the repository with `rd-count`: no stylesheet, script or test names it. Browser tests read it until #1160 and #1161. The `<span>` stays, without the class.
+- Needs a step first: none
+
+### Y38-11 The Worker test reads the old list address
+- Kind: removal
+- What / which older thing it serves: The test calls `/api/items?q=quokka`, which works only because `BOT_ADDRESSES` (`src/http/app.ts:15-23`) answers the addresses of the installed bot script.
+- Places: `test-worker/built-worker.test.ts:121`. The same old address outside the share: `smoke/saved-item.ts:24`, `test/bot-bookmark-sync-harness.ts:31`, `test/bot-script-links.test.ts:49`.
+- Proof: the route is `/api/v1/items` (`src/features/item/http/item-routes.ts:26`), and the next line of the test uses it. Change the address; the check of the search stays.
+- Needs a step first: none for this line; `BOT_ADDRESSES` itself needs the new bot release first
+
+### Y38-12 `requireResidentKey`
+- Kind: unsure
+- What / which older thing it serves: The WebAuthn Level 1 form of `residentKey: "required"`, for browsers that do not know `residentKey`.
+- Places: `web/src/data/passkey-api.ts:71`.
+- Proof: `residentKey: "required"` stands one line above and says the same. The styles of the app need `light-dark()`, which as far as I know came to browsers after `residentKey`. The library reads the field only to name an error (`identifyRegistrationError.js`), and the app tells only `ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED` apart (`:29`). Unsure because, as I remember the WebAuthn text (not looked up here), it advises sites to set both, and a password manager that answers in place of the browser may read only the old field.
+- Needs a step first: try adding a passkey without it in the owner's browsers and password manager
+
+## Looked old but stays
+- `src/features/backup/core/restore-finish.ts:36` `resetCheckProgress`: the first restored records already clear the checks, but a zip of an empty library inserts none, and the library still gets a new name here.
+- `src/features/backup/core/restore-finish.ts:38` `requeuedDigests`: a zip holds Items without a Digest today, and their jobs are not in it.
+- `src/features/ai/core/bot-step.ts:32`, `:153` `task.context ?? ""`: the column is empty for Verify, release-wake and ended tasks; the fallback only satisfies the type for the others.
+- `src/features/ai/core/bot-step.ts:74-81` `full` and `lease-lost`: the limit of open tasks and a changed input are current cases.
+- `src/core/contract/x-api-contract.ts:71-73` `previous`: the limits the page showed, for a save from a second tab.
+- `src/core/contract/x-api-contract.ts:102` `old` and `recent`: today's daily check splits in two after a timeout.
+- `src/core/schema/digest-tables.ts:39` `comments_read` is nullable: a Digest sent by a caller read no comments.
+- `web/src/kit/confirm-flow.ts:10` `changed`: revoking all tokens answers it when the list changed.
+- `web/src/settings/AiModelFields.tsx:109` `fixed`: the model list when the program names none.
+- `extension/lib/instance-call.ts:117-125` `catch`: a browser can refuse the listener when the host permission is gone.
+- `test/export-lifecycle.test.ts:86` "an older one that another tab still shows": two tabs of one build.
+- `test/x-oembed-rules.test.ts:86` `pic.twitter.com`: X still answers it.
+- `GLOSSARY.md` `_Avoid_` lists with names of earlier features (Proposals, Read state, Sheet): they steer wording today.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-records.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/reddit/core/oembed-details.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/publish-sequence.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-instructions.ts`: read
+- `~/.cache/threadsift-compat/src/.github/actions/setup-devenv/action.yml`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-step.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-api-contract.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/digest-tables.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/desk.css`: read
+- `~/.cache/threadsift-compat/src/GLOSSARY.md`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-activation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-finish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XForms.tsx`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed-rules.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/LookSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/ai-settings-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/catalog-key-limit.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/made-picture.ts`: read
+- `~/.cache/threadsift-compat/src/test/markdown-tree.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-lifecycle.test.ts`: read
+- `~/.cache/threadsift-compat/src/test-worker/built-worker.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/item-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderColumn.tsx`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/confirm-flow.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiModelFields.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-waiting-links.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/item-view.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/passkey-api.ts`: read
+- `~/.cache/threadsift-compat/src/test/claim-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-deletions.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/instance-call.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/tidying-rows.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/smoke.spec.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/main.tsx`: read

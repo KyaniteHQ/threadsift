@@ -1,0 +1,58 @@
+New removals: 2, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H01-11 -> T27-10 (`.impeccable/config.json:14-20`)
+- Q13-18 -> T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`), R5-T31-951 (`GLOSSARY.md:107`, my choice)
+- Q14-11 -> T31-20
+- Q14-13 -> T31-23 (all 30 names are in its list)
+- U4-7 -> T31-20
+- U4-13 -> R3-T31-1
+- U4-23 -> R4-T31-4 (`.cmd`), T31-18 (`.tok-scope`)
+- U4-25 -> T31-17 (`.pg-col > p`), R2-T31-1 (`.fld-help code`, `design/system/components.css:43`)
+- U4-26 -> R4-T31-8 (`reader-layouts.css`), R1-T31-3 (`library.css:234-235`), R4-T31-9 (`library-desk.css:3`), R4-T02-2 (`paste.css:169-171`); already judged "stays": R4-T31-9 parts (`settings.css:10-15`, `library.css:195-197`), R5-T31-111 (`library.css:3`, `:111-114`), R5-T02-124 (`paste.css:192-194`). The repeated text sizes are new: R11-T31-3
+- U4-30 -> T31-7. The open question is settled, see below
+- Y21-8 -> T31-13 (both `-webkit-mask-image` lines). `post-text.css:204` is new: R11-T31-2
+
+U4-30 asked whether a saved post can centre the parent of a table or code block. It cannot. `web/src/reader/MarkdownTree.tsx:52` turns `align` into a style, and only the cells of a Markdown table get `align`. HTML in a post has no tag name in the tree and is drawn as text (`MarkdownTree.tsx:70-77`). A cell holds no table and no code block. T31-7 stays "delete now".
+
+## Changes to known entries
+None.
+
+## New entries
+### R11-T31-1 Fifteen extra seconds for saving the X reader
+- Class: A (the X reader that ran the Grok CLI; c8dedb30, 2026-12-10, #1002, removed it)
+- Verdict: delete now
+- Merged from: Y10-2
+- What it is, and which older thing it serves: the web app waits 35 seconds instead of 20 for the save of "Read X links with". The extra 15 seconds were for the status read of the Grok CLI, which the answer once contained.
+- Places:
+  - `web/src/base/write-deadlines.ts:23` (`PROBED_WRITE_DEADLINE`): delete the line and the blank line after it. The import of `PROBE_MS` (`:7`) stays for `AI_SAVE_DEADLINE` (`:25`)
+  - `web/src/settings/x-api.ts:15` (import of `PROBED_WRITE_DEADLINE`): delete the line; the import then fits on one line
+  - `web/src/settings/x-api.ts:38` (`saveXReader`): use `DATABASE_WRITE_DEADLINE`
+- Proof: `git grep PROBED_WRITE_DEADLINE` finds only these three places. The route (`src/features/x/http/x-routes.ts:46-49`) calls `chooseXReader` (`src/features/x/core/x-settings.ts:77-84`), which writes to the database and then calls `readXSettings` (`:65-75`). That reads rows and opens sealed keys; `grokBotConnection` (`src/features/ai/core/grok-bot-ready.ts`) and `xApiTokenState` (`src/features/x/core/x-api-token.ts:93-95`) call no CLI. c59c543c (2026-11-15, #380) brought the constant; `docs/architecture/web-app.md` then gave the reason as "one `PROBE_MS`, the status read of the grok CLI" (text removed by 049fb885, 2026-11-16, #441). c8dedb30 removed `cliView` with its `xFetcher.status()` from `x-settings.ts`.
+- What you tried to save it:
+  - Work after the write: `writeStartingXFetches` also wakes waiting fetches. The saves and the removal of the X token use the same function (`src/features/x/core/x-api-token.ts:131`, `:148`) and have only `DATABASE_WRITE_DEADLINE` in the web app (`web/src/data/setting-save.ts`, `web/src/settings/x-api.ts:47`).
+  - A slow database: every other database write has the same 20 seconds (`READ_DEADLINE_MS`, `web/src/base/calls.ts:21`).
+  - The AI save still probes a CLI, but has its own constant.
+- Must keep working, and how to check it: change the X reader in Settings and reload. In a copy with the change, the main type check, lint and format of the two files, `test/x-settings.test.ts`, `test/x-reader-waits.test.ts`, `test/lost-answers.test.ts` and `test/token-controls.test.ts` passed.
+- Step first: none
+- Goes before or with: none needed. R10-T31-1 edits `web/src/settings/x-api.ts:20`.
+- Rough lines that go: 6
+
+### R11-T31-2 The hand-written `-webkit-box-decoration-break`
+- Class: A (browsers that know only the prefixed name, such as Chrome before 130)
+- Verdict: delete now
+- Merged from: Y21-8
+- What it is, and which older thing it serves: a second spelling of `box-decoration-break: clone` on a marked passage. The build adds it by itself, so the line in the source does nothing.
+- Places:
+  - `web/src/reader/post-text.css:204` (`.md mark[data-highlights]`): delete the line
+- Proof: a full web build in a copy gave byte-identical CSS with and without the line (same SHA-256), with `-webkit-box-decoration-break` twice in both. `web/src/library/library-marker.css:4` already has only the plain name and gets the prefix from the build. 5218ebc4 (2026-12-24, #1140) brought the line.
+- What you tried to save it: a browser that needs the prefix still gets it from the build. Another reader of the file: only `web/src/app.css:24` loads it, not the Extension or the picture tools. The development server was not tried; it may leave the prefix out, which matters only in an older browser.
+- Must keep working, and how to check it: `box-decoration-break: clone` on line 203 stays. After a build, `grep -o -- -webkit-box-decoration-break dist/web/assets/*.css` still finds it twice.
+- Step first: none
+- Goes before or with: none needed; T31-13 is the same kind of line for `mask-image`
+- Rough lines that go: 1
+
+### R11-T31-3 Text sizes that repeat the size of the Library
+- Verdict: stays (class C, tidying only). From U4-26: `web/src/library/library.css:85`, `:152`, `:216`, `:300`, `web/src/library/waiting-links.css:3`, `:45`.
+- They repeat the `var(--t-body)` of `.lib` (`library.css:8`). `.lib` had that size from the commit that brought the first four (5218ebc4) and when the other two came (fdecfec6, 623d12bd), so no older look stands behind them.
+

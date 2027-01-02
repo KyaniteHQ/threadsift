@@ -1,0 +1,106 @@
+# Y12
+
+### Y12-1 The bookmark window still lives under an import name
+- Kind: removal
+- What / which older thing it serves: The bot's bookmark window is read and saved at `/api/imports/x-bookmarks-marker`, an address inside the namespace of the general import cursors. It comes from bot-v16 (a6bbff8a, #911), when the window ("marker") was a row of `imports`; b18827cf (#1092) gave it its own table and kept the address for the bot.
+- Places: `src/features/paste/http/bookmark-window-route.ts:22` (`PATH`), `:6`, `:71` (error text "bookmark marker"); `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`), `:17-19` (the `refine` that reserves the name); `bot/scripts/threadsift.sh:35-36`, `:186`, `:903` ("marker"); `bot/skills/threadsift/SKILL.md:154`; `test/bookmark-window.test.ts:8`, `test/bot-bookmark-sync-harness.ts:28`, `test/openapi.test.ts:198,205`, `test/served-reads.test.ts:27`.
+- Proof: The data is in `bookmark_window`, never in `imports` (`src/features/paste/core/bookmark-window.ts`), so nothing of today's storage makes the window an import. The reserved name exists only because the window's address falls inside `/api/imports/{name}`; with an address of its own, `x-bookmarks-marker` would be an ordinary import name. Only the address, the name and its reservation are burden. The window, its GET and PUT and the 409 for a second run stay. The script of today's tree calls this address too, so the route and the script have to change together.
+- Needs a step first: change the script in the same bot release as roadmap item 3 (which drops `BOT_ADDRESSES`) and update the installed Grok Bot. An installed script that still calls the old address cannot sync bookmarks.
+
+### Y12-2 The window's pages are called `cursor` on the wire
+- Kind: removal
+- What / which older thing it serves: The API sends and takes the pages under the field `cursor`, the field of an import row, and the core translates it to and from the column `pages`. It is the JSON form of the time when the window was an import cursor.
+- Places: `src/features/paste/http/bookmark-window-route.ts:47` (description "The cursor holds ..."), `:66-67`; `src/core/contract/import-contract.ts:55` and `:60`; `src/features/paste/core/bookmark-window.ts` (`readBookmarkWindow`: `cursor: found.pages`); `bot/scripts/threadsift.sh:187`, `:203`, `:707`.
+- Proof: The only reader and writer is the bot script (`git grep x-bookmarks-marker`: no web or Extension caller). #1092 renamed the stored value to `pages` and already dropped the `name` that the answer once carried. The value is needed; only its old field name and the translation are not.
+- Needs a step first: same bot release and bot update as Y12-1.
+
+### Y12-3 `GET /api/imports/{name}` has lost its last client
+- Kind: removal
+- What / which older thing it serves: The route reads back a general import cursor. It served the web Import screen and, before bot-v16, the bot's own cursor.
+- Places: found from `src/features/paste/http/bookmark-window-route.ts:22`, which shares its path: `src/features/paste/http/import-route.ts` (whole file), its line in `src/http/routes.ts`, `readImport` in `src/features/paste/core/import-cursor.ts`, `ImportStateSchema` and `ImportState` in `src/core/contract/import-contract.ts:64,72`; tests `test/batch.test.ts:26`, `test/restoring.test.ts:41`, `test/token-budget.test.ts:82,113`, `test/token-scopes.test.ts:183`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: 623d12bd (#1443) deleted `web/src/import/import-api.ts` with `readImportState`, the last web caller. Today's script calls only `x-bookmarks-marker`. The route is outside `/api/v1`, so `servedDocument` leaves it out of the document agents get, and no skill, guide or doc names it. Only tests call it, some of them as proof of what a batch stored; those can read the table.
+- Related, for the share that holds the batch: `import` of `POST /api/v1/items/batch` is in the served document, so an agent can use it today. But its guarded form needs `previousUpdatedAt`, which only this GET answers (the batch answers `{cursor}` alone). Without the route, `GuardedImportSchema` and its branch in `cursorWrite` cannot be used. Decide both together.
+- Needs a step first: none for the builds in the tree. If the owner has a script of his own that reads a cursor here, change it first.
+
+### Y12-4 The doc's exception for the installed bot
+- Kind: removal
+- What / which older thing it serves: The sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES` answers the three addresses that the installed bot script calls ..." documents and permits the old bot addresses.
+- Places: `docs/architecture/extension-and-threadsift-bot.md:3` (that sentence only); the same exception is in `AGENTS.md:46`.
+- Proof: It describes only `BOT_ADDRESSES` (`src/http/app.ts:15-22`), which maps `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1`, and roadmap item 3 removes it. The sentence has no subject after that.
+- Needs a step first: remove it together with `BOT_ADDRESSES`, after the script calls `/api/v1` and the installed Grok Bot is updated.
+
+### Y12-5 `failed` in `useAnnouncement`
+- Kind: removal
+- What / which older thing it serves: The hook keeps a `failed` flag in its state that is always `false`. It belonged to marking an Item read or unread, a feature that is gone.
+- Places: `web/src/kit/use-announcement.ts:8` and `:11` (`failed: false`); its one user is `web/src/app/LibraryScreen.tsx:42,56`.
+- Proof: The initial state and the only setter both write `false`. 8a450418 (#1005, "remove Read state") removed `toggleRead`, which set the flag when a write failed, and the `failed` parameter of `announce`. So `LibraryScreen` can never use the assertive branch. Keep `failed` in the type `Announcement` and in the component `web/src/kit/Announcement.tsx`, because `FieldAnnouncer` and `SequencedAnnouncement` pass real values; the hook can keep the text alone and `LibraryScreen` pass `failed={false}`, or the prop can become optional.
+- Needs a step first: none
+
+### Y12-6 `ALIAS_RULE` recognises one old form of a Short-link alias
+- Kind: unsure
+- What / which older thing it serves: Restore refuses an `item_aliases` row whose `address` is a Reddit share link. Earlier builds could store such a row and treated it as not yet resolved (`aliasAnswers`).
+- Places: `src/features/backup/core/restore-rules.ts:70-74`, import `:5`; `src/features/backup/core/backup-tables.ts:15,29`; `test/restore-row-rules.test.ts:231-238`.
+- Proof so far: d912940c (#1400) deleted `aliasAnswers` and added this rule in the same commit. Today's save cannot write the form: `opened` in `src/features/paste/core/open-link.ts:128-150` follows a share link once more and then answers `unsaved` while the address still needs resolving. The rule names only Reddit share links, although an alias that ends at `bit.ly` is equally impossible and passes, which points to the old form and not to a general check.
+- Why unsure: it refuses and does not convert, and the brief keeps refusals of invalid input. `heldRead` (`src/features/paste/core/links-held.ts:17-34`) hands the stored `address` on as the held link's address, and `saveItem` (`save-link.ts:261-272`) queues the fetch with it, so a hand-made zip with such a row would send an unresolved link to the fetch. If it goes, no other check rejects that row: the cell only has to be text. A general rule with `needsResolving` would keep the protection without naming the old form.
+- Needs a step first: if it goes, the owner checks that his own `item_aliases` hold no Reddit share link as `address`.
+
+### Y12-7 `revokeTokens` may be left out of a reset
+- Kind: unsure
+- What / which older thing it serves: The reset request accepts a body without `revokeTokens` and reads it as `false`. The field was added as optional to a reset route that already existed (15e9d695, #927), so a page loaded before that change kept working.
+- Places: `test/owner-key-reset.test.ts:22,50,58` (the helper sends none by default) and the words "by default" in `:63`; `src/core/contract/access-wire.ts:43-48`; `src/features/access/http/access-routes.ts:145` (`?? false`); `test/passkeys.test.ts:276`.
+- Proof so far: The one client, `web/src/data/access-api.ts:100`, takes a boolean from both forms (`web/src/access/use-configured-reset.ts:59`, `use-log-reset.ts:82`) and always sends it. The route is not in the `/api/v1` document and no guide shows a call of it.
+- Why unsure: the commit does not give the older tab as the reason, and a default of "keep the tokens" is also a plain API choice for an owner who calls the route by hand. Without the default such a call gets 400 and nothing changes.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/restore-rules.ts:23` `isAbsent` accepting `undefined`: today's Export leaves out an empty `open_work`, `pending_page` and `pending_page_address` (`recordOf` in `export-record-line.ts`), and every other column must be present (`columnsVerdict`).
+- `src/features/backup/core/restore-rules.ts:52-58` NUL test: SQLite's `length()` stops at a NUL, so the rule refuses what the table's CHECK would refuse.
+- `docs/architecture/extension-and-threadsift-bot.md:3`, the last sentence on the three 403 texts: today's script compares them (`refused_with`, `bot/scripts/threadsift.sh:57-60`).
+- `docs/architecture/extension-and-threadsift-bot.md:35-37,41` (fixed file names, no move back, staged skill, links that wait): they describe the normal update and the limits of today's bot.
+- `src/features/x/core/x-check-slice.ts` slices `old` and `recent`: today's split after `job-failed` or `timed-out`, both written by `x-check-step.ts`.
+- `src/core/contract/access-wire.ts:70-73`, the second form of `ResetKeyResponseSchema`: the answer for a configured reset code, which has no time limit.
+- `src/targets/node/claude-models.ts` `DOCUMENTED_MODELS` and the optional fields: used when the installed Claude CLI does not list its models.
+- `src/targets/shared/public-origin.ts:42` `THREADSIFT_BOT_RELEASE_ORIGIN` and `:54` `THREADSIFT_X_API_ORIGIN`: no guide names them, but the tests use them to stay off the real services; they serve no older build.
+- `web/src/settings/use-restore.ts:273` `useUploadOfEarlierVisit`: the owner leaves Settings and returns during an upload in the same tab.
+- `tools/extension-chrome-upload.ts:112-137` `isOlder` and `cancelOlderReview`: a normal store release replaces a review that is still pending.
+- `test/access.test.ts:72-83` Basic header: an agent can send any scheme, and the 401 names the right one.
+- `docs/architecture/development-environment.md:14,24` (prek's hook shims, `oxlint-tsgolint`): warnings about tools, not support for an older Threadsift.
+- `docs/architecture/development-environment.md:65` "the prototype's data": the prototype left git in d320395e, but `AGENTS.md:88` says its data are the owner's real saves and `.gitignore` and `vite.web.config.ts:21-22` still protect them. It can go only when the owner has deleted `design/prototype` from his checkouts.
+- `docs/architecture/development-environment.md:74` empty pre-setup script: a setting outside the repository that can still overwrite `.agents/resume`.
+
+## Files
+- `~/.cache/threadsift-compat/src/docs/architecture/development-environment.md`: read
+- `~/.cache/threadsift-compat/src/tools/checks/check-automation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/bookmark-window-route.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetcher-private-host.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-anchoring.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-page.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/public-origin.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-removal.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/passkey-site.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/UPSTREAM.md`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/revision-findings.ts`: read
+- `~/.cache/threadsift-compat/src/test/correction.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/save-route-text.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/extension-and-threadsift-bot.md`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-x-settings.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-slice.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/LoadingHighlights.tsx`: read
+- `~/.cache/threadsift-compat/src/test/owner-key-reset.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupStep.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/http/x-intake-route.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/message-escape.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-upload.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-restore.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/image-size.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/passkeys.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SearchField.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/post-text-files.ts`: read
+- `~/.cache/threadsift-compat/src/test/failure-log.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/access.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rules.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/use-grok-bot-form.ts`: read
+- `~/.cache/threadsift-compat/src/extension/.gitignore`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/claude-models.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-announcement.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-script-run.ts`: read

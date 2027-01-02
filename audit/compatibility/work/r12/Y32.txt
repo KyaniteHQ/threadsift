@@ -1,0 +1,111 @@
+# Finder Y32
+
+### Y32-1 Old addresses of the bot script (`BOT_ADDRESSES`, `servedPath`)
+- Kind: removal
+- What / which older thing it serves: a map that answers `/api/items`, `/api/items/batch` and `/api/topics` from their place under `/api/v1`. It serves the bot script, which was not moved when the API moved.
+- Places: `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`), `:27` (`getPath: servedPath`), the import of `getPath` at `:2`; `src/targets/node/index.ts:7` and `:20` (outer Hono takes `servedPath` only for this map). Users that keep it alive: `bot/scripts/threadsift.sh:31-37`, `smoke/saved-item.ts:24`, `test/bot-script-links.test.ts:49`, `test/bot-bookmark-sync-harness.ts:31`. Text: `AGENTS.md:46` ("One exception stands ..."), `docs/architecture/extension-and-threadsift-bot.md:3`, `roadmap.md:27`.
+- Proof: commit fc8e5564 says "The installed bot script calls three old addresses, so one map answers them. The container mounts the API in an outer app that matches paths itself, so both use the map." No route is registered at the three paths. The other `/api/items/{id}/...` routes are current owner routes and do not go through the map. Afterwards Hono's default `getPath` is enough and the three paths get the normal 404.
+- Needs a step first: move the script in the repository to `/api/v1`, release it, and update the installed Grok Bot. Move the smoke and test callers in the same change.
+
+### Y32-2 A Tidying is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` to `proposals`, the name of a removed feature, because the installed skill refuses a kind it does not know.
+- Places: in the share `test/bot-kinds-apply.test.ts:27` (test name "under the name its installed skill knows") and `:38` (`read.kind === "proposals"`). Code: `src/features/ai/core/bot-task-kinds.ts:25-27` and its callers. Skill: `bot/skills/threadsift/SKILL.md:61`. Doc: `docs/architecture/ai-tasks-and-providers.md:36`.
+- Proof: no job kind `proposals` exists (`HANDLERS` in `src/core/compose/job-handlers.ts:10-18`). The doc gives the installed skill as the only reason, and `roadmap.md:27` plans the drop. The rest of the test (the answer of a Tidying is applied) stays, with `tidy` as the kind.
+- Needs a step first: teach the skill `tidy`, release the bot, and update the installed Grok Bot.
+
+### Y32-3 "The database is of this build" in the guard of a Daily copy
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one of the running code. It matters only while an older build still runs on a database that a newer build has migrated (deploy overlap or rollback).
+- Places: in the share `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build"). Code: `src/features/backup/core/daily-copy-rules.ts:14`, `src/features/backup/core/copy-upload.ts:48`, `src/features/backup/core/daily-copy.ts:73` (`dueCondition`). Test: `test/daily-copy-races.test.ts`, "is not counted as good, and starts no other, by a build that is older than the database", which inserts a migration `9999_next.sql` by hand.
+- Proof: both targets migrate before they serve (`src/targets/worker/handlers.ts:32`, `openDatabase` in `src/targets/node/index.ts:15`), so with one build the comparison is always true. The other parts of the guard (run `ready`, copy `open`, same `updated_at`) cover retries, races and a removed X post, and stay. `NEWEST_MIGRATION` is still used by `currentLayout`, `NEWEST_APPLIED` by the Export manifest. In the overlap an old Worker could store a copy and count it as good although the new build cannot restore it; the new build starts its own copy at once, because the layout differs (see Y32-4).
+- Needs a step first: none. During an update, stop the container first, or accept one useless copy from the old Worker.
+
+### Y32-4 `copy_layout` as the hash of the build's layout
+- Kind: removal, my choice
+- What / which older thing it serves: a hash of the newest migration, `EXPORT_FORMAT` and the exported columns, so that a later build sees that the last copy is of an earlier one and starts a new copy at once.
+- Places: outside the share, found through Y32-3: `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:35` (`copyIsCurrent`), `src/features/backup/core/daily-copy.ts:75`, `src/features/backup/core/export-format.ts:137` (`buildLayout`), `src/core/schema/export-tables.ts:44`; `docs/architecture/export-backup-and-restore.md:26`; tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187`.
+- Proof: within one build the hash is a constant. The column has one current use: the start of a Restore sets it to `''` (`src/core/export-runs/export-state.ts:111-117`), so that older copies of another library do not count (`daily-copy-status.ts:44`). That needs one yes/no mark, not a hash. He loses: after an update that changes the layout, the next copy comes up to a day later instead of at once, and until then the bucket holds only copies that the new build refuses.
+- Needs a step first: none for the data; the column changes with the single baseline.
+
+### Y32-5 Key points of a stored Digest accepted up to 12 of 1,200 characters
+- Kind: removal
+- What / which older thing it serves: `DIGEST_CELLS.key_points` (Restore) and `ReaderDigestSchema.keyPoints` (Reader answer) use the wide `KeyPointsSchema`. For a stored Digest the range above 5 points and above 200 characters is the form from before "one short form" (71e9f1fc, when the maximum was 12).
+- Places: `src/features/backup/core/restore-digest-cells.ts:27`; `src/core/contract/digest-schema.ts:54` (`ReaderDigestSchema`).
+- Proof: the only insert into `digests` is `src/core/digest-state/digest-stored.ts:145`. Its rows come from `digestStored` (`src/features/digest/core/digest-publish.ts:45`), which passes every answer, also a caller's, through `fittedDigest` (`src/features/digest/core/fitted-digest.ts:42-58`): at most 5 points of at most 200 code points. 71e9f1fc says "a stored Digest stays as it is", so only older rows hold more. The wide limits stay for what a caller sends (`SuppliedDigestSchema`, `SUPPLIED_DIGEST_CELLS.key_points` at `restore-digest-cells.ts:36`): agents send varied lists today and the supplied row is stored untrimmed. Afterwards the two stored places use a narrow schema made from `DIGEST_KEY_POINTS_MAX` and `DIGEST_LINE_CHARACTERS_MAX`.
+- Needs a step first: shorten or redo each stored Digest with more than 5 points or a point over 200 characters. Otherwise the Reader answer for that Item fails and an Export of it is refused by Restore.
+
+### Y32-6 `.prose` and `.cm-text` in the screenshot measure
+- Kind: removal
+- What / which older thing it serves: two selectors in `savedText` for classes that the web app does not have.
+- Places: `tools/screenshots/measure.ts:42` (`".prose, .cm-text, blockquote"`; `blockquote` stays).
+- Proof: no file in `web`, `tools`, `smoke`, `extension` or `design` sets or styles either class. They were already absent from `web` in the commit that added the tool (4cf0345f, 2026-12-25), so they never matched there. The post text has the class `md` (`web/src/reader/PostText.tsx:55`). Where the two names came from is not established.
+- Needs a step first: none
+
+### Y32-7 Phase `highlights` of a Restore
+- Kind: unsure
+- What / which older thing it serves: after the copy, Restore computes the place of every Highlight again from the restored text. For an unchanged zip of the same build this seems to give back the exported `status` and `start`.
+- Places: in the share `src/features/backup/http/restore-route-text.ts:13` (`PHASE_WORK.highlights`) and the phase names in `:27` and `:34`. Code: `src/features/backup/core/restore-highlights.ts`, `src/features/item/core/highlight-restored.ts`, `RESTORE_ANCHOR_*` and `"highlights"` in `src/core/contract/restore-contract.ts`, the phase text in `web/src/settings/restore-text.ts`. Tests: `test/restore-highlights.test.ts`, `test/item-reads-neighbour.test.ts:157-190`, `test/x-posts.test.ts:251`.
+- Proof: for burden: Restore refuses another migration or column layout, change passes put the newest row, note and file in the zip, a missing file changes nothing (`postDisplay` returns `{}`), and the test has to damage the source by hand (`update highlights set start = 0`) to see an effect. It would also help a zip of an earlier build with the same migration but another `projectText`, which is another build's data. Against: `HIGHLIGHT_CELLS` checks neither `start` nor its fit to the text, so for an edited zip, or one whose comment row was dropped, this phase is the only thing that corrects a wrong place. Not established: that no Export made during writes leaves a place that differs from its text.
+- Needs a step first: none known
+
+### Y32-8 State `unreadable` of a stored X verification
+- Kind: unsure
+- What / which older thing it serves: `verificationOf` answers `unreadable` when the stored thread or verdicts do not fit today's schemas, and the job then ends the Item as unreadable. A row that an earlier build left in another shape is the one ordinary way to get there.
+- Places: in the share `src/features/x/core/x-verify-job.ts:59-63` (report `stored-unreadable`). Also `src/core/x-verifications/x-verification-read.ts:25-49`, `src/features/x/core/x-verify-publish.ts` (`rebuilt`), `test/x-verifications.test.ts:96` and the next test, "goes on without a Digest that it cannot read".
+- Proof: `x_verifications` is written only through `x-verification-rows.ts` from typed values and is not in an Export (`test/backup-tables.test.ts:60`, "work-in-flight"), so a Restore cannot bring a bad row. The tests make one only by raw updates. It may stay as a refusal of corrupt data: without it the parse would throw, and the job would end through `exhausted` (`x-verify-job.ts:77`) with the note `x-unconfirmed` after its attempts.
+- Needs a step first: let open X verifications finish before the update.
+
+## Looked old but stays
+- `test/digest-key-retry.test.ts:17,28` "Older": an Item that shows the Digest of its earlier content while a new one failed; a current state.
+- `src/core/contract/digest-schema.ts:9-11` for supplied Digests: agents send longer lists today, and the app trims them.
+- `src/features/backup/http/restore-route-text.ts:61-69` `NOT_RESUMABLE`, `SUPERSEDED`, `:51` `PAST_UPLOAD`: reached by a second tab or a late click on the same build.
+- `src/features/backup/http/restore-route-text.ts:75` and `:88`, two texts for `incomplete-upload`: one at start, one at resume; both are sent.
+- `src/targets/node/codex-home.ts:20-24,76` an `empty` reservation counts as fine: every start after the first finds its own reservations.
+- `src/features/backup/core/restore-digest-cells.ts:18` `unaltered`: refuses a name or title that a save would change; a check of an edited zip.
+- `test/restore-limits.test.ts:36` job number above every restored file name: `jobs` is not exported, so each Restore needs it.
+- `web/src/app/use-session-view.ts:80-90` `preloaded`: belongs to the preload of `/api/session` in `index.html:5`.
+- `tools/checks/writes/comparison-findings.ts:257` "an older holder": an earlier attempt of the same build.
+- `web/src/access/use-configured-reset.ts:75-78` `no-owner`: another tab or a fresh database, same build.
+- `tools/extension-crx-verify.ts:82` version 3 of CRX: a check of the format, no second format is read.
+- `test/route-auth.test.ts:9-20` `OPEN_CALLS`: checked the `/api/session`, setup, login and owner-key entries against `src/features/access/http`; all exist.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/frame/FilterGroups.tsx
+- read: ~/.cache/threadsift-compat/src/test/digest-key-retry.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/PostText.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/paste/FileButton.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/SettingsPage.tsx
+- read: ~/.cache/threadsift-compat/src/devenv.yaml
+- read: ~/.cache/threadsift-compat/src/test/python-zip.ts
+- read: ~/.cache/threadsift-compat/src/index.html
+- read: ~/.cache/threadsift-compat/src/test/bot-kinds-apply.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/compose/sweep-cleanups.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-limits.test.ts
+- read: ~/.cache/threadsift-compat/src/test/lint-cases.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-home.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/use-filters.ts
+- read: ~/.cache/threadsift-compat/src/test/outside-server.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/use-session-view.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/LibraryContents.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/backup/http/restore-route-text.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/writes/comparison-findings.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-digest-cells.ts
+- read: ~/.cache/threadsift-compat/src/src/core/compose/job-handlers.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/poll-interval.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/tables.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/saved-ai-fields.ts
+- read: ~/.cache/threadsift-compat/src/docs/architecture/module-rules.md
+- read: ~/.cache/threadsift-compat/src/web/src/access/use-configured-reset.ts
+- read: ~/.cache/threadsift-compat/src/src/http/app.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-bookmark-sync.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/screenshots/measure.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/verify-model.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/TokenList.tsx
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-bare.json
+- read: ~/.cache/threadsift-compat/src/tools/extension-crx-verify.ts
+- read: ~/.cache/threadsift-compat/src/test/route-auth.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-job.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/format.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/PartsProvider.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/ScopePicker.tsx

@@ -1,0 +1,99 @@
+# Y40
+
+Every change to `bot/scripts/threadsift.sh` reaches the owner's Bot only through a new bot release (`tools/bot-release.sh release`, the tag, then "update threadsift").
+
+### Y40-1 Script still calls the three bare addresses
+- Kind: removal
+- What / which older thing it serves: The script calls `/api/items`, `/api/items/batch` and `/api/topics`. The server moved these routes to `/api/v1` and answers the old addresses only through `BOT_ADDRESSES`, for the installed script.
+- Places: `bot/scripts/threadsift.sh:31-34` and `:37` (`route_of`); server side `src/http/app.ts:15-23` (`BOT_ADDRESSES`, `servedPath`). `smoke/saved-item.ts:24` and `test/bot-script-links.test.ts:49` use the old addresses too and break with the map.
+- Proof: The routes are registered only as `/api/v1/items`, `/api/v1/items/batch` and `/api/v1/topics` (`src/features/item/http/item-routes.ts:26`, `src/features/paste/http/save-route.ts:41`, `src/features/paste/http/batch-routes.ts:39`, `src/features/catalog/http/topic-list-route.ts:19`). `AGENTS.md:46` calls the map an exception for the installed bot, and roadmap item 3 plans its end. After the script uses `/api/v1`, an old address gets the normal 404.
+- Needs a step first: Release the script with the `/api/v1` addresses and update the Grok Bot, while the Instance still has the map. Then drop the map.
+
+### Y40-2 Branches for a Bot computer without `flock` or `timeout`
+- Kind: removal
+- What / which older thing it serves: Without `flock` the script runs tasks unordered, says so once and skips pruning; without `timeout` it skips the self-update. This serves a Bot installed before these tools were required (bot-v14).
+- Places: `bot/scripts/threadsift.sh:270-275` (`task_locked`, state file `told-no-flock`), `:338` (`pruned_task`), `:399` (`again`). The refusals at `:573` and `:782` only repeat the same requirement and can go with them or stay.
+- Proof: Both install lines run `flock -w 30 9` under `set -e` (`bot/skills/threadsift/SKILL.md:188`, `bot/skills/threadsift-setup/SKILL.md:17`), so no install of today's build ends without `flock`. `bot/setup.md:6` (step 4) stops the setup when `flock` or `timeout` is missing. `released` (`:782`) also refuses to update without `flock`, and `skill_saved` (`:431`) uses it with no check. The `flock` branch came with eb28253e, the `timeout` branch with d64a5542. No test runs the script without these tools. Afterwards a missing `flock` ends a task command with `failed` (`lock_task`).
+- Needs a step first: Check on the Bot's computer that `command -v flock timeout` prints both paths.
+
+### Y40-3 `older`: the Instance expects an older bot release
+- Kind: removal, my choice
+- What / which older thing it serves: The result word `older <tag>` and its one-time alert exist only for a Bot that is newer than the build of its Instance, as after a rollback of the Instance.
+- Places: `bot/scripts/threadsift.sh:409` (`older` in `noticed`), `:806` (`notice-older`, `told-older-*`), `:828` (`older` in `stale_notices_dropped`), `:880-883` (outcome 7 in `followed`). Text: `bot/update.md:6`, `bot/skills/threadsift/SKILL.md` (Script words, Self-update), `bot/skills/threadsift-setup/SKILL.md` (step 4). Test: `test/bot-script-events.test.ts:156`. Server counterpart: state `ahead` in `src/features/ai/core/bot-install.ts:40-42` and `src/core/contract/bot-install-contract.ts:56`, its text in `web/src/settings/bot-update-text.ts:44`, its test row in `test/bot-install.test.ts:57`.
+- Proof: The script, both install lines and `EXPECTED_BOT_RELEASE` of one build name the same tag (`tools/bot-release.sh check` enforces it), and the script installs only the tag the Instance names. So a Bot is ahead only of an Instance of another build.
+- What stays: the comparison in `settled` (`:853`), which refuses to install an older release. Give outcome 7 an existing word, such as `failed`.
+- What he loses: After a rollback of the Instance, the Bot no longer says that it keeps its newer version, and Settings no longer shows it when `ahead` goes too.
+- Needs a step first: none
+
+### Y40-4 Stored bookmark window that is not a valid window
+- Kind: removal
+- What / which older thing it serves: `start` reads a stored window of a wrong form as "no window". Dead fallback; no current writer can store such a window.
+- Places: `bot/scripts/threadsift.sh:187-189` (`start` in `bookmark_io`): the condition `len(pages) <= page_limit and all(valid_page(page) ...)`; `old = pages` stays.
+- Proof: `BookmarkWindowSchema` (`src/core/contract/import-contract.ts:42-50`) allows exactly the same form: 1 to 20 pages, 1 to 100 ids each, 1 to 30 digits per id. The only two writers go through it: the PUT route (`BookmarkWindowWrite`, `src/features/paste/http/bookmark-window-route.ts`) and Restore (`BOOKMARK_WINDOW_CELLS`, `src/features/backup/core/restore-cell-schemas.ts:34-37`). The form has been the same since a6bbff8a, which added both sides. `valid_page` and `page_limit` stay, because `send` and `page` check the Bot's own input with them.
+- Needs a step first: none
+
+### Y40-5 Task id as a string in the webhook event
+- Kind: unsure
+- What / which older thing it serves: `task-open` takes `taskId` as a number or as a string. No sender of a string was found in any version.
+- Places: `bot/scripts/threadsift.sh:502` (`isinstance(task, (int, str))`) and `:504` (`str(task)`, which stays for the pattern check).
+- Proof: `WebhookBody.taskId` is a `number` (`src/core/contract/grok-bot-contract.ts:174`), and `src/features/ai/core/bot-task-send.ts:61` sends `task.id`. The string form is there since the first script (f2fc4bc3). What is open: the Bot's model types the event body into the file, and it could put quotes around the number. The skill tells it to copy the body unchanged. Several hostile events in `test/bot-script-events.test.ts:26-36` use string ids; with a number-only check they are refused for the type and no longer test the pattern.
+- Needs a step first: none
+
+### Y40-6 CSS variable `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: A color for a flash on a Highlight that no rule draws any more.
+- Places: `design/system/styles/marker.css:24`; the same variable in `desk.css:24`, `field.css:23` and `gallery.css:23` of that folder.
+- Proof: The name occurs in the whole tree only in these four definitions; no `var(--highlight-flash)`, class, script, tool or test reads it. Its last reader, the theme entry `--color-highlight-flash`, went with b3a62fcb, and its last check (`READER_WASHES`) is gone too. The variable came with 5218ebc4.
+- Needs a step first: none
+
+## Looked old but stays
+- `bot/scripts/threadsift.sh:57-60` (`refused_with`): a token without Read or Delete and a token that Bot setup did not make are current cases. The script matches the sentence of the answer, so the sentence has to stay until the script reads another field.
+- `bot/scripts/threadsift.sh:54` `bookmarks-cursor:404) echo none`: the answer before the first sync.
+- `bot/scripts/threadsift.sh:843-848` (`whole`): the install line brings neither the changelog nor the routine texts, so `update` completes an install of the same release.
+- `bot/scripts/threadsift.sh:479` and `:802` (`skill-version`): a chat turn saves the skill later than the files, so the two versions differ after every normal update.
+- `bot/scripts/threadsift.sh:349-370` (pruning): clears what a stopped or crashed run of today's script leaves.
+- `bot/scripts/threadsift.sh:769-778` (`routines_changed`, `pending-routines`): a normal update cannot change a routine, so the owner has to be told.
+- `bot/scripts/threadsift.sh:875` (`waits` on a 404): an Instance built from `main` can name a release whose tag is not pushed yet.
+- `bot/scripts/threadsift.sh:5-6` (`stdin_is_open`): about the shell of the platform, not about a version.
+- `test/sealed-secret.test.ts:61` (`v0`): checks that a wrong tag is refused. The tag `v2` only lets `partsOf` refuse a mismatch.
+- `src/features/item/core/x-author-rows.ts:13` (`authors = []`): only an X thread has authors; a thread from another Source goes through the same write.
+- `src/core/kernel/ai-runtime.ts:13` (`recommendation` undefined): a CLI whose version cannot be read, or that is too old for the recommended model, has none. The CLI is an outside program.
+- `test/backup-tables.test.ts:98-106` (`optional`): `OPEN_WORK_FIELDS` are record fields of today's Export that are not columns of `items`.
+- `test/fetchers/flaky.mts`: the failed second answer tests a refresh that fails.
+- `smoke/delete-flow.ts:37` (`?view=all`): the current address of the All view.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/related-picks.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/model-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/ai-task-read.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-run.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/delete-flow.ts`: read
+- `~/.cache/threadsift-compat/src/tools/ui-notes/stop-deadline.ts`: read
+- `~/.cache/threadsift-compat/src/test/sealed-secret.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-network.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/backup-tables.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/signed-in-page.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/grok-bot/GrokBotFields.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-off-choice.ts`: read
+- `~/.cache/threadsift-compat/src/test/library-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/shared-link.ts`: read
+- `~/.cache/threadsift-compat/src/test/demo-jobs.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/RowMatch.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/BackControl.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-author-rows.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-files-page.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/ai-runtime.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/PagePaste.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/settings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Filters.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/passkey-routes.ts`: read
+- `~/.cache/threadsift-compat/src/bot/scripts/threadsift.sh`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/flaky.mts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/session-state.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-page-paste.ts`: read
+- `~/.cache/threadsift-compat/src/test/reader-steps.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/admission.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/known-items.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/marker.css`: read
+- `~/.cache/threadsift-compat/src/playwright.config.ts`: read
+- `~/.cache/threadsift-compat/src/test/instance-database.ts`: read

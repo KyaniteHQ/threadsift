@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H08-7 -> T22-1 and T22-2 (the raw "my choice" does not change the verdict: the message only recognises a tab of another build, which the brief names as burden)
+- Q4-9 -> T22-2. Its two clock places, `web/src/store/deletion.ts:73` and `web/src/base/instance-clock.ts:12`, are in T22-3, which stays: a proxy can strip the time header, and the fallback at `:73` only narrows the type. The find brings no new fact against that.
+- U3-11 -> T22-1 and T22-2 ("my choice" as for H08-7)
+- Y01-8 -> T22-5, delete now. All its lines (`web/src/app/bands.ts:11-13`, `:17`, `:39-48`) are in that entry, apart from the cleanup function at `:46-47`, which stays. The raw "unsure" falls away: T22-5 holds the test of the built page in Chromium. Of the two cases the find calls untested, Firefox rests on the HTML standard, as T22-5 says. The development server was not run either; there `web/src/main.tsx:6` imports `app.css` statically, so the style module runs before the page renders (from reading the code and how Vite serves CSS).
+- Y11-4 -> T22-1 and T22-2
+- Y19-1 -> T22-2, and T22-1 for the import at `web/src/store/library-deletions.ts:5`. `web/src/store/deletion.ts:72-73` is in T22-3 (stays, tidying only).
+- Y34-5 -> T22-2. The place outside, `src/features/item/http/guarded-delete-route.ts:48-66`, is only proof that the route declares no 404; nothing changes there for this find.
+- Y38-3 -> T22-2, and T22-1 for the message and its file. `web/src/store/deletion.ts:73` is in T22-3 (stays, tidying only).
+
+Checked at d87f10a4: a search for `no-route`, `showOtherVersion`, `OTHER_VERSION`, `version-message`, `different version`, `remeasure`, `readBreakpoints` and `--bp-` outside `CHANGELOG.md` finds no place that has to change and is not in T22-1, T22-2 or T22-5. `CHANGELOG.md` and the docs do not name the message. No code was run in this round.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

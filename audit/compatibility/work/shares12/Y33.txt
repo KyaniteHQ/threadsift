@@ -1,0 +1,4 @@
+tools/checks/writes/derived-rows.ts
+src/features/x/core/x-quote-link.ts
+migrations/0000_library.sql
+web/src/access/CodeStep.tsx

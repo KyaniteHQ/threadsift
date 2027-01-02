@@ -1,0 +1,108 @@
+# Y02
+
+### Y02-1 Daily copy: check that the database is of this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one in this build's journal. It only matters while an older build still runs on a database that a newer build migrated (deploy overlap, or a rollback).
+- Places: `src/features/backup/core/daily-copy.ts:24`, `:73` (`dueCondition`); `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/copy-upload.ts:48` (precondition) and `:49` (`rebuild` that ends the run as `replaced`); `test/daily-copy-races.test.ts:205` (test "by a build that is older than the database", inserts `9999_next.sql`).
+- Proof: Both targets apply every pending migration before they serve anything (`src/targets/node/database.ts:49`, `src/targets/worker/migrate.ts:79`; `docs/architecture/decisions-and-evidence.md:104`), and nothing else writes `d1_migrations`. So with one build the condition is always true. A Restore of a zip from another build is refused by Restore's own check of the manifest, which stays. Keep the rest of the precondition in `copy-upload.ts:48` (run unchanged, `ready`, copy `open`): a lost answer, a removed X post and a Restore need it. `NEWEST_APPLIED` stays, because the manifest and Restore read it.
+- What fails in those minutes without it: the old build can start a copy, or count one as good, that carries the new migration name and the old build's columns. Instead the owner stops the Instance before the update; on Cloudflare he waits for the next daily copy.
+- Needs a step first: none
+
+### Y02-2 Daily copy: hash of the build's layout in `copy_layout`
+- Kind: removal, my choice
+- What / which older thing it serves: each copy stores a hash of the newest migration, `EXPORT_FORMAT` and the table columns, so that a copy made by another build does not count as today's copy and a run started by another build is ended.
+- Places: `src/features/backup/core/daily-copy.ts:24`, `:80`, `:75`, `:89` (`currentLayout`, `layout`); `src/features/backup/core/daily-copy-rules.ts:4`, `:12`, `:16`, `:35`; `buildLayout` in `src/features/backup/core/export-format.ts`; `src/core/schema/export-tables.ts:44`; `src/core/export-runs/export-state.ts:43`, `:75`; `docs/architecture/export-backup-and-restore.md:26`; tests `test/daily-copy.test.ts:36`, `:97`, `test/daily-copy-races.test.ts:187`.
+- Proof: Within one build the hash is a constant, so the only values that ever differ are this constant and `""`. The commit that added it (51d299ff, #1432) names the reason: start a copy at once when the migration or the columns differ, "because a Restore refuses a zip of another build".
+- Keep: the difference between "of this library" and "from before a Restore". `copiesNoLongerCurrent` (`export-state.ts:112`) empties the field at the start of a Restore, and `daily-copy-status.ts:44`, the due condition and `copyIsCurrent` (`export-job.ts:96`) need that today. One boolean is enough. The bucket comparison in `runWithCopyCheck` stays too, for a changed bucket.
+- What he loses: after an update that changes the database, the next copy comes up to a day later instead of within a minute. Until then the newest copy in the bucket restores only with the earlier build.
+- Needs a step first: none for the code. The column changes with the next baseline (roadmap item 1).
+
+### Y02-3 Direct dependencies `turndown` and `@mixmark-io/domino`, and the doc sentence about them
+- Kind: removal
+- What / which older thing it serves: the alias of the earlier Worker builds (`wrangler.jsonc`, then `tools/build-worker.ts`), which resolved both packages from the project root.
+- Places: `package.json:36`, `package.json:51`; `docs/architecture/fetchers.md:21` ("The Worker build points `turndown` and `domino` at their Node builds ...").
+- Proof: A case-insensitive search of the tree outside `pnpm-lock.yaml` finds both names only in those three lines: no import, no alias, no config. Commit 2effa494 (#29) made them direct dependencies only because Wrangler resolves an alias from the root. Commit 3e2dc7b1 (#1219) deleted `tools/build-worker.ts` with the alias, and `vite.config.ts` has none. `defuddle` lists `turndown` as its own optional dependency and gets its own link, and `turndown` brings `domino` (`pnpm-lock.yaml:7638`), so article extraction keeps both.
+- Not checked: I did not build the Worker. `test-worker/built-worker.test.ts:124` checks only the title of an extracted article, not that its text is Markdown, so look at one saved article's text on a local Worker after the removal.
+- Needs a step first: none
+
+### Y02-4 History entry: a default for each field on its own
+- Kind: removal
+- What / which older thing it serves: `.catch(null)` on `back` and again on `at` accepts a history entry that holds only one of them, or one of another shape. Before 5218ebc4 (#1140) the app wrote `{ from }` into `history.state`, and such entries survive in a restored tab.
+- Places: `web/src/base/routing.ts:40` (the two inner `.catch(null)`); the matching condition `entry.back === null` in `madeByBrowser`, `arrived()` of `web/src/base/route-state.ts`.
+- Proof: The only writer of `history.state` in the app is `written()` (`web/src/base/routing.ts:49-50`), which always writes both fields with a whole number in `at`. The other real input is `null`, from an entry the browser made; the outer `.catch({ back: null, at: null })` at `:41` answers that, and would answer any other shape too. After that, `at === null` always means `back === null`, so the extra condition in `madeByBrowser` is always true. The outer catch and `at: number | null` stay.
+- Needs a step first: none. A tab restored from an old build opens its page without a way back, as an entry of the browser does.
+
+### Y02-5 Migration 0008 as a step of its own
+- Kind: removal
+- What / which older thing it serves: it adds the note on a Highlight to a database made before that feature, and first ends unfinished Exports, clears `library_changes`, closes their jobs and refuses while a Restore is unfinished.
+- Places: `migrations/0008_highlight_note.sql:1-11`. Part of the chain that becomes one baseline (roadmap item 1).
+- Proof: An empty database has no row for the first four statements (`:1`, `:3`, `:5`, `:7`) to act on. Only the two columns `note` and `note_revision` (`:9`, `:11`) are current, and the schema has them (`src/core/schema/highlight-tables.ts:23`), so they go into the baseline's `highlights` table.
+- Needs a step first: every Instance of the owner has applied all migrations up to 0008, its migration records are rewritten to the baseline, and a fresh Export restores before the old one is thrown away.
+
+## Looked old but stays
+- `src/core/schema/ai-task-tables.ts:7`, `:30` purpose `release-wake` and column `release`: today's Instance wakes the Bot for a new release through them, which is the normal update of the Bot. Roadmap item 3 replaces this with the ping later.
+- `src/core/schema/ai-task-tables.ts:21` `status`: read by the Test button's answer (`bot-verify-wait.ts:96`).
+- `src/core/schema/ai-task-tables.ts:28` default 0 of `answer_refusals`: today's insert of a task leaves the column out.
+- `src/core/schema/ai-task-tables.ts:35` index on `executor`, `state`: the cap on open Bot tasks counts by both.
+- `src/features/ai/core/expected-bot-release.ts`: the release this build expects, used by the normal update.
+- `test/bot-script-events.test.ts:115-159` update from `bot-v14` and refusal of an older release: the normal self-update and its guard.
+- `test/github-answers.test.ts:335` `v2.not-sealed-here`: `v2` is the one current tag of a sealed secret, and the check behind it only refuses.
+- `src/core/contract/highlights-page-wire.ts:26` optional `counts`: today's route leaves them out on every page after the first.
+- `src/features/backup/core/daily-copy.ts:71` `failure <> 'replaced'`: a changed bucket ends a run as `replaced` today.
+- `src/features/backup/core/daily-copy.ts:61` `url !== null`: only narrows the type; the query already selects rows with an address.
+- `src/features/backup/core/copy-bucket.ts:80` size check before the upload: a second try after a lost answer, and a refused key shows as 403.
+- `src/features/backup/core/restore-parts.ts:62-68`: removes parts of crashed and abandoned uploads of today's build.
+- `src/features/item/core/x-post-rows.ts:30` `leftOutOfDigested`: a refresh that drops a quoted post while its Digest stands.
+- `src/features/paste/core/short-link-aliases.ts`: a current feature, and `address` is read on a refresh.
+- `src/features/ai/core/provider-row.ts:13-31`: two forms of today's row, the Bot and a CLI.
+- `src/features/x/core/x-verify-publish.ts:77` and `:97`: a check and its guard inside the write, for a race of two fetches.
+- `package.json:14` `cf deploy --force`: needed after any change in the dashboard (`ci-releases-and-rollback.md:57`).
+- `test/codex-surface.test.ts:59` "the check before an update": about an update of the Codex CLI, run by `codex-check.ts`.
+- `smoke/restore-flow.ts:114` the first tab is refused with 412: a stale tab of the same build.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/codex-surface.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/page.css: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-wire.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/FieldTop.tsx: read
+- ~/.cache/threadsift-compat/src/test/related-pick-tasks.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/routing.ts: read
+- ~/.cache/threadsift-compat/src/.claude/hooks/lint-fix.sh: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/hard-items.ts: read
+- ~/.cache/threadsift-compat/src/test/github-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/batch-api.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0008_highlight_note.sql: read
+- ~/.cache/threadsift-compat/src/test-worker/bindings.d.ts: read
+- ~/.cache/threadsift-compat/src/package.json: read
+- ~/.cache/threadsift-compat/src/src/core/contract/plain-text.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/capacity.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/provider-row.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/frame.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-draft.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/restore-check-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BudgetField.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/x-post-rows.ts: read
+- ~/.cache/threadsift-compat/src/tools/git-hooks/pre-push.sh: read
+- ~/.cache/threadsift-compat/src/test/token-list.test.ts: read
+- ~/.cache/threadsift-compat/src/smoke/backup-screen.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/short-link-aliases.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-parts.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/repositories.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/copy-bucket.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-token.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/use-library-view.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-events.test.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-texts.test.ts: read
+- ~/.cache/threadsift-compat/src/test/topic-list.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/highlights-page-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-backup.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/held-activation.ts: read
+- ~/.cache/threadsift-compat/src/smoke/worker-server.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/item-focus.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed-cut.test.ts: read
+- ~/.cache/threadsift-compat/src/smoke/restore-flow.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/expected-bot-release.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/ai-task-tables.ts: read

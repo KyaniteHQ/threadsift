@@ -1,0 +1,48 @@
+## Kept
+### R11-T26-1 The ESLint wrapper around the repository's own lint rules
+- Class: B
+- Verdict: delete now
+- Merged from: Y30-4
+- What it is: `eslintCompatPlugin` gives each of the four own lint rules a second entry point, `create`, so that ESLint could run them. The repository runs them only with oxlint, which ignores `create` when a rule has `createOnce`. No older version is behind it.
+- Places:
+  - `tools/checks/lint/index.ts:1-2` (import of `eslintCompatPlugin`, and the blank line after it): delete
+  - `tools/checks/lint/index.ts:8` (`export default eslintCompatPlugin({`): `export default {`
+  - `tools/checks/lint/index.ts:16` (`});`): `};`
+- Proof:
+  - All four rules define `createOnce`: `tools/checks/lint/bound-encryption.ts:59`, `listed-file-deletes.ts:112`, `no-item-insert.ts:14`, `state-owner.ts:138`. oxlint takes `createOnce` whenever the rule has it (`node_modules/oxlint/dist/lint.js`, `"createOnce" in rule`), and the types of `@oxlint/plugins` 1.100.0 say "If `createOnce` method is present, `create` is ignored".
+  - The wrapper only adds `create` to the rules and returns the same object (`node_modules/@oxlint/plugins/index.js`, `eslintCompatPlugin`).
+  - The only user of the file is `oxlint.config.ts:64` (`jsPlugins`). No package script or configuration runs ESLint.
+  - It came with the first lint setup, fd7ca2b5. 5a4f4fcb (#1430) moved it to this file.
+- Why B and not C: the call and its import go, nothing is written in their place, and no type is loosened or cast.
+- Must keep working: the four rules. `@oxlint/plugins` stays in `package.json:67`, because the rules import `defineRule` and types from it.
+- Checked by the judge in a copy with the change: a file with `db.insert(items)` is still reported by `threadsift(state-owner)` and `threadsift(no-item-insert)`. oxlint on `tools` and `src/features/backup`, oxfmt on the file, the typecheck of the main project and of the Extension, `test/guard-lint.test.ts` and `test/state-owner-lint.test.ts` passed.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2, and parts of 2 more
+
+## Changes kept
+### CHANGE R2-T26-1
+- From: Y24-6
+- Add place: `src/features/backup/core/restore-records.ts:58-61` (`opened`): replace the four lines by `const file = firstRecordFile(release, ({ position }) => position >= from);`. Only `held.size > 0` goes away.
+- Correct: three conditions in Restore exist only to step over empty files, not two: `entry.size === 0 ||` (`src/features/backup/core/restore-check.ts:136`), `holdsRows` (`src/features/backup/core/restore-record-entries.ts:23`, used at `:28` and `:43`) and `held.size > 0` (`src/features/backup/core/restore-records.ts:60`).
+- Proof:
+  - The only source of empty record files is the branch `[new Uint8Array(0)]` in `recordFiles` (`src/features/backup/core/export-record-files.ts`), which writes one for a finished table without rows. `recordEntries` (`:11-28`) never makes an empty file, and the files of changed records come from it alone (`src/features/backup/core/export-change-slice.ts:75`). When R2-T26-1 has removed that branch, no new Export holds an empty file.
+  - Even today the condition skips no file of an own Export: such a table has `rows: 0`, so `holdsRows` already gives its file no place in the layout.
+  - An existing backup with empty files, or a foreign zip that lists one, still restores. `opened` opens the file, `windowLines` reads 0 bytes (`readFrom` in `restore-source.ts` then reads no part), `completeLines` returns no line, and `recordWrites` and `restoredPages` write nothing. The cursor then holds `entry.size` 0, so the next step takes `cursor.file + 1`. `EntrySchema` allows size 0 (`src/core/contract/restore-contract.ts:168`). The cursor changes at each step, so nothing loops. The price is one short step for each empty file.
+- Tried by the earlier agent, not repeated: with all edits of R2-T26-1 and this one, a zip with 13 empty files restored to `done`, with every record and nothing dropped. The Export, daily copy and Restore tests passed, among them `test/restore-worker.test.ts` (D1 and R2).
+- Checked by the judge with this edit alone: oxlint on `src/features/backup`, oxfmt, both typechecks (main project and Extension), and `test/restore-check.test.ts`, `test/restore-run.test.ts`, `test/restore-steps.test.ts` and `test/restore-altered-zip.test.ts` passed.
+- The rest of the verdict stays ("my choice, delete now"). The backups need no step first. An Export or a Restore that is running during the update was not tried: let it end first.
+- Limit of this judgement: the text of R2-T26-1 itself is not in the judged file and was not read. What it says (two conditions, its verdict) is taken from the CHANGE.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R11-T26-1, CHANGE R2-T26-1
+

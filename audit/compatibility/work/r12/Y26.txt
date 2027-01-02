@@ -1,0 +1,124 @@
+# Share Y26
+
+### Y26-1 placeholder "(No text content)" of the removed Grok CLI reader
+- Kind: removal
+- What: `NO_TEXT` and `withoutPlaceholder` blank a text that only the Grok CLI tools `x_thread_fetch` and `x_keyword_search` printed for a post without words. That X reader is gone.
+- Places: `src/core/contract/x-images.ts:15` (`NO_TEXT`), `src/core/contract/x-images.ts:59` (`withoutPlaceholder`); users `src/features/x/core/x-replies-ranked.ts:6`, `:25` (only `&& trimmed !== NO_TEXT`), `:171`, `:175`, `:179`. `trimmed !== ""` stays. `NO_TEXT` in `src/features/item/core/settle.ts:27` is another constant.
+- Proof: cc91bdfd added it with the reason "has the tool's `(No text content)` placeholder replaced by an empty text" for the grok CLI reader; c8dedb30 removed that reader. The two readers of today both take the text from X API v2: `x-api-map.ts`, and the bot by `bot/skills/threadsift/SKILL.md` ("Fetch an X thread": `get_posts_by_id`, `search_posts_all`; "Send `""` when nothing else is left"). The string occurs nowhere else in the tree, also in no test. Without it, a post whose real text is these words is kept as written.
+- Needs a step first: none. The reader went on 10 December 2026, and the baseline of 28 December (d912940c) starts with an empty library, so no open X check can hold the placeholder.
+
+### Y26-2 second Chrome sign-in with a service account key
+- Kind: removal
+- What: the store tools accept a token from Google's workload identity or, as "only a fallback", an email and a private key. The key pair is the earlier way to sign in and cannot step in when the token way fails.
+- Places: `tools/extension-stores.ts:98` (`unusedChrome` in `submitEnv`, and its use at `:104`); `tools/extension-store-access.ts:23`, `:24`, the `key` member of `ChromeSignIn`, the second member of `ChromeSignInSchema`, `CHROME_SIGN_IN_NAMES`, the JWT exchange in `chromeAuthorization`; `.github/workflows/release.yml:357`, `:358`; `.github/workflows/extension-stores.yml:69`, `:70`; `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: both workflows run the Google step when `vars.GCP_WORKLOAD_IDENTITY_PROVIDER` is set; when that step fails the job stops, and when it succeeds the union takes the token first. So the key is read only when the variable is empty. The doc says the submission of 0.9.1 on 2026-12-27 used the token. What goes: a store sign-in in a repository without workload identity. With the key form gone, the `if:` on the variable in both workflows can go too. `wxt submit` keeps its token variable.
+- Needs a step first: check that the repository variable `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, then delete the two key secrets.
+
+### Y26-3 `entry.back === null` in the test for a browser-made history entry
+- Kind: removal
+- What: `madeByBrowser` also asks that the entry has no `back`. An entry with a `back` but no `at` is a form nothing writes.
+- Places: `web/src/base/route-state.ts:94` (`arrived`); the matching shape is `web/src/base/routing.ts:39` (`EntrySchema`, where each field has its own `.catch(null)`); `test/route-history.ts:36` (`openTab` with `back` and `at: null`), `test/route-state.test.ts:27`, `:28`.
+- Proof: `written` in `routing.ts:47` is the only writer of `history.state` and always writes `{ back, at }` with a number in `at`. A state of the browser is `null` and becomes `{ back: null, at: null }`. So `at === null` already means `back === null`. The build before 5218ebc4 wrote `{ from }`, which also gives two nulls. `entry.at === null` and the comparison of the addresses stay, and so does `returnAddress(entry.back)`. The two tests should give `openTab` a number in `at`, because they check that a bad `back` is refused.
+- Needs a step first: none
+
+### Y26-4 docs: how to restore an Export of an earlier build
+- Kind: removal
+- What: two sentences tell how to bring the zip of an older build into the new one, and when to export around an update.
+- Places: `docs/architecture/export-backup-and-restore.md:36`: "The build that made it still restores it, and an update then converts that library (steps)" and "On Cloudflare, take an Export only after the new Worker serves traffic". Target of the link: `docs/guides/self-hosting.md`, "Bring a copy back", the sentences from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker".
+- Proof: both matter only with two builds. The refusal of a zip of another migration or layout stays (`other-release`, `other-build`; `restore-check.ts` `readManifest`, `restore-check-unit.ts` `readRelease`) and rejects such a zip afterwards.
+- Needs a step first: the owner brings each library to the last build, takes a fresh Export there and restores it once, as item 1 of the roadmap asks. Until then an older zip needs these steps.
+
+### Y26-5 docs: rules for migrations that convert a filled library
+- Kind: removal, my choice
+- What: rules that make agents write conversion safety into every later migration: the insert into `guards` that refuses while a Restore is unfinished, and the triggers for a "rebuilt" table.
+- Places: `docs/architecture/export-backup-and-restore.md:38` (whole bullet); `docs/architecture/export-backup-and-restore.md:11` (only "or a rebuilt one"). In the chain: the first statement of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`.
+- Proof: with one baseline no migration changes library rows or rebuilds a table, and a new database has no Restore. The case is an update in the middle of a Restore that the previous build started. The table `guards` itself stays, because every guarded batch uses it. He loses: the written warning for the day a migration changes rows again; an update during an unfinished Restore could then mix converted and old rows.
+- Needs a step first: finish or cancel every Restore before the update to the new baseline.
+
+### Y26-6 check of the zip's build again before each unit of a Restore
+- Kind: removal, my choice
+- What: a Restore reads the running migration for every unit and ends with `other-release` or `other-build` when it changed since the first check. That happens only when another build is deployed in the middle of a Restore.
+- Places: `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:37` ("and the migration"); `src/features/backup/core/restore-check-unit.ts:106` (`verifiedRelease`, called from `restore-phase.ts:20`), `:54` (`releaseFor` keyed by migration); texts `OTHER_RELEASE_HELD` and `OTHER_BUILD_HELD` in `web/src/settings/restore-text.ts`.
+- Proof: within one build the newest applied migration and `BACKUP_TABLES` are constant after the start, so a zip that passed the first check passes every later one. The first check stays and refuses a zip of another build. Each new job still has to read the manifest; only the comparison and the refusal after rows were written go. He loses: an update during a Restore would go on with the old zip instead of stopping with a message, so he must let a Restore end before he updates.
+- Needs a step first: no Restore is open at the update.
+
+### Y26-7 `copy_layout` as the mark of another build's Daily copy
+- Kind: removal, my choice
+- What: the hash of migration, format and columns makes a new build start a Daily copy at once and lets it refuse to finish a copy that another build began.
+- Places: `docs/architecture/export-backup-and-restore.md:26` (first two sentences); `src/features/backup/core/daily-copy-rules.ts` (`currentLayout`, `copyIsCurrent`, `DATABASE_IS_OF_THIS_BUILD`), `src/features/backup/core/daily-copy.ts:73`, `:75`, `src/features/backup/core/copy-upload.ts:48`, `src/core/schema/export-tables.ts:44`; tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts` ("is not finished by another build", "by a build that is older than the database").
+- Proof: one build always computes the same hash, so the comparison with it separates only builds. Keep what the empty value does: the start of a Restore sets `copy_layout` to `''` (`copiesNoLongerCurrent`), and `daily-copy-status.ts:44` and the due check then stop counting copies of the earlier library. A yes/no column is enough for that. Keep `inBucket` too. He loses: after an update that changes the database, the next copy comes up to a day later, and until then the bucket holds only zips that the new build refuses.
+- Needs a step first: none when it is part of the new baseline; the column changes the schema.
+
+### Y26-8 `search_vocab` as its own migration
+- Kind: removal
+- What: one step of the chain of migrations. The table is current; only the separate file serves databases made before it.
+- Places: `migrations/0005_search_vocab.sql:1`
+- Proof: `src/features/item/core/search-near.ts:80` reads `search_vocab`, so the statement moves into the single baseline, after `search_words`. drizzle-kit does not generate a virtual table, so it has to be carried over by hand.
+- Needs a step first: the migration records of every real database are rewritten together with the other files (item 1 of the roadmap).
+
+### Y26-9 a second, stricter reading of the `Authorization` header for task routes
+- Kind: unsure
+- What: `bearerOf` has the grammars `rest` and `callback`. 4699b0cb merged two readers and kept the difference so that requests were treated "as before".
+- Places: `src/features/access/core/bearer.ts:9` (`EXACT`), `:11` (`Grammar`), `:30`, `:33`, `:41`; `src/features/ai/core/callback-credential.ts:37`; `src/http/task-credential.ts:21`, `:37`.
+- Proof: no current sender needs the difference: the bot's script sends `Bearer tst_...`, which both accept, and `CREDENTIAL` (`/^tst_[A-Za-z0-9_-]+$/`) refuses any other value after either reading. With one grammar, task routes would also accept `bearer` in lower case and several spaces, as the other routes do, and a header with characters outside the token alphabet would get the challenge `Bearer` instead of `invalid_token`. Unsure because the strict form also is a refusal of malformed input, and no older client is named.
+- Needs a step first: none
+
+## Looked old but stays
+- `tools/extension-stores.ts` `OTHER_STORES` (`EDGE_`, `OPERA_`): nothing sets these names today, but `wxt submit` reads them, and the filter keeps a real upload to Firefox only.
+- `tools/extension-stores.ts` `CHROME_API_VERSION: "v2"`: `wxt submit` reads it for the sign-in check of a dry run.
+- `tools/extension-stores.ts` `submit <X.Y.Z>` and `test/extension-alone.test.ts`: the current way to submit the Extension before v1.0.0; it ends with that release, not with an older build.
+- `tools/extension-stores.ts` `superseded`, `newest`: a rerun for an overtaken tag and the daily store check, both current.
+- `src/core/export-runs/export-removal.ts` `removeRetiredExportFiles`, `expiredKeys`: Exports that hold a post X removed, and files a late job writes after its Export expired.
+- `src/core/contract/x-images.ts` `PHOTO_NOT_SAVED`: written today for a photo that cannot be stored.
+- `src/features/x/core/x-settings.ts` `row?.reader ?? "auto"`: there is no row until the owner chooses a reader.
+- `src/features/x/core/x-check-charge.ts` `row.balanceMicros === null`: X did not answer the balance.
+- `web/src/base/route-state.ts` `entry.at ?? 0` and `entry.at === null ? []`: a new tab, a typed address or an in-page link has no state.
+- `src/core/contract/share-address.ts` `refreshed` and `saved`: the Share target writes both today.
+- `docs/architecture/export-backup-and-restore.md:39` id below 1: a check that refuses invalid input.
+- `bot/setup.md` "The template carries no routine": tells the bot today why it creates both.
+- `bot/setup.md` `ping`: the Settings Test sends it today.
+- `test/x-intake-answer.test.ts` bodies `{ unavailable: false }`, `{ digest }`, `{}`: refusals of invalid answers, not older forms.
+- `.github/actions/setup-podman/action.yml` `storage`: both values are used in `gate.yml`.
+- `design/system/faces/cutive.css`: the Style Desk uses the font.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/bot-task-orders.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-comments.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupWebhook.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-charge.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/export-backup-and-restore.md: read
+- ~/.cache/threadsift-compat/src/web/src/kit/PlainSelect.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/focus-watch.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-stores.ts: read
+- ~/.cache/threadsift-compat/src/.github/actions/setup-podman/action.yml: read
+- ~/.cache/threadsift-compat/src/test/bot-skills-reader.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-images.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/PasskeyRemoval.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-steps.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-comment-pages.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/LoadingFilters.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/export-runs/export-removal.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/route-state.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/schema-tables.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-settings.ts: read
+- ~/.cache/threadsift-compat/src/test/extension-alone.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/check-size.ts: read
+- ~/.cache/threadsift-compat/src/test/item-detail-edits.test.ts: read
+- ~/.cache/threadsift-compat/src/design/system/faces/cutive.css: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/bearer.ts: read
+- ~/.cache/threadsift-compat/src/src/http/bearer.ts: read
+- ~/.cache/threadsift-compat/src/test/reset-wait.test.ts: read
+- ~/.cache/threadsift-compat/src/test/item-file-places.test.ts: read
+- ~/.cache/threadsift-compat/src/test/clock-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/share-address.ts: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-check.ts: read
+- ~/.cache/threadsift-compat/src/migrations/0005_search_vocab.sql: read
+- ~/.cache/threadsift-compat/src/web/src/base/loaded.ts: read
+- ~/.cache/threadsift-compat/src/bot/setup.md: read
+- ~/.cache/threadsift-compat/src/tools/git-hooks/pre-commit.sh: read
+- ~/.cache/threadsift-compat/src/test/x-intake-answer.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-worker.test.ts: read
+- ~/.cache/threadsift-compat/src/test/token-budget-settings.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-hidden-result.ts: read
+- ~/.cache/threadsift-compat/src/test/instance-session.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-fixtures.ts: read

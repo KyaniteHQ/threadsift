@@ -1,0 +1,27 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at d87f10a4 by reading the code and by a new search of the whole repository for the names in T12-1. Nothing was run. "T12-1" means its text in `k8/T12.md`.
+
+## Covered
+- H02-1 -> T12-1. `src/features/item/core/item-filters.ts:95` needs no edit, because `namedItem` stays. `src/features/paste/core/links-held.ts:30` is in the entry, and so is the check in `page-save.ts:71`.
+- H02-3 -> T12-1 (`src/features/item/core/captured-page.ts:41-43`)
+- H05-7 -> T12-1. `item-filters.ts:95` as in H02-1; `link-naming.ts:22-132` lies in the ranges of the entry, apart from `aliasedItemsRead`, which stays.
+- H09-2 -> T12-1. `item-filters.ts:19` only imports `namedItem` and `namingOf`; both stay. The repair of `parseLink` that it asks for is the first place of the entry (`src/core/contract/links.ts:225`).
+- Q2-1 -> T12-1 (also `link-place.ts:14` and `captured-page.ts:43`). `test/kernel-reads.test.ts` ends at line 277, so its range to 290 names nothing more.
+- U5-9 -> T12-3 (stays). It is "unsure" only about stored rows, but a Restore of today accepts such an address in `items.original_url`, so the test has a current case whatever the database holds.
+- Y15-1 -> T12-1. The malformed query with repeated question marks is cured by the change in `links.ts:225`.
+- Y15-2 -> T12-1. `src/features/backup/core/restore-rules.ts:27-38` needs no edit for it: `capturesItsItem` still calls `capturesItem`. (R1-T12-1 drops its `export`.)
+- Y34-1 -> T12-1. `links-held.ts:21-41` is in the entry line by line; the half for short links stays.
+- Y34-2 -> T12-1 (`captured-page.ts:41-43`, `link-place.ts:14`)
+- Y35-1 -> T12-1. `item-filters.ts:19` as in H09-2.
+- Y44-5 -> T12-1. `src/features/paste/core/batch-paste.ts:117,198` needs no edit, because it reads the map of `heldRead`, which stays; the find says so too.
+- Y44-6 -> T12-1 (`captured-page.ts:41-43`). The error `record-refused` that it mentions is R1-T12-1.
+- Y45-3 -> T12-1. `test/kernel-reads.test.ts:238-281` is the same block as 238-277.
+- Y52-1 -> T12-1. `links-held.ts:31-39` and `test/kernel-reads.test.ts:248-285` lie in the blocks of the entry. Its claim that `parseLink` never changes its own result is wrong for repeated question marks; the entry has that case.
+
+## Changes to known entries
+none
+
+## New entries
+none
+

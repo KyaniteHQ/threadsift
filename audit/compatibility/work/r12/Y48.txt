@@ -1,0 +1,99 @@
+# Y48
+
+### Y48-1 Obsolete stored look option reads as the default
+- Kind: removal
+- What: `storedLook` replaces a stored value that is not an option of its setting with the default. It serves rows that an earlier build wrote, such as the Styles `library`, `broadsheet` and `workbench`.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the branch in line 61); caller `src/features/access/core/instance-look.ts:11-13` (`lookOf`)
+- Proof: `instance_look` has two writers, `initializedLook` and `writeLook` (`instance-look.ts:23-42`). Both get a body that the strict `LookValuesSchema` parsed (`src/features/access/http/look-routes.ts:20-43`), so today's build stores known options only. Restore never writes the table (`destination-owns`, `test/backup-tables.test.ts:34`). Commit 2c719f20, which added the function, documented it as "An obsolete option reads as the default"; 5218ebc4 and f2110d1e then removed Styles. Keep the conversion of rows to an object, and let a value that does not parse be refused (or left out, as `knownLook` does) without special recognition.
+- Needs a step first: on each Instance, pick every shared Look setting and the Theme again, or delete rows of `instance_look` whose value is no option today. Also delete rows with the keys `font`, `accent`, `density`, `hyphenation` and `justify`: nothing reads them.
+
+### Y48-2 Browser fills missing look rows (`/api/settings/look/initialize`)
+- Kind: unsure
+- What: At its first read a signed-in browser sends its cached look for each setting that the Instance has no row for. It was made to move looks that earlier builds kept only in the browser onto the Instance.
+- Places: `src/features/access/core/instance-look.ts:23-31` (`initializedLook`); `src/features/access/http/look-routes.ts:24-32`; `web/src/look/look-api.ts:21-26`; `web/src/look/look-queue.ts:43-49` (`initialized`) and `:187-207` (`missing`, `filled` in `firstRead`); `test/look-routes.test.ts:43-54`
+- Proof: 2c719f20 wrote of the deploy: "The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows." In today's build a pick is stored as a waiting choice and sent by PATCH (`chosen`, `sendWaiting`), also after a failure or a reload, so the normal way to choose never needs this route. What I could not rule out as wanted: a new, empty Instance at the same address, where the browser still has its cache. Without the route that browser keeps showing its cached look, but the other browsers show the defaults until the owner picks again.
+- Needs a step first: open each Instance once in the browser whose look should win, and check in a second browser that the look arrived.
+
+### Y48-3 `X-Frame-Options` beside `frame-ancestors`
+- Kind: unsure
+- What: `X-Frame-Options: DENY` repeats `frame-ancestors 'none'` of the same answer. It can only act in a browser that does not know `frame-ancestors`.
+- Places: `src/http/web-headers.ts:36` (the policy is in line 16); the same pair in `src/http/response-headers.ts:17-18`
+- Proof: By the HTML and CSP standards a browser ignores `X-Frame-Options` when an enforced policy has `frame-ancestors`, and every current browser knows that directive. Commit 1e87b51d added the header from a general list of security headers and names no case. Unsure, because I found no stated list of supported browsers and the owner may want it as a second defence or for scanners. Framing stays refused by the policy.
+- Needs a step first: none
+
+### Y48-4 Ignore entries for the deleted design prototype
+- Kind: removal
+- What: The prototype's files left the repository in d320395e ("delete the tracked files of the old design prototype"). The entries protect only local leftovers of it.
+- Places: `.gitignore:1-2`; with them `.dockerignore:3`, `vite.web.config.ts:21-22`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88` (its first sentence), `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: No file under `design/prototype` is tracked, and the places above are the only mentions of the folder in the tree. No code, tool or test reads or writes it. Keep the rule in AGENTS.md that fetched content stays out of git, and the other private paths of `vite.web.config.ts`.
+- Needs a step first: delete or move `design/prototype/` out of every checkout and worktree. It holds real saves and other people's posts, and without the entries `git add` would take them and the dev server would serve them.
+
+### Y48-5 Ignore entry for `.wrangler/`
+- Kind: unsure
+- What: The folder held the local state of Wrangler, which 13e91943 (develop, build and test with `cf`) and 5ab47c6f ("drop Wrangler") replaced.
+- Places: `.gitignore:21`; also `.dockerignore:20`
+- Proof: Wrangler is no dependency, and `cf dev` keeps its data in `.cloudflare/state` (`docs/architecture/development-environment.md:41`). In the installed `cf`, `@cloudflare/vite-plugin` and `@cloudflare/vitest-plugin` I found code that looks for `.wrangler/deploy/config.json` or skips the folder, and none that writes it in a checkout. That was a text search of bundled files and not a run, hence unsure.
+- Needs a step first: delete `.wrangler/` in every checkout; it can hold an old local database.
+
+### Y48-6 Bot state `ahead`
+- Kind: removal, my choice
+- What: The bot runs a newer release than the Instance expects. It serves only an Instance that is older than its bot.
+- Places: `src/features/ai/http/bot-install-routes.ts:36` (the words on `ahead` in `VIEW_TEXT`); `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `web/src/settings/bot-update-text.ts:19-20,44-45`; `test/bot-install.test.ts:35,42,57`
+- Proof: A bot that follows its Instance gets the release that this build pins (`EXPECTED_BOT_RELEASE`), so its number is never higher. It is higher only when the Instance was rolled back or the bot was installed from a newer release. The state changes only the text in Settings; the release wake compares for itself (`src/features/ai/core/bot-release-wake.ts:59`). He loses the sentence that explains this mismatch: such a bot would read as `waits` ("on an older release"), which is wrong. The bot's own refusal to go back to an older release stays.
+- Needs a step first: update every Instance to the build that expects the release his bot runs.
+
+## Looked old but stays
+- `src/core/schema/threadsift-bot-tables.ts:12-14` default of `auto_install`: `createBotToken` inserts the row without that column.
+- `src/core/schema/threadsift-bot-tables.ts:15-18` nullable report columns: the row exists from the token or the setting on, before the first report.
+- `src/features/ai/http/bot-install-routes.ts:36` states `waits`, `skill-waits` and `refused`: steps of the bot's normal update.
+- `src/features/ai/http/bot-install-routes.ts:64` "The earlier token stays valid": what happens today when the owner makes a second bot token.
+- `src/core/contract/ai-contract.ts:18-38`: each refusal reason has a place in today's code that makes it.
+- `extension/lib/refusal.ts:41` `unsupported-reddit`: the Extension sends a Reddit link without a page, so it does not expect this code, but the server gives it to other callers, and the shared list makes the case necessary.
+- `src/features/backup/core/restore-cancel.ts:89-92` `removeParts` for a cancelled Restore: finishes a cancel that a crash cut off.
+- `src/features/backup/core/restore-check-scan.ts:103` `isAbsent`: the Export leaves the field out of an Item without open work.
+- `src/core/contract/import-list.ts:7-31` `permalink` columns and bookmark files: lists that other services export today.
+- `src/features/catalog/core/tidy-rules.ts:99-107` `undone`: tidy steps that the owner took back, a current feature.
+- `web/src/reader/reader-sections.ts:84` Digest without `commentsRead`: a Digest that an API caller supplied has none (`digest-publish.ts:112`).
+- `web/src/reader/KeptComment.tsx:108` class `cm-by`: no CSS since 5218ebc4, but `smoke/reader-flows.ts:56` finds the label by it.
+- `tools/checks/test-network-guard.ts:8` `publish.x.com`: saving an X post asks this address today.
+- `.gitignore:10-19` `.impeccable/*`: files of a plugin that `.claude/settings.json:22` still enables.
+- `.gitignore:28-30` `.envrc` and `.amp/`: Amp orbs are in use (`.agents/setup`, `docs/architecture/development-environment.md:74-75`).
+
+## Files
+- web/src/reader/KeptComment.tsx: read
+- test/bot-kinds-stale.test.ts: read
+- src/http/web-headers.ts: read
+- src/features/backup/core/restore-source.ts: read
+- extension/lib/refusal.ts: read
+- .gitignore: read
+- web/src/base/when-on-page.ts: read
+- src/core/schema/threadsift-bot-tables.ts: read
+- src/features/access/core/instance-look.ts: read
+- src/features/catalog/core/tidy-rules.ts: read
+- extension/package.json: read
+- test/x-intake-refused.test.ts: read
+- test/x-lease-apply.ts: read
+- tools/checks/test-network-guard.ts: read
+- web/src/reader/use-note.ts: read
+- test/exported-rows.ts: read
+- web/src/reader/MarkdownTree.tsx: read
+- src/core/contract/import-list.ts: read
+- extension/lib/ports.ts: read
+- web/src/app/use-root.ts: read
+- src/core/kernel/capped.ts: read
+- test/link-opening.test.ts: read
+- src/features/fetch/core/source-readers.ts: read
+- test/github-settings.test.ts: read
+- test/tidying-fixtures.ts: read
+- web/src/library/LoadingLibrary.tsx: read
+- web/src/reader/reader-sections.ts: read
+- src/features/backup/core/restore-check-scan.ts: read
+- src/features/x/core/x-reply-order.ts: read
+- web/src/access/ConfiguredResetForm.tsx: read
+- web/src/base/setting-context.ts: read
+- src/features/ai/http/bot-install-routes.ts: read
+- src/features/backup/core/restore-cancel.ts: read
+- test/job-claims.test.ts: read
+- design/system/styles/stroke-1.svg: read
+- src/core/contract/catalog-key.ts: read
+- src/core/contract/ai-contract.ts: read

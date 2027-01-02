@@ -1,0 +1,117 @@
+# H01: history slice #12 to #105 (67 commits, 2026-11-04 to 2026-11-07)
+
+Nothing was built, tested or run; every proof is from reading the code and the history.
+
+### H01-1 Default for a stored look value that is no option
+- Kind: removal
+- What / which older thing it serves: `storedLook` replaces a stored Theme, Style, image or width value that is not an option today with the default. It serves rows written before looks were removed (Styles of #1140 and #1145).
+- Places: `src/core/contract/look-contract.ts:55-64` (the `parsed.success ? … : LOOK_SETTINGS[key].default` at 61), called at `src/features/access/core/instance-look.ts:12`
+- Proof: The only writers of `instance_look` are `initializedLook` and `writeLook` (`src/features/access/core/instance-look.ts:23,33`), which take `LookValues`, the type of the strict schema at `look-contract.ts:38-41`. A Restore does not write the table (`test/backup-tables.test.ts:34`, "destination-owns"). So today's build never stores a value outside the options. Only the fallback goes; reading the rows stays. `knownLook` in the same file could do the reading: it drops an unknown value.
+- Needs a step first: on each Instance of the owner, delete or replace the rows of `instance_look` whose value is not an option of `LOOK_SETTINGS`.
+
+### H01-2 `v2` tag in front of sealed secrets
+- Kind: removal, my choice
+- What / which older thing it serves: each sealed value starts with `v2.`. The tag came with #998 (5edeb461) to tell bound values from the unbound v1 ones; #1400 removed v1.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:40` (`partsOf`), `:64` (`seal`); tests `test/grok-bot.test.ts:34`, `test/github-answers.test.ts:335`
+- Proof: Only one form is written and read. Without the tag, AES-GCM with the additional data of `boundTo` (`:33-35`, `:73`) still refuses a value of another form, key or purpose, and `open` answers null as now. What he loses: a cheap marker if the sealing ever changes again. Counter-argument: the tag is also a check that only refuses a mismatch, which the brief lets stay.
+- Needs a step first: save the Grok Bot key, the GitHub token and the X API token again after the change, or strip the prefix from the three stored values once.
+
+### H01-3 `reddit` as a source of stored comments
+- Kind: removal
+- What / which older thing it serves: the CHECK on `thread_comments` still allows `reddit`. Only Reddit threads from before #1438 and #1441 had such rows.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); the sister table already allows only X at `:33`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The Reddit reader returns only `details` from the embed service (`src/features/reddit/core/reddit-reader.ts:5-9`), and a pasted Reddit text writes no nodes (`src/features/item/core/pasted-text.ts:88-101`, `nodes: undefined`). Comment rows are written from a thread's nodes, whose only producer is `src/features/x/core/x-thread.ts:152`. Migration `0002_one_digest.sql` deletes the old rows (`DELETE FROM thread_comments WHERE source = 'reddit'`). With the value gone, the CHECK refuses such a row, as `threads` does.
+- Needs a step first: the owner's databases are past migration 0002. The narrower CHECK needs a table rebuild or comes with the new baseline (H01-8).
+
+### H01-4 Comments of a source other than X in the Reader
+- Kind: removal
+- What / which older thing it serves: `KeptComment` has a second head for comments that are not from X (`u/name` without the X byline). It drew the comments of Reddit threads.
+- Places: `web/src/reader/KeptComment.tsx:95,103-107`; the `source` prop passed only for it through `web/src/reader/Comments.tsx:28,44,47,58,100,161`; `.cm-author` in `web/src/reader/reader.css:534`. Same origin: the `source` argument of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts` (from about `:114`), and the `u/someone` comment in `test/item-note-format.test.ts:60`
+- Proof: as H01-3, every stored comment belongs to an X Item (the foreign key on `item_id, source` ties the two). `source !== "x"` is therefore never true here, and `.cm-author` has no other use. Keep: the `byAuthor` label, `.cm-head`, and `handleOf` with its `reddit` case, which still names the author of a Reddit Item (`web/src/store/kept-strip.ts:14,37`).
+- Needs a step first: none beyond H01-3 (rows deleted by migration 0002).
+
+### H01-5 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: #29 (2effa494) added both so that the aliases of the Worker's old esbuild build could resolve them. That build went with #1219 (3e2dc7b1, `tools/build-worker.ts` deleted with its `alias` block).
+- Places: `package.json:36,51`; their importer entries in `pnpm-lock.yaml:220,265`; the now false line `docs/architecture/fetchers.md:21`
+- Proof: outside the lockfile and changelog, these three are the only mentions in the tree; no code or config imports or aliases them. `defuddle` has `turndown` as its own optional dependency and resolves it beside itself (`node_modules/.pnpm/defuddle@…/node_modules/turndown`); `turndown` brings `domino`. No install command in the tree leaves out optional dependencies. Not tested: a Worker build without the two entries. Check then that an article still becomes Markdown in workerd.
+- Needs a step first: none
+
+### H01-6 HTTP status of an AI refusal in the answer and in `ai_tasks`
+- Kind: unsure
+- What / which older thing it serves: the `status` that the Settings page of #39 appended to its refusal text. Today's page does not show it.
+- Places: `src/core/contract/ai-contract.ts:45` (`AiRefusedSchema.status`, served through `AiSaveResponseSchema` and the verify answer, `src/core/contract/ai-settings-contract.ts:118,136`); column `src/core/schema/ai-task-tables.ts:21`; written in `src/core/ai-tasks/ai-task-lifecycle.ts` (`failed` about `:83`, `abandon` `:150`); read only at `src/features/ai/core/bot-verify-wait.ts:96`
+- Proof: no file of `web/src` reads the `status` of an AI refusal, and the column's one reader only copies it into that answer. It is unsure because this is an unused diagnostic value, not support for an older build; the owner may want it in the API answer or the database. The in-memory `status` must stay: `retriesAi` decides on it for `no-json` (`ai-contract.ts:66-67`, set at `src/targets/node/slotted-cli.ts:54`).
+- Needs a step first: none for the answer; the column goes with a migration or the new baseline.
+
+### H01-7 Token scopes that cannot be read
+- Kind: unsure
+- What / which older thing it serves: a token whose stored scopes do not parse is listed as `{"kind":"unreadable"}` with its own message. Scope names of older builds are the likely cause (`reddit` of #1438, `digest` before migration 0007).
+- Places: `src/core/contract/agent-token-contract.ts:11-18`; `src/features/access/core/tokens.ts:43-54,222`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/base/access-text.ts:200-201` (`scopesNone`); `test/token-scopes.test.ts:255-285`
+- Proof: `createToken` stores only lists of today's `SCOPES`, so today's build alone cannot reach the state; an older row, a later rename or a hand-edited database can. The refusal must stay: `tokens.ts:222` gives such a token no scope. If the display goes, the token list needs another answer for such a row, or the whole list fails.
+- Needs a step first: revoke and create again every token whose `scopes` hold a name other than `read`, `add`, `change`, `delete`.
+
+### H01-8 Migrations 0001 to 0008 and their conversion tests
+- Kind: removal
+- What / which older thing it serves: the steps from the baseline of #1400 to today's schema. An empty database needs only the final schema.
+- Places: `migrations/0000_library.sql` to `0008_highlight_note.sql` with `migrations/meta`; converting statements in 0002, 0004, 0006, 0007, 0008; `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts` (used only by these four)
+- Proof: the `UPDATE` and `DELETE` statements change rows of an earlier schema, and a new database has none. The roadmap already plans one baseline. The runner, the `d1_migrations` ledger and `tools/checks/migration-dry-run.ts` stay for the next migration.
+- Needs a step first: bring every database of the owner to 0008, then rewrite its `d1_migrations` to the new baseline. Take a new Export after it: the copy layout includes the hash of the newest migration (`docs/architecture/export-backup-and-restore.md:26`).
+
+### H01-9 Doc line about a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: an instruction for a rollback to a build that does not know passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: it describes only what an older build does with today's data and what to do afterwards; no code belongs to it. `AGENTS.md:46` says that nothing serves an older build until v1.0.0.
+- Needs a step first: none
+
+### H01-10 Doc text about running an older build on a newer schema
+- Kind: removal, my choice
+- What / which older thing it serves: advice for an older build that meets a newer schema, and for SQL files that undo a schema for it.
+- Places: `docs/architecture/ci-releases-and-rollback.md:181` ("names the oldest build that works"), `:190-192`; `:73` and the `--rollback` option of `tools/checks/migration-dry-run.ts` (`rolledBack` in `tools/checks/migration-compare.ts`)
+- Proof: no code of an Instance needs it. What he loses: the written way back after a bad update, and the check of an undo file. The automatic rollback of `tools/live-deploy.sh:68-94` is separate: it returns only to a deployment made after the newest migration, and it is the safety net of a normal deploy.
+- Needs a step first: none
+
+### H01-11 Design-check waiver for a rule that moved
+- Kind: removal
+- What / which older thing it serves: a `side-tab` waiver for the `.md blockquote` rule in `design/system/components.css`, from 2026-11-04.
+- Places: `.impeccable/config.json`, first entry of `ignoreValues`
+- Proof: `blockquote` no longer occurs under `design/`. The rule is now at `web/src/reader/post-text.css:70` and has no side border. A search of `components.css` for a left or inline-start border found none. The design check itself was not run.
+- Needs a step first: none
+
+### H01-12 `.field-area` selectors
+- Kind: removal
+- What / which older thing it serves: the class of the old box for many links; 623d12bd (#1443) removed its only element.
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: the two selectors are the only occurrences of the name in the tree. Outside this slice, found on the way.
+- Needs a step first: none
+
+### H01-13 Names of removed looks in a test
+- Kind: removal
+- What / which older thing it serves: the test of a refused look choice uses the removed Style `library` and the removed settings `font` and `density`.
+- Places: `test/look-routes.test.ts:27-32`
+- Proof: the strict schema refuses any unknown name, so invented names prove the same. The refusal and its test stay; only the old words go.
+- Needs a step first: none
+
+## Looked old but stays
+- `COMMENT_KINDS` "more" and `moreNode` (`src/features/source/core/thread-rows.ts:16`): written today when an X thread has more replies than were read (`x-thread.ts:142-152`).
+- `thread_comments.score` and `eligible`: written for X replies (likes, code-only replies) and used for the order and the filter.
+- `unsupported-reddit` (`src/core/contract/supplied-page.ts:14,34`): refuses a page that an agent sends for a Reddit link today; refusing is not supporting.
+- `items_id_source` index: the composite foreign keys of `threads` and `thread_comments` need it (`docs/architecture/database-and-search.md:64`).
+- Export failure `replaced`: also written by today's Export code (`src/core/export-runs/export-state.ts:63`), not only by migrations.
+- Meta-refresh on short-link hosts and `SHORT_LINK_HOSTS`: serve the short links of today.
+- `/index.html` redirect on the container (`src/targets/node/web-routes.ts:38`): gives the same answer as Cloudflare's assets.
+- `/?saved=` and `/?refreshed=`: written by today's `/share`.
+- Per-key check of the look kept in the browser: the store can be empty, partial or edited.
+- `spent_reset_codes`: makes today's `OWNER_RESET_CODE` work once.
+- Refusals `wrong-key`, `model-not-found`, `declined`, `no-json`, `provider-busy`: written by the two CLIs and the Grok Bot, not only by the removed HTTP Providers.
+- `design/prototype` lines (`.gitignore:1-2`, `.dockerignore:3`, `vite.web.config.ts:21-22`, `AGENTS.md:88`, `test/dev-server-files.test.ts:18`): the folder is not in the repository, but they keep private local files out of commits, images and the dev server.
+- `cron` in `ScheduledController` (`src/targets/worker/handlers.ts:26`): unread, but it is the shape of Cloudflare's event, not an older one.
+
+## Covered
+- All 67 commit messages of the slice, read in full, and each breaking change, rename, replacement, removal and migration looked up in today's tree.
+- Nothing found of: the owner password with scrypt and its throttles, the HTTP and Workers AI Providers (only in migrations and their test), Grid, Sheet and Layout, the pull-request copies, the old e2e suite, `write-copy.sh`, the Digest summary. These were word searches; a leftover under an unrelated name could be missed.
+- CSS: each class name in `web/src` and `design` was compared with the code by word. A dead class whose name is also a common word in the code would not show.
+- Partial: migrations 0002, 0004, 0006, 0007 and 0008 were read with long statements cut at 400 characters. `web/src` was read only where a commit of the slice pointed.
+- Not judged: whether the sweep for Items without a Digest job (#365, #836) still has a case that today's build creates; it looks like a safety net. Also not judged: skills in `.claude/skills` that nothing outside their folders names.
+- Not run: tests, builds, the design check, a Worker build without `turndown` and `domino`.

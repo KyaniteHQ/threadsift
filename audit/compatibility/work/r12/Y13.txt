@@ -1,0 +1,105 @@
+# Y13
+
+### Y13-1 Guide steps to bring back a zip from before the one Digest form
+- Kind: removal
+- What / which older thing it serves: four sentences that send the owner through the old image `sha-0bc2eac0…` (or a Worker of that commit) so that an Export made before commit 71e9f1fc (#1441) can be restored and then converted. They serve only old data and an old build.
+- Places: `docs/guides/self-hosting.md:167`, from "The last build that restores a zip from before the change to one Digest form" to "deploy the new release to the same Worker."
+- Proof: 71e9f1fc added the steps together with the conversion `migrations/0002_one_digest.sql`; its message says the guide "says how the last build before this one brings such a zip over". Today's build writes no such zip, and Restore refuses one by itself with `other-release` (`src/features/backup/core/restore-check.ts:54`). Once the migrations are one baseline, starting the new image on that volume cannot convert it either. Keep the sentence before it (same database, note the version, restore first and update afterwards) and the ones after it (give the four values only after the Restore): both are about a zip of today's build.
+- Needs a step first: bring every old zip worth keeping over by these steps, or decide to drop it. Then make a fresh Export and Daily copy with the current build.
+
+### Y13-2 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET`
+- Kind: removal
+- What / which older thing it serves: two deploy variables that point the Worker at a database and a bucket not named after it. They serve an Instance deployed while those names were set separately (`cloudflare.names.json`, and `wrangler.jsonc` before it).
+- Places: `docs/guides/self-hosting.md:234` (whole paragraph); `cloudflare.config.ts:20-21` (the `process.env` reads; the `live ? undefined` condition there goes with them); `test/cloudflare-config.test.ts:64-69` (test) and `:73-74` (the two stubs, called `old-library` and `old-files`)
+- Proof: b51bfc0e (#1221) removed the names file, named every resource after its Worker and added these variables in the same commit. CHANGELOG.md:7 gives the reason: "when yours have other names, give them on each deploy, or the Worker starts with an empty library". Today's button and checkout deploys both create `<worker>` and `<worker>-files`, and a Worker with another name uses `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, which stays. No current install path creates other names. What goes too: the freedom to bind an arbitrary existing database on purpose, which no guide offers as a feature.
+- Needs a step first: check the D1 and R2 names of each of his Workers. Where they differ from `<worker>` and `<worker>-files`, move the library by Export and Restore into a Worker with matching names before removing the variables; otherwise the next deploy starts empty.
+
+### Y13-3 "only a new install gets the 3-hour schedule"
+- Kind: removal
+- What / which older thing it serves: the half sentence explains to a bot why an install from before the 3-hour schedule keeps its different one.
+- Places: `bot/update.md:12`, the words ": an update never changes the schedule of a routine the owner already has, and only a new install gets the 3-hour schedule from `setup.md`"
+- Proof: c4239e49 (#355) introduced the 3-hour schedule and appended exactly these words to the rule "Keep the trigger, schedule, and paused state". Every install by today's `bot/setup.md:17` has that schedule. The rule in front of the colon stays, because an owner can change or pause a routine today, and it already forbids the change. `bot/update.md` is a file of the bot release, so the edit ships with the next one (`tools/bot-release.sh`).
+- Needs a step first: none (if his own routine still has an older schedule, he sets it by hand or leaves it)
+
+### Y13-4 The answer `older <tag>` of the bot's update
+- Kind: removal
+- What / which older thing it serves: a special word and message for a bot that is newer than the Instance it talks to, so for an Instance of an older build.
+- Places: `bot/update.md:6`; in `bot/scripts/threadsift.sh` the outcome 7 in `settled` and `followed` (`told_once older`, `echo "older $tag"`), and `older` in the notice lists of `noticed` and `stale_notices_dropped` and in the `rm` of line 806; `bot/skills/threadsift-setup/SKILL.md:23`; `bot/skills/threadsift/SKILL.md:43` and its notice text near `:181`
+- Proof: an Instance expects the one constant `src/features/ai/core/expected-bot-release.ts:1` (`bot-v24`), and `bot/VERSION` is 24. A bot installs only what an Instance names or what its template pins. So with today's build of every part the expected tag is never below the installed one; only an Instance on an older build, or one rolled back, makes it so. The refusal to install an older release is a check and stays (the comparison in `settled`, and the sentence "It never moves the bot back to an older release" in `bot/update.md:4`). After the removal that case can end as an existing word that changes nothing; `bot/update.md:10` already handles any other word.
+- Needs a step first: update every Instance to the build that expects the bot's release, then ship the change as a bot release.
+
+### Y13-5 A new Daily copy at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: a good copy made under another migration or record layout does not count, so a new one starts at once instead of at the next daily turn. It serves no particular old version, but every future update that changes the database.
+- Places: `docs/guides/self-hosting.md:146`, last sentence; `web/src/settings/daily-copy-text.ts:14` ("and after an update that changes the database"); the layout comparison in `src/features/backup/core/daily-copy.ts:75` and `src/features/backup/core/daily-copy-rules.ts:16-18,35`
+- Proof: with one build the layout (`buildLayout(NEWEST_MIGRATION)`) is a constant, so the comparison always holds for copies of this library. The column `copy_layout` cannot simply go: a Restore sets it to `''` so that copies of the earlier library stop counting (`src/core/export-runs/export-state.ts:115`, read in `src/features/backup/core/daily-copy-status.ts:44`). That current use needs only a mark "of this library or not". What he loses: after an update with a new migration, up to a day in which every copy in the bucket is one the new build refuses to restore.
+- Needs a step first: none
+
+### Y13-6 Daily copy stops while the database is newer than the build
+- Kind: removal
+- What / which older thing it serves: deploy overlap. `DATABASE_IS_OF_THIS_BUILD` keeps a still running older build from starting a Daily copy, or calling one good, after a newer build has migrated the database.
+- Places (found from `docs/guides/self-hosting.md:146`, outside this share): `src/features/backup/core/daily-copy-rules.ts:14`; its uses in `src/features/backup/core/daily-copy.ts:73` and `src/features/backup/core/copy-upload.ts:48`; the test at `test/daily-copy-races.test.ts:205`
+- Proof: each build applies all its own migrations before its first request, job or tick (`src/targets/node/database.ts:226`, `src/targets/worker/migrate.ts`), so `max(name)` in `d1_migrations` equals its newest migration unless another build wrote there. The test makes the case by inserting `9999_next.sql` by hand and is named "by a build that is older than the database". In those minutes an old isolate could count a copy whose layout is not the one it recorded. In `copy-upload.ts` only this part of the condition goes; the check that the run is still `ready` and `open` stays. `NEWEST_APPLIED` stays, because the Export manifest and Restore use it.
+- Needs a step first: none. At an update that migrates, stop the container first; on Cloudflare, make a fresh copy or Export after the deploy.
+
+### Y13-7 Hand-written `-webkit-mask-image`
+- Kind: removal
+- What / which older thing it serves: a second form of `mask-image` for browsers without the plain property (Chrome before 120).
+- Places: `web/src/reader/post-text.css:145`; the same pair outside this share at `web/src/reader/reader.css:568`
+- Proof: the web build writes the prefix itself. A trial build with the repository's Vite 8.4.6, its default target and the repository's `css.lightningcss` option turned a lone `mask-image` into `-webkit-mask-image` plus `mask-image`. So the source line changes nothing in the built CSS. Only the dev server in such an old browser would lose the fade. `-webkit-box-decoration-break` at `post-text.css:204` is not reported: Safari still needs the prefix.
+- Needs a step first: none
+
+## Looked old but stays
+- `docs/guides/self-hosting.md:179` (deploy command without `--force`): the button's form still offers a command without it, and an owner can skip that step today.
+- `docs/guides/self-hosting.md:242` (GitHub copy without the update workflow): the button itself made a copy with no workflow files on 2026-11-19 (3454599e), so this can be a new copy, not an old one.
+- `docs/guides/self-hosting.md:177` ("It uses one that already exists"): a repeated deploy after a first one that failed halfway.
+- `docs/guides/self-hosting.md:19-22` and `:169` (secrets under an earlier key, copies from before a move): a changed key and a changed bucket are current owner actions.
+- `bot/update.md:3` (asks for the Instance URL when no memory holds it): `bot/setup.md:14` can stop at step 7 and tell the owner to say "update threadsift", before step 9 saves the memory.
+- `bot/update.md:9` (token that is not the newest one): pressing Create token again makes this state today.
+- `bot/update.md` as a whole, and the routine comparison in step 4: the normal way to update the bot.
+- `src/targets/node/database.ts:50-54` (table `d1_migrations` with `id` and `applied_at`): the runner's ledger, shared with `cf d1 migrations apply`; `tools/live-deploy.sh:74` reads `applied_at`.
+- `src/targets/node/database.ts:124,167` (refuses columns with one name, and `get`): refusals that keep the container to what D1 can do.
+- `src/features/x/core/x-oembed.ts:27` (`twitter.com`) and `:17` (the 403 text): forms of X's own oEmbed answer.
+- `src/features/x/core/x-oembed.ts:43` (`recipientsMayBeOmitted`): set today for replies outside the author's thread (`x-verify-state.ts:53`).
+- `src/features/backup/http/restore-routes.ts` (`superseded`, `not-resumable`, `incomplete-upload` on resume): a second tab, a repeat and parts past 24 hours reach them in `restore-start.ts` and `restore-cancel.ts`.
+- `src/features/ai/core/bot-verify-task.ts` (also sends the release ping as a sample Digest): today's bot looks for an update after such a task; roadmap item 3 changes it with the next bot release.
+- `tools/extension-crx-sign.ts:107` (manual run on main): the current release of the Extension alone (`.github/workflows/release.yml:305`).
+- `web/src/reader/detail-state.ts:3` (`earlier`, `rereading`): a failed or running re-read of an open Item.
+- `test/x-settings.test.ts:27` ("an older screen", `previous`): two devices on the same build.
+- `test/x-left-out-posts.test.ts:106,150` (rows changed by hand): shortcuts to states today's code can reach: context words kept after a refresh, and one post that is both quoted and a reply.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/extension-crx-sign.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-database-crash.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-publish.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-settings.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/cover-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/detail-state.ts`: read
+- `~/.cache/threadsift-compat/src/tools/repository.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/system.css`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/database.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-spend.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRowParts.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/restore-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XReaderChoice.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Alert.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-text.css`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-view-columns.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/revised-item.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-left-out-posts.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/holds-content.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/font-faces.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-deletion.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/place-arrival.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-oembed.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-thread-client.ts`: read
+- `~/.cache/threadsift-compat/src/bot/update.md`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-items.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-task.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/provider-saved.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-opening.ts`: read
+- `~/.cache/threadsift-compat/src/docs/guides/self-hosting.md`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/GithubSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/SkipButton.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-arrival-focus.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/article-media.ts`: read

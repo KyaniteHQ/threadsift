@@ -1,0 +1,129 @@
+# Y28
+
+### Y28-1 Message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: when an answer does not fit the page's schema, `parsedBody` shows a message with a Reload button. It serves a tab that stayed open while the Instance was updated or rolled back.
+- Places: `web/src/base/calls.ts:7`, `web/src/base/calls.ts:171` (`showOtherVersion()` in `parsedBody`); `web/src/base/version-message.ts:5` (whole file); `web/src/base/text.ts:327` (`OTHER_VERSION`); `web/src/store/library-deletions.ts:5` and `:33` (the other caller, see Y28-2)
+- Proof: page and server validate with the same contract schemas in `src/core/contract`, so an answer of the same build fits. A body that is not JSON, such as a proxy's page, throws in `response.json()` before this line. No doc or test names the message. Afterwards `parsedBody` still throws the Zod error, so the caller shows its ordinary failure; only the hint to reload is lost. Keep `reloadPage`, which `ModuleBoundary` and the Reader use.
+- Needs a step first: none (reload every open tab after an update)
+
+### Y28-2 Delete: the refusal `no-route`
+- Kind: removal
+- What / which older thing it serves: a page whose Instance does not know `POST /api/items/{id}/delete`, so an older Instance. It ends in the message of Y28-1.
+- Places: `web/src/store/delete-api.ts:51` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`) and `:115`; `web/src/store/deletions.ts:65` and `:146`; `web/src/store/library-deletions.ts:32`
+- Proof: today's route never answers 404: `src/features/item/http/guarded-delete-route.ts` gives 200 with `gone` for an Item that does not exist, and its other answers are 401, 409 and 412. A 404 under `/api/` comes from the catch-all in `src/http/app.ts:48`, which only an unknown route reaches. Afterwards a 404 falls into `default` and becomes `refused`.
+- Needs a step first: none. `deletions.ts:64` also uses `no-route` when `signIn` is null, so that branch needs another end (return false without a message).
+
+### Y28-3 Delete: an Instance that sends no clock
+- Kind: removal
+- What / which older thing it serves: `instanceNow()` may be null, and a press of Delete is then refused as `no-route`. That serves an Instance from before the `threadsift-now` header. A second fallback to the browser's clock behind it is dead.
+- Places: `web/src/base/instance-clock.ts:4` and `:12` (the null state); `web/src/store/deletions.ts:64` (`instanceNow() === null`); `web/src/store/deletion.ts:32` and `:73` (`?? this.calls.now()`)
+- Proof: `applyClock` runs in `gated` for every gated answer (`src/http/access.ts:173`), and `asked` reads the header of every answer (`web/src/base/calls.ts:137`). A Delete button needs a loaded session and list, so a time was heard before any press. `ahead` never goes back to null, and `press` refuses null, so the fallback in `deletion.ts:73` cannot run even with an older Instance.
+- Needs a step first: none. Keep the `safeParse` in `hearInstanceTime`: an error page of a proxy has no header and must not change the clock.
+
+### Y28-4 Daily copy: `DATABASE_IS_OF_THIS_BUILD`
+- Kind: removal
+- What / which older thing it serves: deploy overlap. An old build that still runs after the new one migrated the database starts no Daily copy and does not count its upload as good.
+- Places: the applied-migration name comes from `src/features/backup/core/export-format.ts:161` (`NEWEST_APPLIED`, which stays for `migrationRead`); `src/features/backup/core/daily-copy-rules.ts:14`; uses `daily-copy.ts:73` and `copy-upload.ts:48`; test `test/daily-copy-races.test.ts`, "is not counted as good, and starts no other, by a build that is older than the database"
+- Proof: both targets apply every migration of their build before the first job (`src/targets/node/database.ts:226`, `src/targets/worker/handlers.ts:32`), so with one build the condition is always true. It is false only when a newer build added a row to `d1_migrations`.
+- Needs a step first: none. In the overlap an old build could store a zip that names the new migration but holds the old fields, and count it as good. The owner stops the container before an update. On Cloudflare he lets no copy run during a deploy, or checks that a new copy follows it.
+
+### Y28-5 Daily copy: the fingerprint of the build in `copy_layout`
+- Kind: removal, my choice
+- What / which older thing it serves: a hash of the newest migration, `EXPORT_FORMAT` and the exported columns is stored with each Daily copy. A copy of another build then does not count as today's copy, and a run that another build started ends as `replaced`.
+- Places: `src/features/backup/core/export-format.ts:137` (`buildLayout`), `:129` (`TableLayout`, still used by `layoutOf`); `daily-copy-rules.ts:16` (`currentLayout`) and `:35`; `daily-copy.ts:75` and `:80`; `src/core/export-runs/export-state.ts:75`; column `src/core/schema/export-tables.ts:44`; `docs/architecture/export-backup-and-restore.md:26`; tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187`
+- Proof: inside one build `buildLayout(NEWEST_MIGRATION)` is a constant, so the comparison tells only builds apart. Commit 51d299ff gives the reason: start a copy at once after an update, "because a Restore refuses a zip of another build".
+- What he loses: after an update with a migration, the bucket can hold no copy that the new build restores for up to a day.
+- Keep: the second meaning of the column. `copiesNoLongerCurrent` (`export-state.ts:112`) empties it when a Restore starts, and `daily-copy-status.ts:44`, the due check and the running copy need that mark. It can be a plain flag. The bucket check in `runWithCopyCheck` also stays.
+- Needs a step first: none for the code; the column goes with the new baseline
+
+### Y28-6 Restore: the release is checked again after the check phase
+- Kind: removal
+- What / which older thing it serves: a Restore that one build started and another build continues. Each later unit can end the run as `other-release` or `other-build`.
+- Places: inside the share only `src/features/backup/core/export-format.ts:149` (`tableOfOtherBuild`, which stays for the first check). The burden is `restore-check-unit.ts:102-120` (`VerifiedRelease`, the catch in `verifiedRelease`), `restore-phase.ts:14` (`afterRelease`), the held texts `web/src/settings/restore-text.ts:134-145`, and the tests `test/restore-steps.test.ts:99` and `test/restore-holding.test.ts:10`
+- Proof: the `check` phase already refuses both cases for the same zip, and the comparison depends only on the zip, the build and the newest applied migration. The last two change only with another build. `test/restore-steps.test.ts:99` reaches it by inserting a newer migration, "when an update runs in between".
+- Keep: both refusals in the `check` phase, and reading the manifest in later units, which need it to copy rows.
+- Needs a step first: finish or cancel every Restore before an update. Otherwise the new build would go on with a zip of the old one.
+
+### Y28-7 Export manifest: `migration` may be null
+- Kind: removal
+- What / which older thing it serves: a null migration name in the manifest. No origin in an older build found; it is a dead value.
+- Places: `src/features/backup/core/export-format.ts:37` (`.nullable()`), `:161` (`string | null`), `:200` (`?? null`); `src/features/backup/core/restore-check.ts:24` and `:52` (`migration === null ||`)
+- Proof: `max(name)` is null only when `d1_migrations` is empty, and both targets insert a row with each migration that creates the tables, so a database that can hold an Export has a name. The type of the SQL aggregate asks for one check where it is read; the manifest and its schema need none. A zip with null would then be refused as `format` instead of `other-release`.
+- Needs a step first: none
+
+### Y28-8 CSS rule `.pg-col > p`
+- Kind: removal
+- What / which older thing it serves: paragraphs that stood directly in the column of pages that are gone, such as the Import page. The rule came with cdc7d942.
+- Places: `web/src/access/access.css:39`
+- Proof: four elements have the class `pg-col`, and none has a `<p>` as a direct child. `SettingsColumns.tsx:37` holds the list and `main`. `HighlightsMain.tsx:26` holds `.hp-tools`, `.empty`, `.noresults`, lists, `.load-more` and an `output`. `BotSetupPage.tsx:27` holds ghosts or `ol.bs-steps`. `Unreachable.tsx:37` holds `.acts`.
+- Needs a step first: none
+
+### Y28-9 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: Settings says that the bot runs a newer release than the Instance expects. That needs an Instance older than the bot, after a rollback or a late update.
+- Places: `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40`; `web/src/settings/bot-update-text.ts:19` (`stateAhead`) and `:44`; `test/bot-install.test.ts` (the `ahead` report)
+- Proof: a bot installs the release its Instance expects, or the one pinned in the template, and with today's build of every part these are the same. So no current action gives a higher number.
+- What he loses: the explanation. Such a bot would show as `waits`, which says it will update, and it will not. `waits`, `skill-waits` and `refused` belong to the normal way to update the bot and stay.
+- Needs a step first: update the Instance before the bot
+
+## Looked old but stays
+- `src/core/digest-state/digest-sweep.ts:56` (`sweepDigests` opens owed Digests for the Grok Bot): commit 7b1f9810 added it partly to repair Items of an older release, but from reading the code a current case reaches it. `gaveUpFetch` closes an open Digest job, and a later read that ends with `status` clears `reason` and opens no Digest. I did not run this sequence.
+- `src/core/digest-state/digest-sweep.ts:78` (`retried`, marker `provider-unset`): an Item refreshed while no Provider is set gets this marker today.
+- `src/core/digest-state/digest-stored.ts:47` and `:51` (`hasAheadDigest`, `hasOlderDigest`): they compare a Digest with the text version of its Item, not with a build.
+- `src/features/backup/core/export-format.ts:15` (`EXPORT_FORMAT`) and `:149` (`tableOfOtherBuild`): they only refuse a zip that does not fit; the second also catches a changed optional field, which the record check would let through.
+- `src/features/backup/core/export-format.ts:30` (`optional`): these are the open-work fields of an Item, which today's Export leaves out when empty.
+- `web/src/base/module-unavailable.ts`: a code chunk also fails to load on a broken connection, and Chromium does not ask again without a reload.
+- `web/src/base/calls.ts:104` (`DATABASE_HEADER`): it protects against a tab of the same build after a Restore replaced the library.
+- `web/src/settings/PasskeyPart.tsx:65` (`worksAt`): an Instance can answer at more than one address today.
+- `src/features/x/core/x-api-answer.ts:18` (`client-forbidden`) and `:23`: they name answers of X, not of an older build.
+- `src/targets/shared/origin-fetch.ts:4`: Cloudflare's own error pages for an unreachable origin.
+- `src/core/contract/bot-install-contract.ts:33` (`skill` beside `version`): a routine run may not save a skill, so the two differ during every normal bot update.
+- `test/x-intake-rows.ts:44` (`leftOut` optional): today's ranking writes it only when replies were left out.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/settings/PasskeyPart.tsx
+- read: ~/.cache/threadsift-compat/src/test/bot-skills.test.ts
+- read: ~/.cache/threadsift-compat/src/test/cli-process-ends.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/github/http/github-routes.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/SortSelect.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind.ts
+- read: ~/.cache/threadsift-compat/src/test/x-daily-check.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/zod-reasons.ts
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/capture.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/calls.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/meta-refresh.ts
+- read: ~/.cache/threadsift-compat/src/src/core/digest-state/digest-stored.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-answer.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/Tags.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/base/module-unavailable.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/classified-error.ts
+- read: ~/.cache/threadsift-compat/src/extension/lib/settings.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/access.css
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/seed-wire.ts
+- read: ~/.cache/threadsift-compat/src/src/core/digest-state/digest-sweep.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/paste-outcome.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-embed-address.ts
+- read: ~/.cache/threadsift-compat/src/src/features/source/core/thread-rows.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/export-format.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/tidying-contract.ts
+- read: ~/.cache/threadsift-compat/src/tools/check-worker-build.ts
+- read: ~/.cache/threadsift-compat/src/test/x-api-stored.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/cover-excerpt.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/WaitingLinks.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/base/storage-change.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/bot-install-contract.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/whole-count.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/instance-clock.ts
+- read: ~/.cache/threadsift-compat/src/tools/screenshots/sheet.ts
+- read: ~/.cache/threadsift-compat/src/test/short-link-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/ui-notes.tsx
+- read: ~/.cache/threadsift-compat/src/test/fetch-stand-in.ts
+- read: ~/.cache/threadsift-compat/src/test/supplied-thread-race.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/bot-update-api.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/use-paste-field.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/search-chunks.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/messages.css
+- read: ~/.cache/threadsift-compat/src/test/x-intake-rows.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-token.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/shared/origin-fetch.ts

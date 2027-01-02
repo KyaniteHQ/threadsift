@@ -1,0 +1,112 @@
+# Share Y47
+
+### Y47-1 Guards for the deleted design prototype
+- Kind: removal
+- What / which older thing it serves: ignore rules, dev-server denials and rules for `design/prototype/`, a folder that left the repository on 2026-12-24 (d320395e, #1160). They now protect only what an old checkout still has on disk.
+- Places: `vite.web.config.ts:21-22` (`PRIVATE_FILES`), `.gitignore:1-2`, `.dockerignore:3`, `test/dev-server-files.test.ts:18`, `AGENTS.md:88` (first half of the sentence; "all fetched content stays out of git" stays), `docs/architecture/development-environment.md:65` ("the prototype's data")
+- Proof: `git ls-files design/prototype` is empty, and `git grep prototype` finds only these guards: nothing creates, reads or builds from the folder. The other denials (`.dev.vars`, `.data`, `.cloudflare`, `docs/private`) name folders that today's tools or the owner use.
+- Needs a step first: delete `design/prototype/` in every checkout and worktree. It can hold `data.json` and `img/` with real saves, which git would otherwise offer to commit and the dev server would serve.
+
+### Y47-2 Bot state `ahead` ("The bot is on a newer release than this instance expects")
+- Kind: removal
+- What / which older thing it serves: a separate state and text for an Instance that runs an older build than its bot, in practice after a rollback.
+- Places: inside the share only the generic use in `web/src/settings/BotUpdateSection.tsx:53-55`; the state itself is `src/core/contract/bot-install-contract.ts:56` (`BotStateSchema`), `src/features/ai/core/bot-install.ts:40-42` (`stateOf`), `web/src/settings/bot-update-text.ts:19` and `:44-45` (`stateAhead`), `test/bot-install.test.ts:57`, and the route description at `src/features/ai/http/bot-install-routes.ts:36`. Related: the `older` answer and notice of the bot's `update` (`bot/update.md:6`, `bot/skills/threadsift-setup/SKILL.md:23`, `bot/scripts/threadsift.sh:409`).
+- Proof: `stateOf` returns it only when the reported tag is higher than the tag compiled into the Instance, so two different builds have to meet. The commit that added it, d64a5542 (#847), gives the case: "An Instance rolled back to an older build cannot move the bot back by itself ... Settings says the bot runs a newer release". `waits`, `skill-waits` and `refused` stay: the normal forward update passes through them. After the removal such a bot would fall into `waits`, whose text says "older release", so that wording has to become neutral or the case is accepted as wrong. The refusal to install an older release in the bot is a separate check and can stay.
+- Needs a step first: update the Instance to the build that expects the bot's installed release.
+
+### Y47-3 Second Chrome sign-in with a stored service-account key
+- Kind: removal
+- What / which older thing it serves: a fallback path for the store upload, used only when the repository variable for the short-lived Google token is not set.
+- Places: `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback..."); `tools/extension-store-access.ts:23-24`, `:29-31` (`kind: "key"`), `:64-75` (second union member), `:77`, and the JWT exchange in `chromeAuthorization` after its first line, with `GoogleTokenSchema`, `GOOGLE_TOKEN_URL`, `CHROME_SCOPES`; `.github/workflows/release.yml:357-358` and the `if` at `:339`; `.github/workflows/extension-stores.yml:69-70` and the `if` at `:53`
+- Proof: the Google step sets the token whenever `GCP_WORKLOAD_IDENTITY_PROVIDER` is set, and `ChromeSignInSchema` tries the token first. When that step fails, the job fails, so the key never steps in after a failure. The doc records that the submission of 0.9.1 used the token. No test names the key path. `encodedJwt` stays for Firefox.
+- Needs a step first: confirm that the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set in the repository (not visible from here), then delete the two key secrets.
+
+### Y47-4 Guide "Rollback" to an older build
+- Kind: removal
+- What / which older thing it serves: instructions to run an older image or Worker version on a database that a newer build migrated, and to undo a migration with a rollback file.
+- Places: `docs/architecture/ci-releases-and-rollback.md:179-193`, the title at `:1`, "the rollback floor" at `:141`, "or a rollback after a newer one migrated the database" at `:118`
+- Proof: every step assumes an older build. Two sentences describe current behaviour and should move to "Live demo": `:193` (the deploy job's own rollback after a failed deploy, `tools/live-deploy.sh`) and, if wanted, the Time Travel restore of D1 in `:190` as a way back from damaged data. `:195-200` (copying the database file) stays as the backup guide; only its link from `:190` goes.
+- Needs a step first: none
+
+### Y47-5 Guide and tool for migrations that convert a populated database
+- Kind: removal, my choice
+- What / which older thing it serves: how to rebuild a full table in a migration, and a dry run of pending migrations with `--seed` and `--rollback`. Both serve data that an earlier build stored.
+- Places: `docs/architecture/ci-releases-and-rollback.md:64-69` and `:71-77`; `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`
+- Proof: on empty storage a migration has no rows to copy and nothing to compare. No script, workflow or test calls the dry run; only this doc names it. He loses a tested recipe and a safety check for the first schema change after v1, and the check is useful once more for his own one-time conversion, so delete it after that. `:53` (a failed migration rolls back alone) describes the runner and stays.
+- Needs a step first: finish the single baseline and the one-time conversion.
+
+### Y47-6 Migration cross-check in "Which build an Instance runs"
+- Kind: unsure
+- What / which older thing it serves: step 5 compares the newest applied migration with that of a commit, to tell an older from a newer build.
+- Places: `docs/architecture/ci-releases-and-rollback.md:106-118`
+- Proof: the text itself says "A match only bounds the build, so the digest decides", so steps 1 to 4 already answer the question. With one baseline every build has the same newest name until the next migration, and the step tells nothing. Unsure because it is a read-only diagnosis that regains a use with the second migration.
+- Needs a step first: the single baseline.
+
+### Y47-7 Release rule "A patch release never carries a migration"
+- Kind: removal, my choice
+- What / which older thing it serves: a promise to future Instances that follow a moving image tag such as `1.4`.
+- Places: `docs/architecture/ci-releases-and-rollback.md:146`; `tools/release.ts:44-69` (`patchBaseline` and the check after it), `:130`, `:175`; `tools/release-git.ts:8` and `:105` (`migrationChanges`)
+- Proof: no stable version exists, so the rule protects no install of today. `tools/release.ts` enforces it: it refuses a patch release when a file under `migrations/` changed since the earlier tag. It limits only how later versions treat installs of earlier ones. He loses the promise, and the check, that following `X.Y` never changes the database.
+- Needs a step first: none
+
+### Y47-8 Syntax branches of the write check that the repository forbids
+- Kind: unsure
+- What / which older thing it serves: no older version known. `TSNonNullExpression` in `unwrapped` and `TSParameterProperty` in `namesBound` handle syntax that other rules refuse; `ExportAllDeclaration` handles `export *`, which no file uses.
+- Places: `tools/checks/writes/source-model.ts:67`, `:112`, `:186-189` with the `as === EVERY_NAME` half of `:269-270`
+- Proof: the check reads only `src/**/*.ts` (`tools/checks/writes/check-writes.ts`). `erasableSyntaxOnly` in the tsconfig refuses parameter properties, `typescript/no-non-null-assertion` is an error (`oxlint.config.ts:88`), and `git grep '^export \*'` finds nothing. Unsure because nothing forbids `export *`, so a future file could reach that branch, and because a linter reads code before the other checks have passed. `EVERY_NAME` itself stays for `import * as schema` in `src/features/backup/core/schema-tables.ts:4`.
+- Needs a step first: none
+
+## Looked old but stays
+
+- `web/src/settings/BotUpdateSection.tsx` states `unreported`, `waits`, `skill-waits`, `refused`: a new Instance, and the normal forward update of the bot.
+- `src/core/contract/passkey-wire.ts` `origin` in the list: the web app shows where a passkey works when it differs from the current address. `RS256`: an algorithm that current authenticators use.
+- `src/features/source/core/thread-parse.ts:22-28` comparison by name without `authorId`: Reddit threads and bot answers carry no author id today; only the X API does.
+- `src/features/item/core/supplied-publish.ts` `digestsAgain: true`, `postTextKey: null`: the fetch path passes `false`, and a thread can replace an Item whose text lies in a file.
+- `src/features/item/core/item-insert.ts` `inGroup`: pasted groups pass `true` today.
+- `src/features/item/core/notes.ts` `updatedAt`: orders the Highlights page (`highlights-page.ts:104`).
+- `src/core/contract/projection-markers.ts`: every marker has a writer in the Reader and a reader in `dom-projection.ts` or `text-projection.ts`.
+- `extension/entrypoints/options/settings-section.ts` `accessKept` texts: a failed removal of a site permission today.
+- `test/restore-upload.test.ts` `onlyWaitingLinks`, `libraryEmpty`, `holdsLibrary`: read by `web/src/settings/RestoreBlock.tsx`.
+- `docs/architecture/ci-releases-and-rollback.md:157-163` Extension-only releases before `v1.0.0`: the current release process, not support for an old build. The tool refuses it from the first stable tag on, so it is dead after v1.0.0.
+- `docs/architecture/ci-releases-and-rollback.md:55` `previewUrls: false`: closes addresses of old versions, which is a security setting.
+- `docs/architecture/ci-releases-and-rollback.md:61` never replace `THREADSIFT_SECRET_KEY`: today's sealed secrets need it.
+
+## Files
+
+- `src/core/contract/passkey-wire.ts`: read
+- `src/features/item/core/notes.ts`: read
+- `web/src/settings/BotUpdateSection.tsx`: read
+- `web/src/base/keyed.ts`: read
+- `extension/lib/newest-request.ts`: read
+- `test/fake-model.ts`: read
+- `extension/store-public-key.pem`: read
+- `test/x-withdraw-fixtures.ts`: read
+- `test/token-budget-race.test.ts`: read
+- `CLA.md`: read
+- `design/system/icon.svg`: read
+- `src/features/item/core/item-insert.ts`: read
+- `vite.web.config.ts`: read
+- `src/features/related/core/related-kind.ts`: read
+- `test/export-change-run.ts`: read
+- `.mcp.json`: read
+- `design/system/smart-faces.css`: read
+- `test/sql-list-types.test.ts`: read
+- `src/core/contract/reader-url.ts`: read
+- `test/session-unreachable.test.ts`: read
+- `test/list-filters-and-counts.test.ts`: read
+- `tools/screenshots/serve.ts`: read
+- `web/src/base/messages.ts`: read
+- `tools/checks/writes/source-model.ts`: read
+- `src/features/item/core/supplied-publish.ts`: read
+- `test/bot-skills-examples.ts`: read
+- `src/core/contract/projection-markers.ts`: read
+- `src/features/source/core/thread-parse.ts`: read
+- `smoke/saved-page-flow.ts`: read
+- `src/core/contract/json-text.ts`: read
+- `test/restore-upload.test.ts`: read
+- `test/node-database-busy.test.ts`: read
+- `web/src/reader/ReaderLink.tsx`: read
+- `src/features/catalog/http/correction-route.ts`: read
+- `src/core/kernel/catalog-uses.ts`: read
+- `docs/architecture/ci-releases-and-rollback.md`: read
+- `extension/entrypoints/options/settings-section.ts`: read

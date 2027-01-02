@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H06-9 -> T11-1 (same thing; `digest-stored.ts:23-49` and `55-74` are listed there symbol by symbol, and `served-reads.test.ts:70-145` as its two tests. The zip altered by hand is judged there too: today it is stored, not refused, so no refusal is lost)
+- H11-1 -> T11-1 (same thing and same places; the entry also has the queries on `threads` and `thread_comments`. Only the reason text in `derived-rows.ts:34-35` changes; the two uses at `:251-252` stay, as the entry says)
+- U5-12 -> T11-1 (same thing. What kept it unsure is settled there: every writer of `digests.generation` is traced, and a zip altered by hand is no current need)
+- Y38-1 -> T11-1 (same thing; `thread-generation.ts:8-34`, `thread-store.ts:21-37`, `made-picture.ts:57` and `tidying-rows.ts:61` are listed. e53e7dae (#1426) only extended the rule to AI tasks and names no new source of such a Digest)
+
+Checked for all four: a search of `src`, `test`, `tools` and `docs` for every symbol of the rule pair (`coversGeneration`, `DigestRule`, `digestOn`, `currentDigestOf`, `hasCurrentDigest`, `hasAheadDigest`, `digestGenerationBy`, `aheadDigestDeletes`, `itemTagsRemoved`, `DIGEST_AHEAD`) and for the functions that take the rule. Every place that has to change is in T11-1. The callers it does not list pass no rule and need no edit. Nothing was run in this round.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

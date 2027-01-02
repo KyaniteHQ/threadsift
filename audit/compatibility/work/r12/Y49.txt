@@ -1,0 +1,113 @@
+# Y49
+
+### Y49-1 The refusal code `unsupported-reddit`
+- Kind: unsure
+- What / which older thing it serves: The separate wire code for a `page` sent with a Reddit link. It was added for an installed older Extension that still captured reddit.com pages.
+- Places: `src/core/contract/supplied-page.ts:14` and `:34`; `extension/lib/refusal.ts:41`; `src/features/paste/http/save-route-text.ts:12`; in the share `test/reddit-link.test.ts:16,19,40-46` (the test reads only status 400, not the code).
+- Proof: The message of commit 1a54df54 says so: "The server refuses a `page` or `content` for a Reddit link with the code `unsupported-reddit`, because an installed older Extension still sends them." Today's Extension sends only the address for a Reddit tab (`extension/lib/save.ts:56`), and `refusal.ts:39-42` maps the code to the same `failed` as no code at all. The refusal itself must stay: any API caller can send a page, and Reddit text must not be stored. `pageHostRefusal` also keeps plug-ins away from Reddit (`fetch-read.ts:15`, `plugin-fetch.ts:72`), so the function must still say "refused" for Reddit. Unsure only because the code is documented for API agents, where it names the reason like `unsupported-x` and `unsupported-github` do. Without it, the 400 with the text `NOT_A_PAGE_LINK` (`page-save.ts:61`) rejects the input.
+- Needs a step first: update the installed Extension
+
+### Y49-2 Test case "a thread" for a Reddit link
+- Kind: unsure
+- What / which older thing it serves: `content: "[]"` with a Reddit link is the kind of body the older Extension sent for a captured Reddit thread (a list).
+- Places: `test/reddit-link.test.ts:20`
+- Proof: Added by 1a54df54, whose message says that `content` stays valid as a list because "the older Extension sends one". The schema now takes only a string (`src/core/contract/save-wire.ts:9`) and no Reddit-specific code is left on this path: `thread-paste.ts:44` refuses `content` for every link that is not an X post. Unsure because the case also proves today's rule that no Reddit text gets in from an API caller.
+- Needs a step first: none
+
+### Y49-3 Token scopes of kind `unreadable`
+- Kind: unsure
+- What / which older thing it serves: A third state in the token list for a stored scope list that this build does not know. Apart from an edited or damaged database, only a token of a build with other scope names (`reddit`, `digest`) has one.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/features/access/core/tokens.ts:43-54`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); in the share `test/token-scopes.test.ts:6,241-286`.
+- Proof: `createToken` is the only product code that writes the column, apart from migration 0007. It stores a list checked against `SCOPES` (`tokens.ts:76-92`), and `agent_tokens` is in no Export or Restore (message of 84605e5b). So today's build never makes such a value. The state came with 84605e5b and b18827cf as protection against a bad value: before, one bad row made `GET /api/tokens` answer 500, so no token could be listed or revoked. Keep the refusal in any case: `verifyToken` reads a bad value as no scopes (`tokens.ts:222`) and each call gets 403. What can go is the separate answer shape, its text and its branches; an empty list would do in the token list. Unsure because it is also general protection against a damaged row.
+- Needs a step first: start the last build with migration 0007 once, then revoke each token that Settings shows without readable scopes
+
+### Y49-4 "no scopes in its request" in a test title
+- Kind: removal
+- What / which older thing it serves: A fallback for a token row without `scopes`, a request form that the test table no longer holds.
+- Places: `test/token-scopes.test.ts:163` (`scopes?.join(" and ") ?? "no scopes in its request"`)
+- Proof: `scopes` is a required `Array<string>` in the type of `TOKENS` (`:56-59`) and all eight rows give one, so `?.` and `??` never act. The words date from 214fd4f2. `scopes.join(" and ")` gives the same titles.
+- Needs a step first: none
+
+### Y49-5 A Grok Bot answer that "no longer fits its task"
+- Kind: removal
+- What / which older thing it serves: The branch that fails an already accepted bot answer when it is applied. Only an answer or context that another build accepted and stored can fail there.
+- Places: `src/features/ai/core/bot-task-apply.ts:19-23`; `"no-json"` in `ENDS_AN_ANSWERED_TASK`, `src/core/ai-tasks/ai-task-lifecycle.ts:63`; its case in `test/ai-task-lifecycle.test.ts:170-171`.
+- Proof: The result route runs the same `answerOf` with the same stored context before it stores anything (`bot-answer.ts:54-61`, `bot-task-kind.ts:63-70`) and stores the parsed form. The context of a task is cleared only when the task ends. The schema is built from that context alone (`digest-kind.ts:32`, `tidy-kind.ts:178`, `related-kind.ts:24`). Its changes to text (trim, dropped invisible characters, the language preprocess) give the same value the second time. So with one build the second parse always succeeds. I found no test of this branch, only of the lifecycle move. The parse must stay, because it gives the typed result and context; only the special end goes. An unreadable row then simply throws, and the job ends after its attempts. I read the schemas and ran no test. `answeredDigest` in `bot-verify-wait.ts:99-102` looks like the same pattern for the Test of a Provider; I did not trace it.
+- Needs a step first: let open Grok Bot tasks finish before the update
+
+### Y49-6 `display: block; overflow: visible` on the row title
+- Kind: removal
+- What / which older thing it serves: A reset against rules that cut the title of a row after 2 or 3 lines. Those rules are gone.
+- Places: `web/src/library/library.css:234-235` (`.lib .it-title`)
+- Proof: Before f2110d1e, `web/src/library-layouts.css` and `web/src/library-desk.css` held `.it-title` rules with `overflow: hidden` and `-webkit-line-clamp`. Since fd01c7ae at the latest no `.it-title` rule of the library has a clamp, and today none sets `overflow` or `display`. Both elements with the class are an `h3` (`ListParts.tsx:10`, `ItemRowTitle.tsx:34`), for which both values are the browser's defaults. Read from the CSS, not checked in a browser.
+- Needs a step first: none
+
+### Y49-7 Evidence and a reason that serve a rollback to an older build
+- Kind: removal, my choice
+- What / which older thing it serves: The doc records that an older version can run on the same data, and explains a deploy step by the needs of the rollback. It serves no particular old build.
+- Places: `docs/architecture/decisions-and-evidence.md:95` (whole bullet) and `:104`, last sentence ("The live deploy still migrates first, because its rollback must know the time of the last migration.")
+- Proof: No behaviour depends on the bullet; it supports the section Rollback of `ci-releases-and-rollback.md:179`. The sentence in `:104` is the only reason given there for migrating before the deploy, since the Worker migrates by itself. He loses the proof that going back works and, if the automatic rollback goes too, the reason for the separate step. Keep both while the live demo deploy can roll back.
+- Needs a step first: decide whether rollback stays
+
+### Y49-8 `0003_passkeys.sql` as a separate migration
+- Kind: removal
+- What / which older thing it serves: A step that adds two tables to a database made before passkeys; part of the chain of migrations.
+- Places: `migrations/0003_passkeys.sql:1-15`
+- Proof: A new database needs the two tables but not the separate step. Put both tables and the unique index into the one baseline. All columns stay: `passkeys.ts:43-46,159-162,192` reads `id`, `name`, `origin`, `created_at`, `public_key` and `counter`, `:66,105,166` read `credential_id`, and `:28-31` use both columns of `spent_passkey_challenges`.
+- Needs a step first: bring every Instance to the newest migration, then convert its ledger to the new baseline
+
+## Looked old but stays
+- `highlights_created_at` (`src/core/schema/highlight-tables.ts:27`): the Highlights page uses it. A query plan of a simplified copy of `pageQuery` (`highlights-page.ts:112-150`) on SQLite 3.54.1 shows `USING INDEX highlights_created_at` for the first and the next page.
+- `highlights.note_revision` default 0 (`highlight-tables.ts:23`): `highlightInsert` (`highlight-save.ts:51`) leaves the column out, so each new Highlight needs the default.
+- `comments_read` null and the optional `commentsRead` (`item-detail.ts:15-25`): a Digest sent with a link stores null today (`digest-publish.ts:112`).
+- `passageCut` giving null and the sentence "When a stored place does not fit the text" (`decisions-and-evidence.md:47`): x_posts rows of a restored zip can hold a place that does not match the text. I did not find a check that compares the two; `restore-rules.ts:83` reads only the row.
+- `before === null` in `x-passage-writes.ts:96`: the column is nullable because a long text stands in a file; a refusal to cut, not an old form.
+- A `hint` above 0 with no text beside it (`decisions-and-evidence.md:48`): written by today's removal of a gone post.
+- `withoutImageAttempts` (`markdown-images.ts:119`): a saved picture's name holds the job and the attempt (`job-rows.ts:36`), so the same text differs after each read.
+- `UNKNOWN_DEADLINE` (`clock-deadline.ts:7`): a reload of the reset page knows when the code was written, but not how long it is good (`use-log-reset.ts:17`).
+- `QUOTES_NOT_SAVED_NOTE` (`x-quote-block.ts:8`): written today when a quoted post is cut out (`x-joined-post.ts:80`).
+- `open_work`, `pending_page`, `pending_page_address` (`open-work.ts`): an Export writes them today for Items with unfinished work (`export-record-line.ts`, `export-pages.ts:259-261`).
+- `previous` in `test/x-check-fixtures.ts:128`: guards against a second tab that saved other limits (`x-api-token.ts:168-174`).
+- `stale_requeues` in `test/fetch-read.test.ts:73`: today's backoff of a job whose answer came too late (`job-finish.ts:267-269`).
+- "a page of more than 512 KB" (`test/fetch-read.test.ts:280`): 512 KB is today's default body limit (`fetch-guard.ts:16`), which a page may exceed.
+- The cursor of a batch import (`test/restoring.test.ts:12-46`): a current field of the batch call, read back by `/api/imports/{name}`.
+- "delete row 1 of `x_checks` in the copy" (`decisions-and-evidence.md:43`): about a copied database of the same build.
+- "Cloudflare reuses an isolate after a deploy that changes only bindings" (`decisions-and-evidence.md:84`): the same build with a changed setting, not an older one.
+- Fallback values in `library.css` (`--dot-edge`, `--cover-pad`, `--cover-size`, `--lined-*`): only some Styles or layouts set these variables.
+
+## Files
+- `~/.cache/threadsift-compat/src/docs/architecture/decisions-and-evidence.md`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/operator-code.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0003_passkeys.sql`: read
+- `~/.cache/threadsift-compat/src/test/until.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetch-image-waits.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-writes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-waiting-links.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/highlight-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/reddit-link.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-removed-copies.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/serial-queue.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-quote-block.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-attended-row.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/clock-deadline.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-record-files.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-check-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ItemRow.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-apply.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-detail.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/tree-nodes.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-passage-race.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/markdown-images.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/RepositoryBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/open-work.ts`: read
+- `~/.cache/threadsift-compat/src/test/restoring.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library.css`: read
+- `~/.cache/threadsift-compat/src/test/fetch-read.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-attention.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/instant.ts`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-http.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-two-links.json`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-apply.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-stored.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-scopes.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/BackupSection.tsx`: read

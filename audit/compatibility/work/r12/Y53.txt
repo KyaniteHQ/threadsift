@@ -1,0 +1,101 @@
+# Share Y53
+
+### Y53-1 Test of migration 0008
+- Kind: removal
+- What / which older thing it serves: the whole file `test/highlight-note-migration.test.ts` builds a library at migration 0007, converts it with `0008_highlight_note.sql`, and checks that old Highlights stay, an open Export ends and an open Restore blocks the migration.
+- Places: `test/highlight-note-migration.test.ts:1-64`; its helpers `olderLibrary`, `converted`, `assertRefusedWhole`, `OPEN_RESTORES` in `test/migration-fixtures.ts`, shared with `test/change-scope-migration.test.ts`, `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts` (outside the share). `docs/architecture/database-and-search.md:34` tells agents to copy the opening statements of 0008.
+- Proof: every assertion concerns a database that an earlier build made. With one baseline (roadmap item 1) no 0008 exists, and an empty database never has rows before it.
+- Needs a step first: every real database must be converted, and the migrations joined into one baseline. Remove the test with the migration, not before.
+
+### Y53-2 Task kinds the Instance never sends, in the bot skill
+- Kind: removal
+- What / which older thing it serves: `topic_overview`, `topic_proposals` and `disagreement_proposals` are kinds of features that are gone (Topic pages, Proposals, the weekly check).
+- Places: `bot/skills/threadsift/SKILL.md:61`
+- Proof: the Instance's only kinds are `digest`, `related_pick`, `tidy` and `x_intake` (`src/core/compose/bot-kinds.ts:9-17`, `src/core/contract/x-intake-contract.ts:8`). `kindForBot` (`src/features/ai/core/bot-task-kinds.ts:25`) renames only `tidy`, to `proposals`. The features went in ccddf067 (#1436) and f83b25e0 (#1435). Roadmap item 3 plans this. `test/bot-task-route.test.ts:128-141` ("a closed task of a kind that is gone") stores `topic_proposals` by hand for the same old rows.
+- Needs a step first: a bot release that the owner's Bot has installed, files and saved skill. An Instance older than those two commits must be updated first.
+
+### Y53-3 Kind `proposals` in the bot skill, for a Tidying
+- Kind: removal
+- What / which older thing it serves: the installed bot-v24 skill does not know `tidy`, so the Instance sends a Tidying as `proposals`, the name of a removed feature.
+- Places: `bot/skills/threadsift/SKILL.md:61`; `kindForBot` in `src/features/ai/core/bot-task-kinds.ts:25-27`, used in `bot-task-send.ts:62` and `ai-task-read.ts:38`; `test/bot-kinds-apply.test.ts:38`; `docs/architecture/ai-tasks-and-providers.md:36`
+- Proof: the doc line gives the installed skill as the only reason. The branch for these kinds just follows `instructions`, so the name changes nothing else. Put `tidy` in the list, then drop `proposals` and the rename. Today this word is still live: removing it alone makes the Bot refuse every Tidying.
+- Needs a step first: release the skill with `tidy`, and let the Bot install it and save the skill. Only then drop `kindForBot`.
+
+### Y53-4 `summary` in the skill's example Digest
+- Kind: removal
+- What / which older thing it serves: the Summary of a Digest, removed in 71e9f1fc (#1441).
+- Places: `bot/skills/threadsift/SKILL.md:121`
+- Proof: `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) has no `summary`. It is a plain `z.object`, so the field is dropped without a word. The bot writes a text that nobody reads. Roadmap item 3 plans this.
+- Needs a step first: none for the skill line. It reaches the Bot with the next bot release.
+
+### Y53-5 Acceptance of a Digest "by the old rules"
+- Kind: removal
+- What / which older thing it serves: a caller that still sends a Digest in the form from before 71e9f1fc, with a `summary` and longer Key points. Found from Y53-4; the code is outside the share.
+- Places: `test/library.test.ts:134-151` (test name "a Digest that a caller wrote by the old rules"); `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` in `src/core/contract/digest-schema.ts:9-16`
+- Proof: the commit message says "A caller that still sends a `summary` or longer lists is not refused". The current form is 5 points of 200 characters (`src/core/contract/digest-text.ts:9,13`).
+- Keep: the cut in `src/features/digest/core/fitted-digest.ts`, because a model can answer too long today. `KeyPointsSchema` also checks stored and restored rows (`restore-digest-cells.ts:27,36`) and supplied Digests are stored before the cut, so the limits must change together.
+- Needs a step first: a bot release whose skill states the limits (it states none today), and a check that no stored row, such as one in `supplied_digests`, is over the new limits.
+
+### Y53-6 `unsupported-kind`, the answer to an unknown task kind
+- Kind: removal, my choice
+- What / which older thing it serves: a bot that is older than its Instance and gets a kind it does not know.
+- Places: `bot/skills/threadsift/SKILL.md:62` (first sentence); `reason_of` in `bot/scripts/threadsift.sh:72`
+- Proof: once Y53-3 is done, the skill names all four kinds of today's Instance (`src/core/compose/bot-kinds.ts:9-17`), so only an Instance of another build can send a fifth. `unreadable-input` and `no-answer` stay.
+- He loses: with a later new kind, an old Bot would leave the task until its deadline instead of refusing it at once.
+- Needs a step first: Y53-3.
+
+### Y53-7 The word `older` and its alert
+- Kind: removal, my choice
+- What / which older thing it serves: an Instance that expects an older bot release than the Bot runs, so an Instance rolled back or not yet updated.
+- Places: `bot/skills/threadsift/SKILL.md:43` (`older <tag>`, twice) and `:181` (the alert); `bot/scripts/threadsift.sh:409` (`noticed`), `:806`, `:828`, `:880-883`; `bot/update.md` step 2; `bot/skills/threadsift-setup/SKILL.md:23`; the state `ahead` in `src/features/ai/core/bot-install.ts:40-42`
+- Proof: a Bot takes a release from its Instance or from the template line, so it is ahead only of an Instance of an earlier build. Added in d912940c with "The bot never moves back to an older release".
+- Keep: the refusal to install an older release (`settled`, `threadsift.sh:850-854`, and the `VERSION` comparison in the line at `SKILL.md:188`). Without it the Bot would move back. Only the own word, the notice and the alert go; such a case can print `waits <tag>`.
+- He loses: the message that explains why the Bot does not follow a rolled-back Instance.
+- Needs a step first: none
+
+### Y53-8 `holder` in the claim check
+- Kind: unsure
+- What / which older thing it serves: one word in the regex of field names that count as part of a claim. No link to an older version found.
+- Places: `tools/checks/writes/claim-findings.ts:15` (`CLAIM_PART`)
+- Proof: the regex is tested only against member names read from a claim or session parameter (`:17-24`). In `src` the word is only a table alias (`src/features/paste/core/short-link-aliases.ts:10`) and part of unrelated names (`holderOf`, `Placeholders`), and `git log -S holder` finds no column of that name in `src/core/schema` or `src/core/jobs`. It came with the check in 4f09c6d6, so it may be a guess at future names and not a leftover.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/github/core/github-cooldown.ts:30-47` (cutting a stored time back to one hour): new values are already capped, but a host clock that ran ahead and was set back still leaves a later time (c245565b names the clock).
+- `src/core/library-hold/library-identity.ts:16-24` (`shown === null` passes): `shownLibrary` gives null to every agent token (`src/http/route-input.ts:21-23`); a session without the header gets `""` and is refused.
+- `src/core/schema/grok-bot-tables.ts:10` `updated_at`: read by `bot-release-wake.ts:36` and `x-reader.ts:52`.
+- `src/features/backup/core/crc32.ts:36` `previous = 0`: the running sum of a scan in slices (`restore-check-scan.ts:136,163`).
+- `design/system/styles/fallback-faces.css:145-155` (Literata 480): no Style sets 480 any more, but a browser picks this face for the weight 500 of Field's quotes (`field.css:69`). Besley 750 serves `--w-rel` of Marker.
+- `bot/skills/threadsift/SKILL.md:182` "The earlier token still works for everything else": two live tokens of today's build.
+- `bot/skills/threadsift/SKILL.md:180,183` (staged skill, `skill-saved`): the normal way the Bot updates.
+- `bot/skills/threadsift/SKILL.md:140` `next` in a search file: null for every search with a word, but a query without a word gets the plain list with a real `next`.
+- `test/zip-fixtures.ts:24-33` `format` and `migration`: the fixture mirrors `ManifestSchema`, where both let Restore refuse a mismatch.
+- `test/check-automation.test.ts:78-125` (a migration before the build): guards the normal deploy.
+- `.claude/skills/layout-check/SKILL.md:51` "build the old code too": compares two checkouts during work, no old client or data.
+- `test/linear-text.test.ts:29` `PARSES_MARKDOWN`: still excludes `src/core/contract/text-projection.ts`.
+
+## Files
+- `~/.cache/threadsift-compat/src/tools/checks/writes/claim-findings.ts`: read
+- `~/.cache/threadsift-compat/src/test/check-automation.test.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/access-flow.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-save.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/layout-check/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/test/highlight-note-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-cooldown.ts`: read
+- `~/.cache/threadsift-compat/src/test/zip-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ping.ts`: read
+- `~/.cache/threadsift-compat/src/test/linear-text.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/grok-bot-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/setting-ids.ts`: read
+- `~/.cache/threadsift-compat/src/test/statement-plans.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-part-facts.ts`: read
+- `~/.cache/threadsift-compat/src/test/copy-bucket-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/use-list-actions.ts`: read
+- `~/.cache/threadsift-compat/src/bot/skills/threadsift/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/test/token-controls.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/crc32.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/highlight-target.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/library-hold/library-identity.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/fallback-faces.css`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/options/index.html`: read

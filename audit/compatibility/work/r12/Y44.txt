@@ -1,0 +1,112 @@
+# Y44: finder, round 12
+
+### Y44-1 Daily copy: check that the database belongs to this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` stops a build from starting a Daily copy, or from counting one as good, when the newest applied migration is not its own newest one. Only an older build that still runs beside or after a newer one (deploy overlap, rollback without restoring the data) can see it false.
+- Places: `src/features/backup/core/copy-upload.ts:48` (the `and ${DATABASE_IS_OF_THIS_BUILD}` part only), import at `copy-upload.ts:10`; `src/features/backup/core/daily-copy-rules.ts:14` (definition); `src/features/backup/core/daily-copy.ts:73` (`dueCondition`); doc `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build"); test `test/daily-copy-races.test.ts:204` ("by a build that is older than the database", which inserts a row `9999_next.sql`).
+- Proof: each target applies all its own migrations before any job or tick (`src/targets/worker/handlers.ts:32`, `src/targets/node/database.ts` `applyMigrations`), so with one build `max(name)` of `d1_migrations` always equals the last journal entry. The rest of the precondition (`state = 'ready'`, `copyState = 'open'`, `thisRun`) guards real races and stays. `NEWEST_MIGRATION` stays while `currentLayout` uses it (Y44-2). `NEWEST_APPLIED` stays for the manifest, where Restore refuses a zip of another migration.
+- Needs a step first: none in the data. In the minutes of an overlap, an old build could mark its copy as good although the new build cannot restore it. Stop the Instance before the update, or let the next Daily copy replace it.
+
+### Y44-2 Daily copy: `copy_layout` as a hash of migration, format and columns
+- Kind: removal, my choice
+- What / which older thing it serves: a good or failed copy counts for the schedule only when its stored hash equals that of the running build, so an update that changes the layout makes a new copy at once. A running copy of another layout ends as `replaced`.
+- Places: `src/features/backup/core/daily-copy-rules.ts:12,16-18,35` (`NEWEST_MIGRATION`, `currentLayout`, the `copyLayout =` clause of `runWithCopyCheck`); `src/features/backup/core/daily-copy.ts:75,80`; `src/features/backup/core/export-format.ts` `buildLayout`; `src/core/schema/export-tables.ts:44`; `docs/architecture/export-backup-and-restore.md` (the bullet on `copy_layout`); `test/daily-copy.test.ts:36,97`; `test/daily-copy-races.test.ts:187-193`. In this share `copy-upload.ts` only runs behind this check.
+- Proof: with one build the hash is a constant, so the comparison can differ only for a copy that another build made. One other use is current and must stay in some form: the start of a Restore sets the field to `""` (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112`), so that Settings does not show a copy of the library before the Restore as the last good one (`daily-copy-status.ts:44`) and a new copy starts at once. A plain mark "of the library before the Restore" does that.
+- What he loses: after an update that changes the schema, the first copy that the new build can restore comes up to a day later instead of at once.
+- Needs a step first: none, but the column changes the schema, so do it with the new baseline.
+
+### Y44-3 Stored X check goes on without a Digest that it cannot read
+- Kind: removal
+- What / which older thing it serves: `verificationOf` turns a stored Digest that fails `SuppliedDigestSchema` into `null`, silently. Only a row that a build with another Digest form wrote can fail it.
+- Places: `src/core/x-verifications/x-verification-read.ts:43`; `readSuppliedDigest` in `src/core/digest-state/supplied-digest.ts:26-28` (its only caller); test `test/x-verifications.test.ts:114-126` ("goes on without a Digest that it cannot read", writes `{}`).
+- Proof: the only writer is `src/features/x/core/x-intake-answer.ts:84`, `JSON.stringify(digest)` of a value already parsed by the same schema or read from `supplied_digests`. `verificationAdvanced` never changes the column, and `x_verifications` is "work-in-flight" that no Export or Restore carries (`test/backup-tables.test.ts:60`). The tolerance came with the change of the column's reading in b18827cf. The form of the Digest changed last in 71e9f1fc.
+- After it: an unreadable Digest makes the row `unreadable` like an unreadable thread (or throws). The column and a null Digest stay, because a thread can come without a Digest.
+- Needs a step first: let every open X check finish, or empty `x_verifications` in the one conversion. A row of an older build would otherwise end its X check as unreadable.
+
+### Y44-4 Test entry with the removed field `fill`
+- Kind: removal
+- What / which older thing it serves: a batch entry with `fill: true` has to be refused. `fill` was a field of the save request until 1a54df54 (#1438).
+- Places: `test/batch.test.ts:198`. The same field is in `test/extension-refusals.test.ts:61`, outside this share, beside `content: ["[]"]`, the array form of `content` that the same commit replaced with a text.
+- Proof: no schema, client, skill or doc in the tree names the request field `fill`; the two tests are the only places. The refusal is the general one of `z.strictObject` in `src/core/contract/batch-wire.ts` (`BatchLinkSchema`), and the entry with `content` one line above still covers an unknown key.
+- Needs a step first: none
+
+### Y44-5 Lookup of YouTube Items stored under another spelling
+- Kind: removal
+- What / which older thing it serves: a Paste, batch, Daily budget check or link filter also looks for Items whose stored key is not the normal form of the link, such as `https://m.youtube.com/watch?v=ID` or one with extra parameters. Those keys come from before `parseLink` reduced every video address to `youtube.com/watch?v=ID`.
+- Places: in this share `src/features/paste/core/batch-paste.ts:117,198` reads the result (`heldAt`, `each.kind === "held" ? each : link`). That code stays, because a short link needs it too. The part that goes: `storedAddressPaths` in `src/core/contract/share-addresses.ts:63`; in `src/core/kernel/link-naming.ts` the `paths` and `candidates` query and the `parseLink(key)` step of `matchingAddresses`, `addressesOf`, the other key that `storedLink` can answer, and the `addresses` of `namingOf`. The plain lookup by exact key (`exact`) stays, because every Paste needs it; tests `test/kernel-reads.test.ts:242-275` and `test/item-list-order.test.ts:122-145`, which write such keys straight into the database.
+- Proof: every key is a `normalizedUrl` of `parseLink`, and `parseLink` gives the same key again for its own result. I ran it on 7,200 combinations of host, path and query without a difference. A second run of 369,096 addresses with odd queries differed only for YouTube addresses whose query holds a stray extra `?`, such as `watch???v=abc`. The plain `m.youtube.com/watch?v=...` keys of the two tests cannot be stored today.
+- What today's build would lose: for such a malformed YouTube address, a later Paste of the clean address makes a second Item. If that matters, let `youtubeAddress` strip leading `?` from the query. d912940c kept this lookup on purpose as "only the spellings a Paste can store", so the next step should weigh that case.
+- Needs a step first: yes. Rewrite `items.normalized_url` of his YouTube Items to the result of `parseLink` and merge or delete the doubles. Otherwise a Paste of a known video makes a second Item.
+
+### Y44-6 Second identity test for a captured page
+- Kind: removal
+- What / which older thing it serves: a page of the Extension also fits its Item when the normal form of the Item's key, and not the key itself, equals that of the page address. It accepts Items with a key of an older normal form, as in Y44-5.
+- Places: `src/features/item/core/captured-page.ts:43`, the part `|| identity === parseLink(key).normalizedUrl`. Found through `src/features/backup/core/export-refusal.ts:21-25` of this share, whose error `capturesItsItem` raises.
+- Proof: same as Y44-5. When the key is a result of `parseLink`, both halves compare the same text. The only difference is the malformed YouTube query described there. The first half keeps refusing a page that belongs to another link.
+- Needs a step first: the rewrite of YouTube keys of Y44-5. Without it, an Export that holds an open page of such an Item fails as `record-refused`.
+
+### Y44-7 Test helper skips tables named `_cf_*`
+- Kind: removal
+- What / which older thing it serves: `everyRow` leaves out the tables that D1 adds for itself. I found no older build behind it; the condition is dead.
+- Places: `test/guarded-delete-fixtures.ts:65`, the part `and name not glob '_cf_*'`.
+- Proof: the only users are `test/guarded-delete.test.ts` and `test/item-opened.test.ts`, which run on the SQLite file of Node. No file in `test-worker/` imports the helper, and `_cf_` appears nowhere else in `src`, `test`, `test-worker` or `tools`. The part for `sqlite_*` stays, because `sqlite_sequence` exists.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/targets/worker/migrate.ts:22-26`: the ledger has the shape of `cf d1 migrations apply`, which the live deploy runs, and `tools/live-deploy.sh:74` reads `applied_at`.
+- `src/targets/worker/migrate.ts:49-57`: two isolates of the same build can start on an empty database at once, so "applied by another isolate" is a current race.
+- `src/core/x-verifications/x-verification-read.ts:48` and `test/x-verifications.test.ts:96-112`: `unreadable` refuses a stored thread or verdicts that are not whole. No current code writes such a row, but it is a check that rejects corrupt data.
+- `src/features/backup/core/export-refusal.ts:21-25` with `export-record-line.ts`: `record-refused` refuses a captured page that Restore would refuse. Today's saves check the same limits, so it is a refusal of corrupt data and not support for an old form.
+- `refusedRecords` and `refusedItems` (`export-routes.ts:82`, `ExportForm.tsx:72-93`, `copy-upload.ts:26`): a row can be too large for the target of a Restore (`fitsRecord` in `export-refused-records.ts`; `roadmap.md` names a long Highlight).
+- `src/features/paste/http/batch-routes.ts:41`: `import` as `{name, cursor}` without `previous` writes the cursor in any case. The route text offers that form to agents today, and `test/batch.test.ts:77` uses it.
+- `test/batch.test.ts:197`: the entry with `content` proves that an unknown key is refused. A single save still takes `content`.
+- `tools/extension-save-target.ts:141`: the scope `delete` lets the second of two page saves at once replace the content of the first (`src/features/paste/http/save-route.ts:69`).
+- `src/core/jobs/job-engine.ts:181` `claimsAbandoned`: a container that stopped during a job takes it up again at its start.
+- `src/core/jobs/job-engine.ts:109`: `attemptGeneration` and `attemptSupplied` start the attempts again when the input of the Item changed, in the same build.
+- `src/features/access/core/owner.ts:77,158`: spent reset codes keep a code that is still configured, or still in the log, from working twice.
+- `web/src/access/use-log-reset.ts:14`: `history` shows a code that the same tab wrote before a reload.
+- `extension/lib/config.ts:29,35`: both values of `redirect` are used (`address-check.ts:71` sends `manual`).
+- `web/src/bot-setup/bot-setup-page.css`: every class has a user. `.ai-actions` and `.reveal` come from `kit/SettingsForm.tsx:97` and `kit/TokenReveal.tsx` outside Settings, `.vh` from the announcement of `SettingsResult`.
+- `src/core/schema/related-tables.ts:32`: the index on `related_id` serves the foreign key and the revision triggers.
+- `src/core/schema/search-tables.ts:21-22`: both indexes serve deletes by Item and by Highlight and their foreign keys.
+- `design/system/styles/stroke-4.svg`: used by `design/system/styles/marker.css:168`.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/backup/http/export-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-after-fetch.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WallPeek.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsTools.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-engine.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/catalog-budget.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/config.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/use-log-reset.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-4.svg`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/batch-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiNotes.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/paging.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ReadingLanguagePicker.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-withdrawal.ts`: read
+- `~/.cache/threadsift-compat/src/test/session-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-publish.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/core/owner.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/related-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/bot-setup-page.css`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/migrate.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-verifications.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ExportForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-refusal.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-save-target.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/method-refusals.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-rank.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/copy-upload.ts`: read
+- `~/.cache/threadsift-compat/src/test/held-timers.ts`: read
+- `~/.cache/threadsift-compat/src/test/batch.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsBody.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/batch-paste.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupToken.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-finish.ts`: read
+- `~/.cache/threadsift-compat/src/test/library-storage.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/search-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-cover-excerpt.test.ts`: read

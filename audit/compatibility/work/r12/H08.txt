@@ -1,0 +1,147 @@
+# H08: commits 42d1a11d to 556709c2 (54 commits, 27 to 28 Nov 2026)
+
+Checked against main d87f10a4.
+
+### H08-1 Items found under an old spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: a pasted or filtered YouTube address also finds Items whose `normalized_url` an older build stored as `m.youtube.com/watch?...` or with extra query parameters. It picks the exact key first, then the lowest Item id.
+- Places:
+  - `src/core/contract/share-addresses.ts:63` `storedAddressPaths`
+  - `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:106-112` in `namingOf`, `:14` `addresses` of `Naming`, `:130` `firstStored` (one key is enough)
+  - callers: `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/links-held.ts:21`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`
+  - tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-142`
+- Proof: 72853412 (#899) added it for "older spellings" and kept stored keys as they were. Today every key comes from `parseLink`, which already writes the one canonical `youtube.com/watch?v=` address. I ran `parseLink` on its own output for 5,148 YouTube address variants plus GitHub, Reddit and X samples, and no key changed. So today's build never stores a second spelling. Plain equality on `normalized_url` replaces all of this. The callers still need the plain lookup of held Items and the short-link alias (`aliasedItemsRead`, the `alias` kind of `Naming`). `videoId` and `YOUTUBE_HOSTS` stay, because people paste those addresses today.
+- Needs a step first: rewrite every stored `items.normalized_url` that `parseLink` would change today, and merge Items that then share a key. Then take a new Export, because an older Export brings the old keys back. Otherwise those Items are no longer found and a new save makes a duplicate.
+
+### H08-2 Import cursor without `previous`
+- Kind: removal
+- What / which older thing it serves: `import: {name, cursor}` in a batch overwrites the stored cursor without a check. It was kept for the X bookmark sync of older Grok Bot scripts.
+- Places: `src/core/contract/import-contract.ts:35` (`previous: z.null().optional()`, only `.optional()` goes), `src/features/paste/core/import-cursor.ts:33` (`onConflictDoUpdate` branch) and `:62` (`previous === undefined`), the sentence in the description at `src/features/paste/http/batch-routes.ts:41`, and tests that send no `previous`
+- Proof: #876 kept this form only because the bot sent it as the sole writer. Today's bot script uses only `GET`/`PUT /api/imports/x-bookmarks-marker` (`bot/scripts/threadsift.sh:35-36`), which has its own table and its own guard. The web app sends no cursor since 623d12bd (#1443). `previous: null` covers a first write. Afterwards the strict schema rejects the old form with 400.
+- Needs a step first: none if the installed bot already uses the bookmark window; otherwise update the bot first. This entry falls away if H08-3 is done.
+
+### H08-3 Named Import cursor as a whole
+- Kind: unsure
+- What / which older thing it serves: the `imports` table, the `import` field of a batch and `GET /api/imports/{name}` store the progress of a named import. They served the web Import page and the old bookmark sync, and both are gone.
+- Places:
+  - `src/core/schema/import-tables.ts:7` `imports`
+  - `src/core/contract/import-contract.ts:5-38,64-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`, `ImportStateSchema`)
+  - `src/core/contract/batch-wire.ts:4,17,21`
+  - `src/features/paste/core/import-cursor.ts`, `src/features/paste/core/batch-paste.ts:286`
+  - `src/features/paste/http/import-route.ts`, `src/features/paste/http/batch-routes.ts:12-13,41`, `src/http/routes.ts:31`
+  - `src/features/backup/core/backup-tables.ts:151`, `docs/architecture/export-backup-and-restore.md:44`
+  - tests: `test/batch.test.ts:26,162-176`, `test/token-scopes.test.ts:183`, `test/served-reads.test.ts:28`, `test/token-budget.test.ts:82,113`, `test/restoring.test.ts:41`, `test/openapi.test.ts:199`
+- Proof: no part of today's build sends it: not the web app, the Extension, the bot or the `threadsift-api` skill. 623d12bd says the cursor "stays for the Grok Bot", but the bot no longer uses it. It is unsure only because the public OpenAPI contract documents it for any agent. Whether the owner runs a script of their own that uses it cannot be seen in the code. What is lost: an agent can no longer keep an import position on the Instance. `BOOKMARK_WINDOW_MAX`, `BookmarkWindow*` and the `bookmark_window` table stay.
+- Needs a step first: confirm that no script of the owner sends `import`. Dropping the table needs a migration, and a new Export afterwards.
+
+### H08-4 Reserved import name, and the bookmark window's place under `/api/imports`
+- Kind: removal, my choice
+- What / which older thing it serves: the bookmark window has had its own table since b18827cf (#1092), but keeps the path and the field name `cursor` from when it was a row of `imports`. The refusal of its name as an import name exists only because both share the path.
+- Places: `src/core/contract/import-contract.ts:9` `BOOKMARK_IMPORT`, `:17-19` (the refine), `:54-62` (`cursor`), `src/features/paste/http/bookmark-window-route.ts:22`, `bot/scripts/threadsift.sh:35-36`
+- Proof: the refine is dead as soon as H08-3 is done. The path and field do work today, and today's bot script uses them, so renaming them only tidies the names.
+- Needs a step first: H08-3 for the refine. For a new path, release and install the bot in the same step; until then its bookmark sync gets 404.
+
+### H08-5 Letters in a comment id
+- Kind: removal
+- What / which older thing it serves: `CommentId` accepts letters and folds them to lower case. Only Reddit comment ids had letters (c41ba5df, #834).
+- Places: `src/core/contract/comment-id.ts:3-9`; users `src/core/contract/highlight-contract.ts:15`, `src/core/contract/digest-schema.ts:19,25`, `web/src/reader/highlight-target.ts:19`; `src/core/contract/x-wire.ts:9` `X_STATUS_ID_MAX`; tests with ids such as `c1` (`test/pasted-text.test.ts:257`)
+- Proof: `THREAD_SOURCES` is only `x` (`src/core/contract/item-contract.ts:14`), and an X reply id is digits only (`StatusIdSchema`, `src/core/contract/x-wire.ts:11`). Starting empty, no comment with a letter in its id can exist. One digits-only schema can serve both. An id with letters is then refused as invalid input, where today it finds no comment.
+- Needs a step first: yes. Migration `0002_one_digest.sql:149` keeps Highlights of old Reddit comments as `gone`, and their `comment_id` still holds letters. Turn them into Highlights without a comment id, or into text in a Note, and then take a new Export. Otherwise the Item's Highlights no longer pass the schema.
+
+### H08-6 Default for a stored look value this build does not know
+- Kind: removal
+- What / which older thing it serves: a row of `instance_look` with a value that is no longer an option, such as a removed Style, is answered as the default.
+- Places: `src/core/contract/look-contract.ts:60-61` in `storedLook`; user `src/features/access/core/instance-look.ts:12`
+- Proof: the only writer accepts `LookValuesSchema` with exactly today's options, and the table is not taken from an Export (`test/backup-tables.test.ts:34`, `destination-owns`). So only another build can have written such a value. Without the branch, `storedLook` needs no default and can go through `knownLook` (`look-contract.ts:44`), which treats the value as absent. `knownLook` stays, because it also handles absent keys.
+- Needs a step first: choose theme, Style, images and width once in Settings on each Instance, or delete rows with unknown values. Repeat this whenever an option is removed.
+
+### H08-7 "This page is from a different version of Threadsift."
+- Kind: removal, my choice
+- What / which older thing it serves: a tab of another build gets a message with Reload when an answer does not match its schema, or when a delete answers 404.
+- Places: `web/src/base/version-message.ts`, `web/src/base/text.ts:327` `OTHER_VERSION`, `web/src/base/calls.ts:7` and the `showOtherVersion()` call in `parsedBody`, `web/src/store/library-deletions.ts:5,32-34`, the refusal `no-route` in `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:65,146`
+- Proof: with web app and server of one build, every answer matches its schema and the delete route exists. `throw body.error` still rejects a wrong answer, and a 404 can be handled as `refused`. What is lost: after a deploy, an open tab shows a general failure instead of the hint to reload. The owner reloads open tabs after each deploy.
+- Needs a step first: none
+
+### H08-8 Bot kind `proposals`, old bot addresses and fixed 403 sentences
+- Kind: removal
+- What / which older thing it serves: the installed Grok Bot knows the kind `proposals` instead of `tidy`, calls three addresses outside `/api/v1`, and compares the sentences of 403 answers. Roadmap item 3 plans part of this.
+- Places:
+  - `src/features/ai/core/bot-task-kinds.ts:25` `kindForBot`, used at `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`
+  - `src/http/app.ts:15-23` `BOT_ADDRESSES`
+  - `bot/scripts/threadsift.sh:47` `refused_with`, used at `:57-60`; `bot/skills/threadsift/SKILL.md:61`
+  - docs: `AGENTS.md:46`, `docs/architecture/extension-and-threadsift-bot.md:3`, `docs/architecture/ai-tasks-and-providers.md:36`
+  - tests: `test/bot-kinds-apply.test.ts:38`, and the old kind `topic_proposals` in `test/bot-task-route.test.ts:132`
+- Proof: the documents name the installed bot as the only reason. A refusal already carries `code` and `scope`, which the Extension reads. Today's bot files still need all three, so server and bot change together.
+- Needs a step first: change the bot to the kind `tidy`, the `/api/v1` addresses and `code`/`scope`, release it, and install it on every Grok Bot. Until then its tasks and calls fail.
+
+### H08-9 `"webRequest" in browser`
+- Kind: removal
+- What / which older thing it serves: an Extension that does not hold `webRequest`, from when the permission was optional.
+- Places: `extension/lib/instance-call.ts:105`
+- Proof: the check comes from c9415780 (#822). The permission is now in the fixed `permissions` (`extension/wxt.config.ts:50`), so Chrome and Firefox always provide the API. No test or tool runs without it. `NO_WATCH` (`:56`) stays for the `catch` at `:121-125`, when the browser refuses a listener.
+- Needs a step first: none
+
+### H08-10 Dropping hosts when the Extension is installed or updated
+- Kind: removal, my choice
+- What / which older thing it serves: `onInstalled` removes host permissions that an older Extension held, such as reddit.com.
+- Places: `extension/entrypoints/background.ts:14-16`
+- Proof: on a fresh install the Extension holds no host, so there is nothing to remove. The same `reconcileAccess` runs at every browser start (`background.ts:11-13`) and after every Save settings. What is lost: a host left by a Save that was cut short stays until the next browser start, even if an Extension or browser update comes first. `onStartup` stays for that case.
+- Needs a step first: start the browser once with today's Extension, so `onStartup` removes the old hosts.
+
+### H08-11 Required hosts read from the manifest
+- Kind: removal
+- What / which older thing it serves: `reconcile` spares hosts named in `host_permissions` or in a content script's `matches`. That was for the Extension that had content scripts on Reddit.
+- Places: `extension/lib/access.ts:12-15` `ManifestSchema`, `:17-23` `requiredOrigins`, its use in `reconcile`; also the "required host permission" rules in `extension/store-listing.md:3`
+- Proof: today's manifest has only `optional_host_permissions`, and `capture` is an unlisted script, so the set is always empty in a shipped build. The one place with `host_permissions` is the test copy that `tools/extension-chrome-save.ts:52` writes, for the two hosts of its save target. There the code only avoids a `permissions.remove` of a required host, which the browser refuses. I did not run that tool without the code.
+- Needs a step first: none for data. Run `tools/extension-package.ts` once after the change. With two granted hosts, its copy may log a refused removal and answer `kept`. If the check then shows another text, adapt the tool, not the Extension.
+
+### H08-12 Chrome sign-in with a service-account key
+- Kind: removal, my choice
+- What / which older thing it serves: the store tools also sign in to Chrome with a long-lived key from two secrets, from 51089814 (#867). Releases now use the short-lived token of the Google sign-in step.
+- Places:
+  - `tools/extension-store-access.ts:13` `CHROME_SCOPES`, `:17` `GOOGLE_TOKEN_URL`, `:23-24`, `:32` (kind `key`), `:52` `GoogleTokenSchema`, `:68-74`, `:77` `CHROME_SIGN_IN_NAMES`, `:179-198`
+  - `tools/extension-stores.ts:98-104` `unusedChrome`
+  - `.github/workflows/release.yml:339,357-358`, `.github/workflows/extension-stores.yml:53,69-70` (also the two `!= ''` conditions)
+  - `docs/architecture/ci-releases-and-rollback.md:168`
+- Proof: the docs call the key "only a fallback" and say the submission of 0.9.1 used the token. The key is used only when `GCP_WORKLOAD_IDENTITY_PROVIDER` is not set. If the Google step fails, the job fails and does not fall back. What is lost: a submission from a repository without workload identity.
+- Needs a step first: confirm in the repository settings that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set. Afterwards delete the secrets `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL` and `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`, and the key in Google Cloud.
+
+### H08-13 Design tokens whose Styles are gone
+- Kind: removal
+- What / which older thing it serves: 1a314ba4 (#816) made these values differ per Style. The Styles that changed them are gone, so each has one value left.
+- Places:
+  - `--acc-lift: none` `design/system/tokens.css:71`, used at `design/system/components.css:25` (`filter`)
+  - `--off-edge: dashed` `design/system/tokens.css:71`, used at `design/system/components.css:29`
+  - `--shadow: none` `design/system/styles/desk.css:49`, `field.css:51`, `gallery.css:48`, `marker.css:52`, used at `design/system/components.css:31`
+  - `--btn-bg: transparent` `design/system/styles/desk.css:48`, `field.css:50`, `gallery.css:47`, `marker.css:51`, and `web/src/reader/reader-layouts.css:44`, used at `design/system/components.css:17`
+- Proof: a search of `design`, `web`, `extension` and `DESIGN.md` finds no other definition. `filter: none` and `box-shadow: none` change nothing, so those declarations go with their tokens. Write `dashed` and `transparent` directly where the other two are used. The look stays the same.
+- Needs a step first: none
+
+### H08-14 `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: a colour token that nothing reads any more.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: a search of `design`, `web`, `extension`, `DESIGN.md`, `.impeccable` and `docs` finds only these four definitions. The last commit that changed its use is b3a62fcb (#1416).
+- Needs a step first: none
+
+## Looked old but stays
+- `setAccessLevel` check in `extension/lib/credentials.ts`: the oldest supported Firefox (140) lacks it.
+- `NO_WATCH` in the `catch` of `extension/lib/instance-call.ts:121-125`: the browser can refuse a listener.
+- `"locks" in navigator` in `web/src/look/look-queue.ts`: the API is absent on an Instance served over plain HTTP.
+- `aliasedItemsRead` and `item_aliases`: short links such as `t.co` are current input.
+- `videoId` and `YOUTUBE_HOSTS` with `m.youtube.com` and `youtu.be`: people paste these today.
+- `.toLowerCase()` on Reddit ids in `src/core/contract/links.ts:130,148`: Reddit links are still saved.
+- `UNREADABLE_SCOPES` (`src/core/contract/agent-token-contract.ts:18`), `verificationOf` "unreadable", `streamPosition` and `UninitializedDatabase`: they refuse corrupt state and give no older form a meaning.
+- `RENAMED_TALLY`, `KEPT_FOR_RESUME`, `heldBatch`, `restoreGuard` and resuming a partial Export: races and crashes of today's build.
+- `other-release` refusal of Export and Restore, and the match checks of the daily copy: they refuse a mismatch and do not read it.
+- `superseded`, the newer-tag rules and the rollback in the release workflow: normal release work.
+- `tools/extension-alone.ts`, `FIRST_STABLE`, `beforeFirstStable` and `extension_version` in `release.yml`: needed until v1.0.0. `extension-alone.ts` and the input are dead from that release on and can go then.
+- Migrations and their tests, such as `test/one-digest-migration.test.ts`: they belong to the migration files, which nothing in this slice decides.
+
+## Covered
+- Read the full message of all 54 commits of the slice; the display cut one very long line in the message of #813. Every break, rename, replacement and removal in them was checked in today's tree, including helpers, params, types, columns, tests, CSS, docs, bot, Extension, tools and workflows.
+- Searched for the old names and words of the slice across `src`, `web`, `extension`, `bot`, `skills`, `tools`, `test`, `docs` and `design`. Most old sides are already gone, many with d912940c (#1400).
+- Ran one script in a throwaway copy, now deleted: `parseLink` applied twice (H08-1). I ran no test files and not the packaging tool (H08-11).
+- Could not be seen from the code: the owner's stored rows, repository variables and secrets, the installed bot version and private scripts. The steps above name each case.
+- Line numbers of test places in H08-1 and H08-3 are approximate, and the lists of tests may be incomplete.
+- No search failed.

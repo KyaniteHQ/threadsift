@@ -1,0 +1,134 @@
+# Y41
+
+### Y41-1 Daily copy asks whether the database is of this build
+- Kind: removal
+- What: `DATABASE_IS_OF_THIS_BUILD` compares the newest applied migration with the newest one in the bundle. It serves only an older build that still runs on a database a newer build has already migrated (deploy overlap, or a rollback).
+- Places: `src/features/backup/core/daily-copy-rules.ts:14` (with `NEWEST_APPLIED`'s import at `:10`); uses `src/features/backup/core/daily-copy.ts:73` (`dueCondition`), `src/features/backup/core/copy-upload.ts:48` (precondition of `copyStored`); test `test/daily-copy-races.test.ts` "is not counted as good, and starts no other, by a build that is older than the database"; doc `docs/architecture/module-rules.md:54` ("and the newest migration is that of the build").
+- Proof: `d1_migrations` is written only by the migration runners, which apply every bundled migration before any work (`src/targets/worker/handlers.ts:32`, `src/targets/worker/migrate.ts:60`; the container at startup). With one build the comparison is always true. The test can only make it false by inserting `9999_next.sql` by hand. The other halves of both conditions (a live copy exists, the run is `ready` and `open`) stay. `NEWEST_APPLIED` itself stays for the Export manifest and the zip check of Restore.
+- Lost in the overlap minutes: the old build could start a copy or mark one good that the new build cannot restore. The owner stops the Instance before an update, or ignores copies made before it.
+- Needs a step first: none
+
+### Y41-2 `copy_layout` as a hash of migration, format and columns
+- Kind: removal, my choice
+- What: each Daily copy stores a hash of the build's layout, so that after an update a copy of the earlier build does not count as today's. A general mechanism for every later schema change.
+- Places: `src/features/backup/core/daily-copy-rules.ts:4` (journal import), `:12` `NEWEST_MIGRATION`, `:16-18` `currentLayout`, `:35` (layout half of `copyIsCurrent`); `src/features/backup/core/export-format.ts:137` `buildLayout`; `src/features/backup/core/daily-copy.ts:75,80`; `src/core/schema/export-tables.ts:44`; tests `test/daily-copy.test.ts:97` ("of the build before") and `:40`, `test/daily-copy-races.test.ts` "is not finished by another build than the one that started it"; doc `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: within one build the hash is a constant, so it only ever equals itself. Commit 51d299ff names the purpose: a copy "at once when the newest migration or the exported columns differ". The one value today's build tells apart is `''`, which `copiesNoLongerCurrent` writes at the start of a Restore (`src/core/export-runs/export-state.ts:115`, read in `daily-copy-status.ts:44` and by the due condition).
+- Keep: that one fact (the copy is of an earlier library), as a plain flag, and the bucket half of `copyIsCurrent` (`inBucket`, the owner can change the bucket).
+- He loses: after an update with a new migration, the first copy that the new build can restore comes up to 24 hours later instead of at once.
+- Needs a step first: it changes a column and its CHECK (`exports_copy_check`), so do it with the one baseline.
+
+### Y41-3 Agent token with "unreadable" scopes
+- Kind: removal
+- What: a special state, answer form, log event and text for a token row whose stored scopes are not a list of today's scope names. Only another build (which had other scopes, such as `digest`) or a hand edit can leave such a row.
+- Places: `web/src/base/access-text.ts:200-201` `SETTINGS.scopesNone`; `web/src/settings/TokenRow.tsx:248-249`; `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema` union, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:102`; `src/features/access/core/tokens.ts:43-49,54,222`; text in `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:240-290`.
+- Proof: the one writer of `agent_tokens.scopes` is `createToken` (`tokens.ts:94`), which stores a list that `ScopeListSchema.min(1)` accepted (`access-wire.ts:85`). `agent_tokens` is not in `BACKUP_TABLES`, so no Restore brings one (commit 84605e5b says the same). No current action, crash or race gives another value. `CreatedTokenSchema` (`access-wire.ts:104`) already has the plain form.
+- What refuses afterwards: the parse with `ScopeListSchema` stays, so a broken row grants nothing; it ends in an error instead of a state of its own.
+- Needs a step first: open Settings, Agent tokens, on each Instance after migration `0007_agent_change.sql` has run, and revoke each token that says its scopes can't be read. A left one would make the token list fail.
+
+### Y41-4 Browser keys `threadsift.restore.` of another shape
+- Kind: removal
+- What: `databaseOfKey` checks that a key has a database name, a whole number and nothing more, and returns `undefined` otherwise, so that such a key is left alone when another library is entered. Only earlier builds wrote another shape.
+- Places: `web/src/data/library-entries.ts:6` `WHOLE_ID`, `:12-20` `databaseOfKey`; `web/src/data/library-switch.ts:16-18` (`owner !== undefined`).
+- Proof: `keyOf` (`library-entries.ts:22`) is the only writer of the prefix, always `<database>.<id>` with a non-empty name and a number id. Before d912940c the function also read a key without a database (`[null, parts[0]]`), and before 0bc2eac0 it served several prefixes. What today needs is one question: does the key start with the prefix but not with the prefix plus the current database name. Removing foreign entries on a library switch, and all on sign-out (`isLibraryEntry`), stays.
+- Needs a step first: none (an old key would now be removed at the next library switch, which is harmless).
+
+### Y41-5 Restore compares the migration again after its check
+- Kind: removal
+- What: after the check phase has accepted the zip, every later unit of a Restore compares the migration and the layout again and can end as `other-release` or `other-build`. That serves only a Restore that one build began and another build goes on with.
+- Places: test in my share `test/restore-object-recovery.test.ts:70-81` "refuses a migration change before resuming versioned files"; code `src/features/backup/core/restore-check-unit.ts:102-118` `verifiedRelease` (the refused branch), `src/features/backup/core/restore-phase.ts:14-23` `afterRelease`, the cache key `held.migration` in `restore-check-unit.ts:49-59`, the migration read for each unit in `src/features/backup/core/restore-job.ts:46-58`; doc `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: the migration of a running build cannot change: only the runner writes `d1_migrations`, before any work, and a Restore does not write that table. The parts of a started upload are fixed by `part_manifest`. So after phase `check` the comparison has the same two inputs. The test reaches it only by inserting `9999_newer.sql`. Today's data-changing migrations also refuse to run while a Restore is unfinished (first line of `0002`, `0006`, `0007`, `0008`), which guards the same case a second time.
+- Keep: the refusal in phase `check` (`checkUnit`, `readManifest`), which turns away a zip of another build, with both codes; and loading the manifest in each job.
+- Needs a step first: finish or cancel every Restore (also a paused or failed one that wrote rows) before he installs the next build.
+
+### Y41-6 Agent rules: write for old clients and versioned blobs
+- Kind: removal
+- What: two bullets of the vendored TypeScript skill tell agents to write more compatibility code: "parse with `ignoreUnknownFields` so forward-compatible changes don't break old clients" and "Persisted JSON: versioned blob with a try/catch around the parse".
+- Places: `.claude/skills/typescript-best-practices/references/patterns.md:294-295`; note the local change in `.claude/skills/typescript-best-practices/UPSTREAM.md`.
+- Proof: both come unchanged from the upstream skill. Threadsift has no proto or JSON-RPC wire format and no second version of any client to serve. The skill loads for every `.ts` and `.tsx` file (`SKILL.md` `paths`), so the rule is active. The line above them and "Don't re-validate" state what today needs.
+- Needs a step first: none
+
+### Y41-7 Task purpose `release-wake` with its `release` number
+- Kind: removal
+- What: a new bot release is announced to an installed older Bot as a Digest task for a sample text whose answer is thrown away. That form exists because the installed script looks for an update only when it gets a task, not on a ping.
+- Places: in my share `src/features/ai/core/ai-task-writes.ts:13-14` (the second variant of `TaskPurpose`, and the field `release` that every other task writes as `null`, `:16,18`); `src/core/schema/ai-task-tables.ts:7,38` (purpose value, CHECK, column `release`); `src/features/ai/core/bot-release-wake.ts`; `src/features/ai/core/bot-task-start.ts:44-47` `wakeOwner`; `src/core/ai-tasks/ai-task-lifecycle.ts:148`.
+- Proof: the wake runs only while the reported release is lower than the expected one (`bot-release-wake.ts`, `REPORTED_RELEASE < RELEASE`), so it serves no Bot of today's build. Roadmap item 3 plans its end: "Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away."
+- Keep: telling the Bot about a release, by the ping, with a place to remember that it was sent and the growing wait between tries, which today are read from these task rows.
+- Needs a step first: publish a bot release whose script looks for an update on a ping, install it on his Grok Bot, and see the Bot report it.
+
+### Y41-8 `day_started_at` of a Waiting link in Export and Restore
+- Kind: removal (dead data, not linked to an older version)
+- What: an Export carries `day_started_at` of each Waiting link and a Restore writes it back, but nothing can read the restored value.
+- Places: `src/features/backup/core/backup-tables.ts:166` (move it to `leftOut` at `:167`); the column itself, `src/core/schema/waiting-link-tables.ts:13`, stays.
+- Proof: the column is read only in `dueTries` (`src/core/waiting-links/waiting-rows.ts`), and only for rows with `next_try_at <= now`. `next_try_at` is left out of the Export, so each restored row has null. `tryBegun` keeps that null and hands on `null` as the day start, `storedUnopened` then writes a new day start, and `dueAgain` touches only rows that `dueTries` claimed. So a restored day start is overwritten before any read. `last_tried_at` stays: the list shows it.
+- Needs a step first: it changes the record layout, so each earlier Export and Daily copy stops restoring (`other-build`). Do it with the one baseline and take a fresh Export after it.
+
+### Y41-9 Lint helper unwraps `ParenthesizedExpression`
+- Kind: removal (dead branch, not linked to an older version)
+- What: `bare` in the lint rules handles a node type that the linter never gives to a plug-in.
+- Places: `tools/checks/lint/syntax.ts:49`.
+- Proof: tried with the pinned oxlint 1.100.0 and a plug-in that reports each `ParenthesizedExpression` and `TSAsExpression`: for `((1 as number))` it reports only the `TSAsExpression`, whose parent is the `VariableDeclarator`. `bare` is called only from `valueOf` in this file, which gets its nodes from lint rules. `tools/checks/writes/source-model.ts:68` has a branch of the same name that I did not test.
+- Needs a step first: none
+
+### Y41-10 `dom.iterable` and `dom.asynciterable` in `lib`
+- Kind: removal
+- What: two entries of `lib` that TypeScript itself keeps only for configurations written for its earlier versions.
+- Places: `tsconfig.json:4`.
+- Proof: in the pinned TypeScript 7.1.2 both files hold no declaration, only "This file's contents are now included in the main types file. The file has been left for backward compatibility." `dom` is in the list and holds the contents. I did not run the type check without them.
+- Needs a step first: none
+
+## Looked old but stays
+- `.github/workflows/update-from-upstream.yml`: the normal way for a copy made by the Deploy to Cloudflare button to get a release; no step names a particular older build.
+- `src/features/paste/core/save-link.ts` `replaces`, `old`, `waitingLinkReplaced`: the owner corrects the address of a Waiting link today (`web/src/library/WaitingLinks.tsx:39`).
+- `src/features/paste/core/save-link.ts` `settledElsewhere`, `OVERTAKEN`: two calls of the same build can save one link at once.
+- `src/features/backup/core/restore-lifecycle.ts` `KEPT_FOR_RESUME`, `partsReleased`, `SWEEP_CLAIMED_AT`: a paused Restore whose parts the sweep removes after the keep time.
+- `src/features/backup/core/restore-lifecycle.ts` `RENAMED_TALLY`: written by `libraryWritten`, read at `restore-records.ts:101` to rename the library only once.
+- `src/core/contract/highlights-page-contract.ts:19` `savedAt`: the web app does not read it, but the OpenAPI text of `GET /api/highlights` offers it to agents with the scope Read.
+- `src/core/contract/item-route-wire.ts` optional `counts` and `search`: a page read by cursor has no counts, and a list without a search has no report.
+- `src/core/contract/item-route-wire.ts:12` `url`: today's Extension reads it (`extension/lib/save-request.ts:10`).
+- `src/core/schema/import-tables.ts` `imports`: the named cursors of the batch API for agents; the bot itself uses `bookmark_window`.
+- `src/core/schema/waiting-link-tables.ts` index `waiting_links_next_try`: `dueTries` filters and sorts by it.
+- `src/features/x/core/x-passage-withdraw.ts` `older`: a Digest made from earlier content of the same Item, not from an older build.
+- `test/comment-view.test.ts` cause `older`: the same, a stored Digest while a newer one is missing.
+- `web/src/base/access-text.ts` `logHistory`, `KEY_TIME.unknown`, `CODE_TIME.unknown`: after a reload the page knows when a code was written but not its deadline (`web/src/access/use-log-reset.ts:17`).
+- `web/src/base/access-text.ts` `SPENT_RESET_CODE`: the owner left a used `OWNER_RESET_CODE` in the configuration.
+- `web/src/reader/dom-projection.ts` `projectionIgnore`: set by `web/src/reader/XPostByline.tsx:81`.
+- `src/features/item/core/image-download.ts` percent escapes and whitespace in a data URL: web pages send both today.
+- `src/features/ai/core/ai-task-writes.ts` executor `cli`: the Providers Claude Code and Codex.
+- `tools/checks/table-owners.json`: every table in the schema is listed, and every path exists; `sqliteSequence` is SQLite's own table.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/paste/core/save-link.ts: read
+- ~/.cache/threadsift-compat/src/.github/workflows/update-from-upstream.yml: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-lifecycle.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/use-bot-token.ts: read
+- ~/.cache/threadsift-compat/src/test/note-refused-save.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/image-download.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/use-highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-redigest.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/daily-copy-rules.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/dom-projection.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlights-page-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlight-marks.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/jobs.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/waiting-link-tables.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/lint/syntax.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/token-budget.ts: read
+- ~/.cache/threadsift-compat/src/test/comment-view.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/bookmark-window.ts: read
+- ~/.cache/threadsift-compat/src/test/highlights-paging.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/table-owners.json: read
+- ~/.cache/threadsift-compat/src/test/restore-object-recovery.test.ts: read
+- ~/.cache/threadsift-compat/src/test/react-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-ports.ts: read
+- ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/references/patterns.md: read
+- ~/.cache/threadsift-compat/src/web/src/data/library-entries.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/import-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/view-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/FilterChips.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-route-wire.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-passage-withdraw.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/access-text.ts: read
+- ~/.cache/threadsift-compat/src/src/http/token-scopes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/BudgetEdit.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-writes.ts: read
+- ~/.cache/threadsift-compat/src/tsconfig.json: read

@@ -1,0 +1,28 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+## Covered
+- H04-18 -> T05-4 (`docs/architecture/database-and-search.md:44-46`, "delete now"; T08-10 is part of it), T05-6 (the Rollback section and `decisions-and-evidence.md:95`, "my choice"), T05-1 (`:181` last sentence, `:191-192` and the option `--rollback`), T05-2 (the dry run itself). The find's range `:179-192` takes too much: T05-6 keeps the Time Travel command of `:190`, because it also puts lost data back.
+- Q10-23 -> T08-3 (`ai-tasks-and-providers.md:34`), R5-T31-951 (`GLOSSARY.md:107`, "my choice, delete now"), R8-T05-1 (`decisions-and-evidence.md:92`, stays as a dated test result). T08-12 lists the same glossary line as "stays", so in the report the two entries differ. Nothing breaks either way: no check reads the `_Avoid_` words. It is the choice that R5-T31-951 describes.
+- `docs/architecture/database-and-search.md:46`, the third place of U6-16 and Y04-4 -> T05-4, which deletes the whole section.
+
+The rest of U6-16 and Y04-4 is R11-T08-1 below.
+
+## Changes to known entries
+None.
+
+## New entries
+### R11-T08-1 The words "Until v1.0.0" as a time limit of the rule against old forms
+- Class: none (it serves no older thing)
+- Verdict: stays
+- Merged from: U6-16, Y04-4
+- What it is, and which older thing it serves: two rules say that nothing serves an older build, client or tab "until v1.0.0". The finds want only these words deleted, so that the rules hold for ever. T05-7 and T06-3 already keep the clauses, but did not judge the time limit by itself.
+- Places:
+  - `AGENTS.md:46` ("Until v1.0.0 nothing serves an older build, an older client or an older tab"): keep. T06-3 and T14-1 change other parts of the line
+  - `docs/architecture/extension-and-threadsift-bot.md:3` ("Until v1.0.0 no route, field or command stays for an older copy"): keep. T14-1 and T19-10 change other parts of the line
+- Proof: the words ask for no old form and keep none alive. They say how long the rule is certain, and say nothing about what comes after. 7cef8164 (#1399, 2026-12-28) wrote them on purpose, with the reason "Threadsift is not released and its owner is the only user". That reason ends with the release. A search for `Until v1.0.0` finds only these two lines and `docs/architecture/database-and-search.md:46`, which T05-4 deletes.
+- What you tried to save it: the concrete case is the first release. Until then a breaking change "updates the owner's Extension and Grok Bot in the same step" (`docs/architecture/extension-and-threadsift-bot.md:3`). After it, other people have installed copies that the owner cannot update, and Chrome reviews a new version "for days or weeks" (`docs/architecture/ci-releases-and-rollback.md:154`). Without the limit, the rule would order agents to break those copies. So deleting the words removes no burden; it makes a new promise about the time after the release.
+- Must keep working, and how to check it: nothing depends on the text.
+- Step first: none
+- Goes before or with: the release of v1.0.0. Then the owner decides what other people's Instances and Extensions are promised, and rewrites both lines. Item 5 of the roadmap (`roadmap.md:45`) lists the texts to change at the release, but not these two rules.
+- Rough lines that go: 0
+

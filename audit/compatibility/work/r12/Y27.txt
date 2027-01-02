@@ -1,0 +1,121 @@
+# Y27 findings
+
+### Y27-1 `kindForBot` renames `tidy` to `proposals`
+- Kind: removal
+- What / which older thing it serves: The Instance sends and shows a Tidying to the Grok Bot under the kind `proposals`, a feature that was removed. It does so only because the already installed bot skill refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`); callers `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`; test `test/bot-kinds-apply.test.ts:38`; doc `docs/architecture/ai-tasks-and-providers.md:36`. Skill list `bot/skills/threadsift/SKILL.md:61` names `topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`, which no job kind of today has.
+- Proof: The function came with the Tidying itself (d33f7b97), and the doc line gives the installed skill as the only reason. The bot script accepts any kind of the form `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:507`, `:552`, `:722`), so only the skill's list needs the word. Roadmap item 3 plans the same.
+- Needs a step first: yes. Put `tidy` into the skill's list (and take the four dead kinds out), update the owner's Grok Bot, and let any open Tidying task of the bot end. Without it the bot answers `unsupported-kind`.
+
+### Y27-2 Test of the migration that converted agent token scopes
+- Kind: removal
+- What / which older thing it serves: Proves that migration 0007 turns the old scope `digest` into `change` in stored tokens.
+- Places: `test/change-scope-migration.test.ts:1-41` (whole file); it uses `olderLibrary`, `converted`, `reading` of `test/migration-fixtures.ts`, which only migration tests use.
+- Proof: The test builds a database from the migrations before `0007` and converts it. Nothing of today's build writes the scope `digest`. It goes with the chain of migrations when that becomes one baseline.
+- Needs a step first: yes. Every Instance of the owner must have run migration 0007 (start the current build once) before the chain is replaced.
+
+### Y27-3 Cleanup spares unknown files under `items/` for a newer build
+- Kind: removal, my choice
+- What / which older thing it serves: `cleanFiles` skips every key under `items/` whose name is not `post-…` or `img-…`. Commit eaf28d96 gives the reason: a file of another kind "that a newer release stores there was lost when an older release ran a pass".
+- Places: `src/core/compose/file-cleanup.ts:73` (`.filter((key) => isSweptKey(finalKeyOf(key)))`) and its import at `:7`; `src/core/contract/file-keys.ts:145` (`isSweptKey`, no other caller); the words "a newer build" and the advice to use `isSweptKey` in `tools/checks/lint/listed-file-deletes.ts:109`.
+- Proof: Today's writers under `items/` are the post text of an attempt, the article images and the made picture (`src/core/jobs/job-rows.ts:40`, `src/features/item/core/article-images.ts:161`, `src/features/item/core/made-picture.ts:72`), and all their names match the two patterns. A Restore writes Item files under `objects/`. So the filter never drops a key of today's build. Protection of named files and running attempts is separate (`protectedKeys`, `:28`) and stays, as does `finalKeyOf` for temporary files.
+- What he loses: after a rollback to a build that does not know a new kind of file, that build's cleanup would delete those files. Also files that he put by hand under `items/<id>/`.
+- Needs a step first: none for data. The lint rule `threadsift/listed-file-deletes` demands such a filter, so the rule or an exception at the call must change with it.
+
+### Y27-4 Letters and lower-casing in `CommentId`
+- Kind: removal
+- What / which older thing it serves: Comment ids of Reddit threads, which were base 36 and could arrive in capitals. Only X replies are stored as comments now.
+- Places: `src/core/contract/comment-id.ts:5-9` (`[A-Za-z\d]` and `.toLowerCase()`); used in `src/core/contract/digest-schema.ts:19`, `:25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`. An invented id of the old shape (`'c1'`) stands in `test/pasted-text.test.ts:257`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and 1a54df54 removed the reading of Reddit threads. Every id of an X reply passes `StatusIdSchema`, digits only (`src/core/contract/x-wire.ts:11`, `:60-88`). So a valid comment id has digits only, and lower-casing changes nothing. A digits-only `CommentId` (the rule of `StatusIdSchema`) then rejects anything else.
+- Needs a step first: yes. Migration 0002 kept Highlights on Reddit comments: it set them to `gone` but left `highlights.comment_id` as it was. Delete or convert the rows whose `comment_id` holds a letter, else the schema refuses an answer that carries such a Highlight (`HighlightTargetSchema`) and the Reader of that Item fails. An Export made before holds the same rows, so make a new one afterwards.
+
+### Y27-5 `line` in the cursor of the Restore phase `tables`
+- Kind: removal
+- What / which older thing it serves: A running line number that nothing reads. Dead since it was introduced (ee2b375f); I found no older form that needs it.
+- Places: `src/features/backup/core/restore-records.ts:34`, `:54`, `:73`, `:165`; `src/core/contract/restore-contract.ts:170-181` (`CursorSchema.line`, `START_CURSOR`).
+- Proof: The value is read from the cursor only to be added to and written back. No error text, answer, SQL or test uses it. The check phase has its own cursor with its own `line` (`CheckCursorSchema`), which it does use for messages and row counts; that one stays.
+- Needs a step first: none. A stored cursor with the extra key still parses, because `z.object` drops unknown keys.
+
+### Y27-6 `table`, `start` and `size` in the cursor of the phase `tables`, and the check against them
+- Kind: unsure
+- What / which older thing it serves: Each unit finds the record file again from `cursor.file`, computes its start and size again, and compares them with the values the cursor carried. The comparison can fail only when another build, with another table order or file layout, continues the Restore, or when the uploaded zip changed.
+- Places: `src/features/backup/core/restore-records.ts:46-55` ("The cursor names another record file than the zip holds at its place"); `src/core/contract/restore-contract.ts` (`EntrySchema`, `CursorSchema.entry`).
+- Proof: Within one build the position comes from the manifest and the constant `RESTORE_ORDER` (`src/features/backup/core/restore-record-entries.ts:35-69`), and the parts are fixed by the run's `partManifest`, so the values are always equal. I did not prove that no storage fault or replaced part can reach it. If it goes, `{ file, offset }` is enough. As a pure refusal of a mismatch it may also stay.
+- Needs a step first: finish or cancel a running or paused Restore before the update, because the cursor's form changes.
+
+### Y27-7 Column names of dropped tables in a test filter
+- Kind: removal
+- What / which older thing it serves: `VARIES` leaves out the columns `lease` and `sequence`. `sequence` belonged to `mirror_files` and `mirror_notes` of the removed Obsidian copy; no table has a column `lease`.
+- Places: `test/x-withdraw-order.test.ts:29-30` (`sequence` in the first group, `lease` in the second).
+- Proof: No table in `src/core/schema` has either column. In `migrations/0000_library.sql` only the two mirror tables have `sequence` (`:502`, `:509`), and migration 0002 drops both. The other names still match columns (`claim_expires`, `until` of `github_cooldown`, `callback_hash`, `deadline`, `sealed_*`).
+- Needs a step first: none.
+
+### Y27-8 A history entry with a way back but without a position
+- Kind: removal
+- What / which older thing it serves: A browser history entry with `back` set and `at` missing. No build I found writes one: before 5218ebc4 entries were `{ from }`, since then always `{ back, at }` together.
+- Places: `test/route-history.ts:36-37` (parameter `back` of `openTab`, always with `at: null`); `test/route-state.test.ts:27-28` (its only two uses); in the code the half `entry.back === null` of `madeByBrowser` in `web/src/base/route-state.ts` (function `arrived`) and the two inner `.catch(null)` of `EntrySchema`, `web/src/base/routing.ts:40`.
+- Proof: The only writers are `pushState({ back, at })` and `replaceState({ back, at })` in `web/src/base/routing.ts:49-50`, and `at` is always a number there. An entry made by the browser (typed address, `#` link) has the state `null`, which the outer `.catch` turns into both null. So `at === null` already implies `back === null`. `at: null` itself stays.
+- What stays: `returnAddress(entry.back)`. If the two test lines are to keep covering it, they must give `at: 0`.
+- Needs a step first: none. An old tab at worst goes back to the Library.
+
+## Looked old but stays
+- `src/core/contract/x-read-note.ts`: every note has a writer today; `bot-failed` and `bot-timed-out` are written from SQL in `src/features/x/core/x-intake-state.ts:9`.
+- `src/features/ai/core/bot-task-kinds.ts:32` (`null` for an unknown kind): a task of kind `x_intake` sent to the answer route for work reaches it.
+- `src/features/ai/core/bot-task-kinds.ts:30` (`purpose !== "work"`): the purpose `verify` needs the sample task, whatever happens to `release-wake`.
+- `web/src/kit/SettingsForm.tsx:38`, `:97`, `:109` (classes `ai-form`, `ai-actions`, `fld-help` outside a setting): the Bot setup page uses these forms outside Settings.
+- `src/core/compose/file-cleanup.ts:68-91` (listing of `objects/` and the third cursor): Restores of today write there and can leave files behind.
+- `src/core/contract/comment-id.ts:3` (`COMMENT_ID_MAX`): also the length limit of X ids.
+- `src/features/backup/core/restore-start.ts` (`paused`, `superseded`, second look after a lost write): a failed Restore of today is resumed, and two tabs can race.
+- `src/features/backup/core/restore-records.ts:100-120` (`renamedLibrary`): one Restore runs in many units, and only the first one that writes may rename the library.
+- `src/targets/node/environment.ts:34` (`withoutEmpty`): container tools pass unset variables as empty text.
+- `src/features/fetch/core/page-source-reader.ts:27`: links to Reddit or X that are no post still come as plain links.
+- `web/src/base/saved-label.ts:21` (`isDate`): the wire accepts any whole number for `postedAt`, also one outside the range of dates.
+- `test/item-views.test.ts:140` (`view=read`): the name of a removed view, but here only an example of a refused value.
+- `test/official-box.test.ts:38` (`bot-not-set-up`): the note is written today when the Grok Bot is the chosen reader and is not set up.
+- `tools/extension-chrome-item.ts:9` (`PUBLISHED_TO_TESTERS`, `STAGED`): states of the Chrome Web Store API, not of Threadsift.
+- `src/core/contract/time-units.ts:17` (`at > now + spanMs`): a clock that was set back.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/kit/SettingsForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-view.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-countdown.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-withdraw-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/smoke/many-links-flow.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/topic-list.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-rate-limit.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/environment.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-check-line.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-start.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/library-articles.ts`: read
+- `~/.cache/threadsift-compat/src/tools/system-css.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-korean.json`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-tokens.ts`: read
+- `~/.cache/threadsift-compat/src/test/route-history.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/file-cleanup.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-withdraw-files.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/change-trigger.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/page-source-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/saved-label.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/highlights-page-route.ts`: read
+- `~/.cache/threadsift-compat/src/test/session-revocation.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-chrome-item.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/PastedText.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-boundary.ts`: read
+- `~/.cache/threadsift-compat/src/tools/case-folding/build.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/fold.ts`: read
+- `~/.cache/threadsift-compat/src/test/official-box.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-focus-moved.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-views.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-plan.ts`: read
+- `~/.cache/threadsift-compat/src/test/database-calls.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/pending-page-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/comment-id.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-read-note.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kinds.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/time-units.ts`: read
+- `~/.cache/threadsift-compat/src/test/route-state.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-records.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-model.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/read-outcome.ts`: read
+- `~/.cache/threadsift-compat/src/test/change-scope-migration.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/job-fixtures.ts`: read

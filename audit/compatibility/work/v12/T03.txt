@@ -1,0 +1,22 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H02-6 -> T03-2 (columns, foreign keys, CHECKs, `THREAD_SOURCES`, `Owner.source`, Export columns, tests, docs), T03-1 (the three filters)
+- H05-6 -> T03-2, T03-1
+- H07-4 -> T03-2, T03-1. Its open question is answered there: no writer relies on the refusal, only a Restore of an edited zip does.
+- Q1-3 -> T03-2, T03-1. T03-2 already names the Restore condition that has to refuse the edited zip afterwards.
+- Q10-4 -> T03-2, T03-1
+- Q5-8 -> T03-2, T03-1. T03-2 already settles the planner's use of the index.
+- Y33-5 -> T03-1. Its step "0002 has run" adds nothing: the verdict there rests on that migration.
+- Y42-5 -> T03-2, T03-1
+
+Checked again, because most of these finds say that the index `items_id_source` exists only for the foreign keys, while T03-2 keeps it: T03-2 is right. On a throwaway SQLite database built from `migrations/`, `EXPLAIN QUERY PLAN` shows the index as covering index for a count by Source, for a count of the X Items and for a join of `x_posts` to X Items. Without it the same three queries scan the whole `items` table. These were sample queries of the same shape, not the app's own statements; T03-2 has the measured times.
+
+Every place the finds name was opened or searched for in the tree. Each one is listed in T03-1 or T03-2, except `src/core/schema/item-tables.ts:72`, which T03-2 names as staying.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,20 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H03-21 -> T05-4 (`docs/architecture/database-and-search.md:44-46`), T05-14 (`docs/architecture/access-owner-login-agent-tokens.md:24`), T06-3 (`docs/architecture/database-and-search.md:34`, with the advice to write the four statements into the doc if the rule stays), T08-3 (`docs/architecture/ai-tasks-and-providers.md:34`)
+- H12-8 -> T06-3 (`docs/architecture/database-and-search.md:34` and `:38`) and T05-4 (`:44-46`). The lines 44-46 belong to this doc. The comment of the script puts them in `0008_highlight_note.sql` by mistake
+- Q13-12 -> T05-11. It lists `patchBaseline`, `refuseMigrations`, their calls and everything in `tools/release-git.ts`. It keeps the refusal inside `patchBaseline`, which the find also calls plain input checking. `fetchTag` and `migrationChanges` have no caller outside `tools/release.ts`
+- Q2-21 -> T05-14 (the passkey line), T05-4 (`docs/architecture/database-and-search.md:44-46`), T05-6 with T05-1 and T05-9 (the section "Rollback", and `docs/architecture/decisions-and-evidence.md:95`)
+- U6-25 -> T26-8 (`package.json:13`) and T26-7 (`devenv.nix:175-180`). Both say "delete now". The find says "unsure" but brings no new fact: a search again finds only the two definitions, and the same builds stay possible through other commands
+- Y45-6 -> T05-11. All its places are there, also `tools/release.ts:34`, `:130`, `:164-176` and `:184`
+- Y47-4 -> T05-6 (the section, the title, `:118`, what moves and what stays), T05-1 ("the rollback floor" at `:141`, and `:191-192`), T05-9 (`:193`)
+- Y47-5 -> T05-2 (the dry run, `:71-77`, both tool files) and T06-3 (`:64-69`)
+- Y47-7 -> T05-11
+- Y49-7 -> T05-6 (`docs/architecture/decisions-and-evidence.md:95`), T05-9 and T05-10 (the last sentence of `:104`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

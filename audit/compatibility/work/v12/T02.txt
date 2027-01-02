@@ -1,0 +1,18 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H02-4 -> T12-1 (`docs/architecture/database-and-search.md:65`: deletes "Existing duplicates stay, and"; the warning and the refusal of a key that differs from `catalogKey(name)` stay)
+- H02-13 -> T02-4 (`from_comments`, with the raw and typed test inserts), T02-5 (`language`, with `test/restore-worker-fixtures.ts:26`)
+- H02-14 -> T02-7, same as T01-6 (five columns: stays, form only; each rule would be written again as a `check(...)`); `readingProgressColumn` -> T02-1
+- Q1-12 -> T02-4, T02-5 (its two places outside, `ai-settings-tables.ts:93` and `digest-tables.ts:206`, are the script's misreading of `0002:93` and `0002:206`; both entries list those migration lines)
+- Q10-5 -> T02-4, T02-5 (first row of the baseline names `language`; `test/x-posts.test.ts:350` is listed)
+- U4-27 -> T31-21 (`ps-item`), T31-9 (`rd-count`), R4-T02-2 (`ps-url`, `ps-sub`)
+- Y33-8 -> T02-7, same as T01-6 (stays, form only). `migrations/0000_library.sql:92` and `:770` need nothing of their own: the schema already has a normal `check(...)` (`src/core/schema/ai-task-tables.ts:36-39`) and a normal `.references(...)` (`src/core/schema/threadsift-bot-tables.ts:19`), so only the text of the old migration differs, and that goes with the new baseline of T01-1
+- Y42-6 -> T02-7, same as T01-6 (`attemptSuppliedColumn`: stays, form only; the import of `customType` and the constant `DIGEST` only serve this rule, and the rule stays)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

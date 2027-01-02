@@ -1,0 +1,154 @@
+# H06: history slice 19 to 25 November 2026 (99 commits)
+
+### H06-1 Release check after the `check` phase of a Restore
+- Kind: removal
+- What / which older thing it serves: Every unit of `tables`, `files`, `search`, `highlights` and `finish` compares the zip's migration and columns with the running build again. It serves only a Restore that one build started and another build, with a new migration or new columns, goes on with (commit 4a79c3ab names exactly this).
+- Places: `src/features/backup/core/restore-phase.ts:14-23,37-48` (`afterRelease`); `src/features/backup/core/restore-check-unit.ts:22,49-68` (`releaseFor(migration)` keyed by migration), `:98` and `:102-120` (`verifiedRelease`); `src/features/backup/core/restore-job.ts:34,45-59,111,117` (migration read with every unit); `docs/architecture/export-backup-and-restore.md:36-37` ("and checks this again before each unit"); tests `test/restore-object-recovery.test.ts:69-80`, `test/restore-steps.test.ts:84-107` (both insert `9999_newer.sql`)
+- Proof: `checkUnit` has compared both before the run can enter `tables`, the parts of the zip are fixed from the start on, and only an update changes `d1_migrations` or `BACKUP_TABLES`. So with one build the later comparison always passes. `verifiedRelease` turns only `other-release` and `other-build` into a refusal and rethrows the rest. What stays: reading the directory and the manifest once per job (`tables`, `files` and `finish` use them), and the full comparison in the `check` phase, which still refuses a zip of another build.
+- Needs a step first: finish or cancel every Restore before an update, this one included.
+
+### H06-2 A refused Restore that still holds the library
+- Kind: removal (together with H06-1)
+- What / which older thing it serves: The state `failed` with `wrote = 1`, its hold on the library, its undo and its two texts. Only the refusal of H06-1 produces it.
+- Places: `src/core/library-hold/restore-hold.ts:20` (the `failed` and `wrote` half of `HOLDS_LIBRARY`); `src/core/contract/restore-contract.ts:269` and `src/features/backup/core/restore-state.ts:176` (`holdsLibrary`); `web/src/settings/restore-text.ts:132-159,183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `web/src/settings/RestoreBlock.tsx:184`; `src/features/backup/core/restore-lifecycle.ts:16,28` (`failed` as a start of `undo`); `migrations/0000_library.sql` trigger `restores_update_guard` (`'failed to cancelling'`); the `failed` and `wrote` half of the guard that opens 0002, 0006, 0007 and 0008; `src/features/backup/http/restore-route-text.ts` (`STATUS_DESCRIPTION`, `START_DESCRIPTION`); `test/restore-holding.test.ts` (whole file), `test/restore-object-recovery.test.ts:76`
+- Proof: A run reaches `failed` by two moves. `refuseStart` starts from `uploading`, when nothing is written. `refuse` is sent only by `refusedUnit` (`restore-check-unit.ts:93`), from `checkUnit`, which runs before the first `libraryWritten`, and from `verifiedRelease`. Every other error throws and ends as `paused`. The column `wrote` stays: Cancel of a `running` or `paused` run and `undoUnit` read it. `failed` to `cancelled` stays too, for the Cancel of a refused zip.
+- Needs a step first: cancel a Restore that shows one of the two texts before the update, or nothing holds the half-written library any more.
+
+### H06-3 `null` as the migration of a database or a zip
+- Kind: removal
+- What / which older thing it serves: A database without an applied migration, and a manifest with `"migration": null`. No build of today has or writes either.
+- Places: `src/features/backup/core/restore-check.ts:24,52` (`nullable()`, `migration === null`); `src/features/backup/core/export-format.ts:37,161,200`; `src/features/backup/core/restore-job.ts:34,54,58`; `src/features/backup/core/restore-check-unit.ts:22,28,49,74,98`
+- Proof: `exports` and `restores` exist only after a migration, and both targets record each file in `d1_migrations`, so `max(name)` is never null when this code runs. With `z.string()` a zip that holds null is refused as `format` instead of `other-release`.
+- Needs a step first: none
+
+### H06-4 `DATABASE_IS_OF_THIS_BUILD`
+- Kind: removal
+- What / which older thing it serves: It stops a Daily copy, at its start and when its upload ends, while the newest applied migration is not the newest one of the running code. That is the deploy overlap: the previous Worker on the migrated database, or an older image on a newer database.
+- Places: `src/features/backup/core/daily-copy-rules.ts:14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`
+- Proof: Each target applies its migrations before its own code serves, so within one build the condition is always true. Without it, a copy that the old Worker makes in those minutes can name the new migration but hold the old columns. Restore refuses such a zip by its columns (`tableOfOtherBuild`), and the next day brings a good one. The other half of the condition at `copy-upload.ts:48` stays (the run is still `ready` and `open`).
+- Needs a step first: none. To avoid such a copy, update when no Daily copy runs.
+
+### H06-5 Build layout inside `copy_layout`
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, `EXPORT_FORMAT` and all columns, so that an update makes a new Daily copy at once and a copy that another build started ends as `replaced`.
+- Places: `src/features/backup/core/export-format.ts:137-141` (`buildLayout`); `src/features/backup/core/daily-copy-rules.ts:12,16-18,35`; `src/features/backup/core/daily-copy.ts:75,80`; `src/core/schema/export-tables.ts:22,44`; `docs/architecture/export-backup-and-restore.md:26`; tests `test/daily-copy.test.ts:97`, `test/daily-copy-races.test.ts:187-193`
+- Proof: Within one build the hash is a constant. The only other value is `''`, which the start of a Restore writes (`copiesNoLongerCurrent`, `export-state.ts:112-117`) and which `daily-copy-status.ts:44` and the due rule need: "this copy holds another library". A yes or no column keeps that.
+- Loses: after an update that changes the schema, the first copy that the new build can restore comes up to 24 hours later instead of at once.
+- Needs a step first: none
+
+### H06-6 Agent token with unreadable scopes
+- Kind: removal
+- What / which older thing it serves: A token whose stored scopes name a scope this build does not know, or are not a list, is listed as `{"kind":"unreadable"}` and called as a token without scopes. Only another build's scope names (the last rename, `digest` to `change`, is in `0007_agent_change.sql:13`) or a hand edit produce it.
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`); `src/core/contract/access-wire.ts:13,102`; `src/features/access/core/tokens.ts:43-49,54,91-93,222` (`scopesOf`, `token-scopes-unreadable`, and `createdOf`, which only narrows the union back); `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248-249`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` (`scopesNone`); `test/token-scopes.test.ts:255-284`
+- Proof: `createToken` is the only writer of the column and stores `JSON.stringify` of values that `CreateTokenRequestSchema` accepted. No update sets `scopes`, and no Export holds the table. With a plain parse an invalid value still gives no right: the call fails.
+- Needs a step first: open Settings and revoke every token that shows this text. Migration 0007 leaves a token alone when its list held anything unexpected, and afterwards one such row would fail the whole token list.
+
+### H06-7 Stored X verification that cannot be read
+- Kind: removal
+- What / which older thing it serves: A row of `x_verifications` whose thread, verdicts or Digest do not fit today's schemas, so one that an older build wrote.
+- Places: `src/core/x-verifications/x-verification-read.ts:25-28,35-48` (`unreadable`, and `readSuppliedDigest` giving null); `src/features/x/core/x-verify-job.ts:59-63` (`stored-unreadable`); `src/features/x/core/x-verify-publish.ts:35`; `src/core/digest-state/supplied-digest.ts:26-28` (`readSuppliedDigest`, no other caller); `test/x-verifications.test.ts:95-126`
+- Proof: The writers store a thread and a Digest that were parsed on intake and verdicts of the type `Judged`. The table is work in flight and no Export holds it, so each row comes from the running build. With a plain parse a broken row fails the job, and after three attempts `exhausted` gives the Item `x-unconfirmed`. `withdrawn` stays if its other callers need it.
+- Needs a step first: let every X Item that still waits for its check finish before the update.
+
+### H06-8 Grok Bot task whose stored context does not fit
+- Kind: removal
+- What / which older thing it serves: A task that an older build sent and that the new build meets while it is open or answered: its `context` no longer fits the kind's schema, or its stored answer no longer fits the task.
+- Places: `src/features/ai/core/bot-task-answering.ts:57-59,84-86` ("context: unreadable", `describe` giving null); `src/features/ai/core/bot-task-kind.ts:24-26,90-92`; `src/features/ai/core/bot-task-send.ts:58` (webhook body null); `src/features/ai/core/ai-task-read.ts:22,32-34` and `src/features/ai/http/ai-task-routes.ts:70-71` (`unsupported` on the task read); `src/features/ai/core/bot-task-apply.ts:19-23` ("no longer fits its task"); `src/features/ai/core/bot-verify-wait.ts:100-102` (`no-json` for a stored sample answer)
+- Proof: `startOf` writes `JSON.stringify` of a context of the same type the reader parses, and `acceptBotAnswer` stores only an answer that passed the same schema with the same context. So within one build none of these parses can fail. `describerOf` knows every kind that `startOf` writes. What stays: `unsupported` on the result route (`bot-answer.ts:46`), because an `x_intake` task can be sent there, and `invalid` for an answer as it arrives.
+- Needs a step first: update when no Grok Bot task is open, or press Try again on the Items it leaves.
+
+### H06-9 A Digest ahead of its Item
+- Kind: removal
+- What / which older thing it serves: A Digest with a higher `generation` than its Item. An Export could hold that pair when it read the Item before a refresh and the Digest after it (commit 654bde46, 13 December). Since b18827cf (20 December) an Export writes every change made while it runs, so the last state in the zip is consistent.
+- Places: `src/core/digest-state/digest-stored.ts:23-49,55-74` (`coversGeneration`, `DigestRule`, `hasAheadDigest`, `aheadDigestDeletes`; `current` and `stored` become one); `src/features/item/core/publish-sequence.ts:77`; `src/features/item/core/search-rebuilt.ts:125,170-171`; `src/features/item/core/search.ts:152`; `src/features/catalog/core/filing.ts:41`; `docs/architecture/module-rules.md:45`; tests `test/served-reads.test.ts:70-145`, `test/digest-state.test.ts:139-156`
+- Proof: A Digest is stored with the generation of the input it was made from, and every statement that changes an Item's generation raises it (`publish-sequence.ts:80`, `content-withdraw.ts:194`, `item-withdrawal.ts:60`). The Export ends only when no change is left unwritten (`export-changes.ts:95-98`). Restore takes only zips of the same migration, and the first baseline after that fix is from 28 December. A Digest OLDER than its Item is current behaviour and stays (`hasOlderDigest`, `digestStillOwed`). A forged zip could still hold the pair, and nothing would refuse it: if that matters, one comparison in the check of Restore replaces all of this.
+- Needs a step first: his library may hold such a pair from a Restore made before 20 December. Look with `select d.item_id from digests d join items i on i.id = d.item_id where d.generation > i.generation`, and refresh the Items it names.
+
+### H06-10 Reddit as a Source of stored comments
+- Kind: removal
+- What / which older thing it serves: Stored Reddit threads, which no reader fetches any more. The CHECK still allows `reddit`, and three queries still pick the X rows out of a table that holds only X rows.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`) with its CHECK in `migrations/`; `src/features/item/core/thread-removal.ts:40`; `src/features/x/core/x-check-ids.ts:12`; `src/features/x/core/x-check-locate.ts:86`; `docs/architecture/database-and-search.md:38` ("the CHECK of `thread_comments` still names Reddit")
+- Proof: `THREAD_SOURCES` is `["x"]` (`item-contract.ts:14`), a comment row takes the Source of its Item (`thread-store.ts:108`), and the Reddit reader returns oEmbed details without a thread. The CHECK of `threads` already names X alone.
+- Needs a step first: check that `select count(*) from thread_comments where source <> 'x'` is 0 on each Instance, then the new baseline.
+
+### H06-11 The column `source` of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: It was added (4a79c3ab) because an X thread and a Reddit thread shared these tables. Now every value is `x`. The composite foreign keys and the unique index `items_id_source` exist only for it.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/core/schema/item-tables.ts:72`; `src/features/item/core/thread-store.ts:90,108`; `src/features/backup/core/backup-tables.ts:36,41`; `src/core/contract/item-contract.ts:14-16`; `docs/architecture/database-and-search.md:64`
+- Proof: No query needs the value (H06-10). Without it, today's build loses one refusal by the database: a thread under an Item that is not from X. No code writes one, but the foreign key is also what refuses such a row from a forged zip. I did not establish whether the record rules of Restore refuse it by themselves.
+- Needs a step first: the new baseline
+
+### H06-12 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading progress that the Read mark replaced. The column is always null.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (column, its CHECK, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:28`; the steps in `migrations/0002_one_digest.sql:210-212`
+- Proof: No code writes or reads the value. The doc gives the one reason it stays: a rebuild of `items` would run every cascade. A new baseline creates the table without it.
+- Needs a step first: the new baseline, with his data converted or restored into it
+
+### H06-13 `content_scripts` in the Extension's access check
+- Kind: removal
+- What / which older thing it serves: Hosts that a content script in the manifest requires. The Extension had content scripts for filling Reddit Items and has none now.
+- Places: `extension/lib/access.ts:14,18,22`
+- Proof: `extension/wxt.config.ts` declares none, and `extension/entrypoints` holds only the background, the popup, the options page and `capture`, which `scripting.executeScript` runs. `host_permissions` beside it stays: the browser test builds a manifest with it (`tools/extension-chrome-save.ts:52`).
+- Needs a step first: none
+
+### H06-14 Two halves of the guard failures
+- Kind: removal
+- What / which older thing it serves: `LEADING_GUARD_FAILURES` and `TRAILING_GUARD_FAILURES` are two lists only so that the enum in `/api/openapi.json` keeps the order it had before (commit a399794a says so).
+- Places: `src/core/contract/fetch-results.ts:1-10`
+- Proof: No reader depends on the order of `FETCH_RESULTS`: the wire schema is a `z.enum` and the column has no CHECK over it. One list `GUARD_FAILURES`, followed by the other words, does the same.
+- Needs a step first: none
+
+### H06-15 Passkeys left by a build from before passkeys
+- Kind: removal
+- What / which older thing it serves: One line that tells what to do after a rollback to a build without passkeys.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24`
+- Proof: It speaks only of an older build run on today's database.
+- Needs a step first: none
+
+### H06-16 Opening statements that every migration must carry
+- Kind: removal, my choice
+- What / which older thing it serves: The rule that a migration starts with four statements that refuse during an unfinished Restore, end each open Export and its job, and empty `library_changes`. They protect runs that the previous build started.
+- Places: `docs/architecture/database-and-search.md:34`; `docs/architecture/export-backup-and-restore.md:38`; the first statements of `migrations/0002_one_digest.sql`, `0006_tidy.sql`, `0007_agent_change.sql`, `0008_highlight_note.sql`
+- Proof: On an empty database the four statements do nothing. They matter only when a run crosses an update.
+- Loses: nothing stops an update in the middle of a Restore any more. With H06-1 gone as well, such a Restore would go on with the rows of the old zip in the new tables. He must finish or cancel the run himself each time.
+- Needs a step first: none
+
+### H06-17 Automatic return to the earlier Worker version
+- Kind: removal, my choice
+- What / which older thing it serves: When the live deploy fails or `/api/session` does not answer, the script sends all traffic back to the version before, if no migration is newer than that version.
+- Places: `tools/live-deploy.sh:5,19-33,49,64-95` (the run message, `previous`, `version`, the migration time, the history check, the new deployment); `docs/architecture/ci-releases-and-rollback.md:193`; `test/live-deploy.test.ts:135,152` and the other rollback cases there
+- Proof: Nothing in the app needs it. Its only effect is to run the previous build again. The database check, build, migrate, deploy and `check_session` stay.
+- Loses: after a bad deploy the live demo stays broken until the next good one or a rollback by hand.
+- Needs a step first: none
+
+### H06-18 Rollback files
+- Kind: removal, my choice
+- What / which older thing it serves: Undoing a migration so that an older build runs on the database again.
+- Places: `tools/checks/migration-dry-run.ts:21` (`--rollback`) and the `rolledBack` call in `dryRun`; `rolledBack` in `tools/checks/migration-compare.ts`; `docs/architecture/ci-releases-and-rollback.md:73` (second sentence), `:181-192` (Rollback, without the steps to copy a database file); "the rollback floor" in `:141`
+- Proof: The repository holds no rollback file, and no workflow passes `--rollback`. The dry run of a migration stays.
+- Loses: the written steps to go back to an older build. A copy of the database file from before the update remains the way back.
+- Needs a step first: none
+
+## Looked old but stays
+- The comparison of migration, format and columns in the `check` phase (`restore-check.ts:52`, `tableOfOtherBuild`): it refuses a zip that does not fit.
+- `EXPORT_FORMAT = 4` (`export-format.ts:15`): a number that only lets that check refuse; no conversion reads it.
+- `superseded` for Cancel and Resume (`restore-cancel.ts:72`, `restore-start.ts:97`): a second tab of the same build can name a refused run after a newer upload.
+- `if (!run.wrote)` in `undoUnit` (`restore-undo.ts:48`): written for an older queue (1a57abff). `undoStarted` asks for `wrote = 1`, so it looks dead, but it guards a delete of the whole library; I report it only here.
+- The tally keys `cancelled` and `replaced` of an Export: today's Cancel, Restore start and new Export write them.
+- `/app/.data` linked to `/data` (`Containerfile:26`) and `withoutEmpty`: an empty `DATA_DIR=` is input of today.
+- Three date formats in `retry-after.ts`: GitHub and X send the header, and RFC 9110 asks a reader for all three.
+- `toLowerCase` in `comment-id.ts`: agents and the bot send ids in either case.
+- `.tmp-` names in `file-keys.ts`: a crash of today's container leaves them.
+- `verified-without-recipients` and its pair in `x-verdict.ts`: `x-verify.ts:171` still writes them.
+- `hasOlderDigest`, `digestStillOwed`: an Item that was refreshed after its Digest.
+- "Deploying beside the previous release" in `database-and-search.md:44-46`: it says that nothing has to be avoided.
+- `.git-blame-ignore-revs`: names a style commit of this repository.
+
+## Covered
+- Read in full: the messages of all 99 commits of `H06.txt` (3,812 lines), with no filter.
+- Followed into today's tree: every migration, rename, replacement and "so that an older" in them. Most of the old sides are gone, because later commits removed the wiki, Proposals, Pins, Vault mirror, MCP, OpenRouter, several Providers, the Reddit account, the Extension's Fill and relay, and the earlier baseline (d912940c).
+- Searched by name: all identifiers that the messages mention were matched against the words of today's code, tests, tools and docs. This match is approximate: `join` warned that its input was not sorted, so it may have missed names. I settled the survivors that pointed at a changed or removed thing, and did not open each of the several hundred that are plainly in use.
+- Partial: nothing was run, so every proof rests on reading code and history. The places listed are the main ones. H06-11 is open as written there. For H06-9 I read the `library_changes` triggers on `items` and `digests` (`migrations/0000_library.sql:955-963,1021-1036`): during an Export, every insert and update of either table is logged.
+- Seen but left to other angles, because they come from outside this slice: `BOT_ADDRESSES` and `kindForBot` (roadmap item 3), and the chain of migrations as a whole (roadmap item 1).
+- Searches that failed: `tools/core-layout.json` and `extension/lib/stored-keys.ts`, named in the messages, no longer exist.

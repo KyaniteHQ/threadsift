@@ -1,0 +1,91 @@
+# Y03
+
+### Y03-1 Items stored under an older spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: The lookup of an Item by address also searches for rows whose `normalized_url` is not the address that `parseLink` makes today (`m.youtube.com/watch?v=…`, `…&z=1`), and prefers the "best" of them. It serves Items saved before commit 72853412 (1 December 2026) changed the YouTube rule.
+- Places: in the share `src/features/paste/core/links-held.ts:21`, `:30` and `:36-40` (`storedAddressesRead`, `best`; an exact lookup of the key is enough). Source: `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:14` (`addresses` of the kind `identity`), `:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:106-113`, `:130-135` (`firstStored`). Callers: `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/item/core/item-filters.ts:63`. Same idea: the second `parseLink(normalizedUrl)` in `src/core/contract/link-place.ts:14`. Kept alive by `test/kernel-reads.test.ts:238` to the end of that describe, `test/item-list-order.test.ts:122-144`, `docs/architecture/speed.md:35`.
+- Proof: Apart from a Restore, which copies the rows of an Export, the only insert into `items` is `src/features/item/core/item-insert.ts:26`, and its key is always the result of `parseLink` (directly, or through `storedLink`, which only returns another key when such an old row exists). No statement changes the key later. `parseLink` is idempotent: a run of 600,000 generated addresses (YouTube, GitHub, X, Reddit, Spotify, odd queries) found no saved address that reads as another one, and `test/link-identity.test.ts` asserts the same for its fixed list. So with today's data every row that the wider search finds is the exact key, which the unique index finds alone. The commit message names the purpose: "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact so Restore preserves Item ids".
+- Keep: the exact lookup, the kind `alias` with `aliasedItemsRead` (short links and Reddit share links, a current feature) and the split into `short` and `whole` in `links-held.ts`.
+- Needs a step first: in every real database, set `normalized_url` of each YouTube Item to what `parseLink` gives, and merge or delete Items that then share one address. Make a fresh Export afterwards, because a Restore of an older one brings the old spellings back. Without this step such an Item is no longer found by its address, and a Paste saves it a second time.
+
+### Y03-2 `source` handed through the comment tree
+- Kind: removal
+- What / which older thing it serves: `Comments.tsx` passes the Source of the Item down to every comment, so that a comment that is not from X gets the `u/name` head. That served Reddit threads, which #1438 (1a54df54, 30 December 2026) stopped saving.
+- Places: `web/src/reader/Comments.tsx:28`, `:31`, `:44`, `:47`, `:51`, `:58`, `:67`, `:69`, `:100`, `:113`, `:117`, `:161`; the branch it feeds: `web/src/reader/KeptComment.tsx:91-92`, `:95`, `:103-107` (`source === "x"`, `source !== "x"`, `.cm-author`, `handleOf`); `web/src/reader/reader.css:534` (`.cm-author`). Same dead choice in the Markdown Note: the parameter `source` of `commentLines`, `src/features/item-note/core/item-note.ts:117-148`.
+- Proof: Comments show only when the Item has a `threads` row (`commentsOf`, `src/features/item/core/thread-read.ts`, returns `NO_COMMENTS` without one). `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), the CHECK of `threads` allows only `'x'`, and a foreign key ties that source to the Item's. Migration 0002 (`migrations/0002_one_digest.sql:173`) already copied only X rows. So `source` is always `"x"` here.
+- Keep: `.cm-head` with `AUTHOR_LABEL` for a comment by the author of the post, and `handleOf` for the head of the Item itself.
+- Needs a step first: none
+
+### Y03-3 "was removed" and "from a bot" in the text of a dropped comment
+- Kind: removal
+- What / which older thing it serves: The stub that `Comments.tsx` draws says "This comment was removed, empty, from a bot or only a short agreement." "Removed" and "from a bot" describe Reddit's `[removed]`/`[deleted]` bodies and AutoModerator.
+- Places: shown by `web/src/reader/Comments.tsx:24-26`; the words are in `src/core/contract/reader-text.ts:12` (`STUB_TEXTS.dropped`) and `web/src/reader/reader-text.ts:97` (`ALL_REMOVED`).
+- Proof: A comment is dropped only by `isPlainCodeDrop` (`src/features/source/core/comment-filter.ts:4`, called at `src/features/source/core/thread-parse.ts:50`), which today tests for an empty body or a short agreement. Commit 1a54df54 deleted `BOT_ACCOUNTS`, `DELETED_BODY` and `REMOVED_BODY` from it, and left both texts as they were.
+- Keep: the stub and the state `removed` themselves. An X reply that is empty or only "thanks" still reaches them.
+- Needs a step first: none
+
+### Y03-4 `filter !== "absent"` in `drawsCommentText`
+- Kind: removal
+- What / which older thing it serves: A second check that can never decide anything. It came with #1018 (f3a735e8); no older form is known for it.
+- Places: `web/src/reader/Comments.tsx:173`
+- Proof: `viewOf` gives `absent` only when `received` is 0, and `received` is the number of rows of the kind `comment` (`src/core/contract/comment-view.ts`, `standingOf` and `commentsViewOf`). Then no node of the kind `comment` exists, and `NO_COMMENTS` has no nodes at all. So `nodes.some((node) => node.kind === "comment")` is already false.
+- Needs a step first: none
+
+### Y03-5 The deletion's answer for an Instance without the route
+- Kind: removal
+- What / which older thing it serves: The web app reads a 404 from `POST /api/items/{id}/delete` as `no-route` and shows "other version". It serves a tab that talks to an Instance of another build, without this route.
+- Places: the client of `src/core/compose/guarded-delete.ts`, outside the share: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16` and `:115`, `web/src/store/deletions.ts:65` and `:146`, `web/src/store/library-deletions.ts:32-34`.
+- Proof: Today's route never answers 404. `deleteItemAt` reports a missing Item as `gone`, and `src/features/item/http/guarded-delete-route.ts:80-83` sends that as 200; the other answers are 401, 409 and 412. So only an Instance that lacks the route gives the 404. Afterwards a 404 falls into `default` and becomes `refused`, and the Item stays.
+- Not proven: `deletions.ts:65` uses the same word when the page has no `signIn` or no Instance time yet. Every signed-in session of today carries `signIn`, and `src/http/response-headers.ts:31` sends the time, so I found no way into it, but the two null checks are needed for the types and may have to become `refused`.
+- Needs a step first: none
+
+### Y03-6 `outcome: "deleted" | "gone"` in the answer of a guarded delete
+- Kind: unsure
+- What / which older thing it serves: The route tells apart whether this call deleted the Item or found it gone. No client uses the difference; no older reader is known either.
+- Places: `src/core/compose/guarded-delete.ts:27` and `:49`, `src/core/contract/guarded-delete-contract.ts:28`, `src/features/item/http/guarded-delete-route.ts:80-83`
+- Proof: The only caller, `web/src/store/delete-api.ts:45-48`, parses the body, drops it and returns `gone` for both. Only `test/guarded-delete.test.ts` reads the word. Unsure, because the parse also proves that the 200 came from the Instance and not from something in between, so some body has to stay; only the second value is idle.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/shown-status.ts:42-52`: each combination of status and Digest outcome looks reachable, because an Item also counts as `processing` during `related_pick` and `tidy` while an earlier Digest failure stands. I did not trigger each one.
+- `src/core/jobs/job-outcome.ts:163` (`DeferredOutcome.writes`): empty for the AI kinds, but `x-verify-job.ts` saves its progress through it.
+- `src/core/jobs/job-outcome.ts:170` (`wait` of a deferred `Closing`): the GitHub reader uses it for its shared wait.
+- `src/features/paste/core/links-held.ts:50` (`replaced`): a waiting link that the owner corrects (`replaces` of a save), a current action.
+- `web/src/reader/Comments.tsx:34` (`more`): `moreNode` writes it when X replies are missing from a read.
+- `web/src/reader/Comments.tsx:32` with the reason `not-saved`: an X reply whose parent was not read.
+- `src/core/compose/guarded-delete.ts:67` (`too-early`): refuses a deadline too far ahead, a check and not support for an old client.
+- `patches/drizzle-orm@0.45.4.patch`: made for speed on the pinned version, not for an older one; the branches for Postgres enums and schemas are Drizzle's own.
+- `bot/README.md:9`: tells of a failure of an earlier template, but it is the recorded reason why the template must not carry the skill `threadsift`.
+- `bot/README.md:19` ("never moves back to an older release", the release wake): the normal way the bot updates; roadmap item 3 changes the wake.
+- `bot/README.md:29` (an Instance that starts before the tag is readable waits): the order of a normal release, not one particular build.
+- `test/tidying.test.ts:131` (`create temp table older`): only the name of a helper table for "a new Digest with the same names".
+- `test/check-writes.test.ts`: its `restores`, `generation` and "older holder" cases test general rules on invented tables.
+- `docs/demo-library.md:10` (Reddit: none): a current rule for the seed list.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/targets/worker/network.ts: read
+- ~/.cache/threadsift-compat/src/patches/drizzle-orm@0.45.4.patch: read
+- ~/.cache/threadsift-compat/src/src/core/contract/canonical-number.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/shown-status.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/network-transport.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/caller.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-hidden.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-polling.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Reader.tsx: read
+- ~/.cache/threadsift-compat/src/test/fetchers/private-host.mts: read
+- ~/.cache/threadsift-compat/src/src/core/jobs/job-outcome.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Ghosts.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/jump-to-comments.ts: read
+- ~/.cache/threadsift-compat/src/test/tidying.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/creation-attempt.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Comments.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-media-and-text.json: read
+- ~/.cache/threadsift-compat/src/test/shown-messages.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/status-403.json: read
+- ~/.cache/threadsift-compat/src/src/targets/shared/ports.ts: read
+- ~/.cache/threadsift-compat/src/bot/README.md: read
+- ~/.cache/threadsift-compat/src/test/check-writes.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/links-held.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/words.mts: read
+- ~/.cache/threadsift-compat/src/docs/demo-library.md: read
+- ~/.cache/threadsift-compat/src/src/core/compose/guarded-delete.ts: read

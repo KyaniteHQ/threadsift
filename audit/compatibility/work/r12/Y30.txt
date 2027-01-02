@@ -1,0 +1,95 @@
+# Y30
+
+### Y30-1 Lookup of YouTube Items stored under older addresses
+- Kind: removal, after one small fix in `youtubeAddress` (see Needs a step first)
+- What / which older thing it serves: every save, batch, budget count, page save and `?url=` filter also searches `items.normalized_url` for other YouTube spellings (same path with any query, and `m.youtube.com`), and takes the oldest match. It serves Items that builds before #899 (1 Dec) and before #1424 (29 Dec) stored under such a spelling.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:12-16` `Naming.addresses`/`HeldLink`, `:22` `storedAddressesRead`, `:36` `storedAddresses`, `:47` `matchingAddresses`, `:85` `addressesOf`, `:94` `storedLink`, `:101` `namingOf`, `:130` `firstStored`; callers `src/features/paste/core/links-held.ts:22`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98` and `:242`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Tests: `test/item-list-order.test.ts:122-142` (in this share), `test/kernel-reads.test.ts:236-276`. Doc: `docs/architecture/speed.md:35`.
+- Proof: commit 72853412 gives the reason: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". Today `parseLink` (`src/core/contract/links.ts:198`) makes the key of every new Item, and it folds watch, mobile and youtu.be links to `youtube.com/watch?v=ID`. d912940c (#1400) kept this rest on purpose for "only the spellings a Paste can store", and its test showed the one case: `m.youtube.com/watch?t=1&?v=...` was stored as the mobile address. 8e9fe1cb (#1424) fixed that case in `youtubeAddress` one day later, and the test now expects the normal address.
+- What today's build would still lose: I ran `parseLink` twice over 600,000 made-up YouTube addresses. The second run changed the key only where a broken query leaves two or more question marks in a row, such as `m.youtube.com/watch???v=ID`, which is stored as `watch??v=ID`. Without the lookup and without the fix below, such a link and the clean link become two Items. No other pattern appeared. The rest of `namedItem` (alias branch, lookup by the one address) stays.
+- Needs a step first: (1) make `youtubeAddress` drop repeated leading question marks, so that `parseLink` gives the same result when it runs on its own output. (2) Convert the stored data once: set `normalized_url` of each YouTube Item to `parseLink(normalized_url)`, and merge or delete the duplicates, because the column is unique. Do the same in any Export he wants to restore later: Restore does not compare the key with `parseLink` (`src/features/backup/core/restore-cell-schemas.ts:57` only refuses credentials), so an old key would come back and no link would find it.
+
+### Y30-2 `spellingOf` normalizes the stored key again
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` on the right side of the comparison lets an Item with an older stored key still count as the same link as its `originalUrl`. Plain `normalizedUrl` is enough.
+- Places: `src/core/contract/link-place.ts:14`
+- Proof: 72853412, the commit of Y30-1, changed this line from `=== normalizedUrl` to `=== parseLink(normalizedUrl).normalizedUrl`. A new Item gets its key from `parseLink` of its link, so the plain comparison is true whenever the original link and the key belong together. It is false for a short link that led elsewhere, and then the function falls back to the key as today. This also holds for the broken question-mark links of Y30-1.
+- Needs a step first: the data step of Y30-1.
+
+### Y30-3 `capturesItem` accepts a page for an older stored key
+- Kind: removal
+- What / which older thing it serves: the second half of `identity === key || identity === parseLink(key).normalizedUrl` accepts a captured page whose address normalizes to today's key while the Item still has an older one.
+- Places: `src/features/item/core/captured-page.ts:43`; used by `src/features/backup/core/restore-rules.ts:36` for Export and Restore.
+- Proof: `savePage` takes the key from `storedLink(absoluteUrl)` (`src/features/paste/core/page-save.ts:68`). Without the lookup of Y30-1 that is `parseLink(absoluteUrl)`, the same value as `identity`, so the first half is always true for a page of today's build. The first half stays: it refuses a page that belongs to another Item.
+- Needs a step first: remove Y30-1 together with this one, and do its data step. Otherwise an Export refuses the record of an Item with an old key and a waiting page.
+
+### Y30-4 ESLint wrapper around the lint plugin
+- Kind: removal
+- What / which older thing it serves: `eslintCompatPlugin` adds a `create` method to each rule so that ESLint can run it. No older Threadsift is involved; it is a path for a tool the repository does not use.
+- Places: `tools/checks/lint/index.ts:1` and `:8`
+- Proof: the four rules define `createOnce`. The types of `@oxlint/plugins` say the wrapper is needed only if "you want the rule to work with ESLint too", and that oxlint ignores `create` when `createOnce` is present. The rules run in oxlint, and their tests use the `RuleTester` of `oxlint/plugins-dev` (`test/lint-cases.ts:3`). `definePlugin` of the same package, or the plain object, replaces it. Not run.
+- Needs a step first: none
+
+### Y30-5 `export *` in the write graph
+- Kind: unsure
+- What / which older thing it serves: `moduleOfText` records `export * from`, and `found` follows it through `EVERY_NAME`. No origin in an older version found.
+- Places: `tools/checks/writes/write-graph.ts:87`, `:191-197`, `:366-367`
+- Proof: the graph reads only `src/**/*.ts` (`tools/checks/writes/check-stored-state.ts:26`), and no TypeScript file of the repository holds `export *`. No lint rule that forbids it was found, so the next `export *` would need this branch, or the check would silently miss writes behind it.
+- Needs a step first: none
+
+### Y30-6 Checks for an elapsed clock that runs backwards
+- Kind: unsure
+- What / which older thing it serves: `since < 0` with its error "The elapsed clock went back", and `took < 0`. They look left over from a wall clock.
+- Places: `src/features/backup/core/restore-unit.ts:44` and the first half of the condition in `:51`
+- Proof: both values are differences of `performance.now()` in one process; `deadline.startedAt` comes from it too (`src/core/contract/deadline.ts:7`). The standard defines that clock as never going back. c9f74409 chose it for that reason and added these checks in the same change. Not established: whether the clock of the Cloudflare runtime keeps that promise. The other half, `took >= FENCE_MS`, stays.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/backup/core/restore-unit.ts:53` "The Restore moved on": a Cancel or a second run of the same unit reaches it today.
+- `src/core/contract/digest-failure.ts:17` `interrupted`: a Restore writes it for an Item whose Digest was still open in the Export (`restore-rewrites.ts:55`). The other values also have a writer today.
+- `docs/architecture/security-model.md:23`, a POST also refuses a private address (`grok-bot-ready.ts:26`): Save already applies the same rule, but this is a refusal before a credential is sent, not support for an old row.
+- `src/targets/node/codex-process.ts:16` and `:34`, switched-off Codex features: Codex is installed by the owner and changes on its own; 6a584e54 shows that one offered tool stops every task. I did not check each name against a Codex binary.
+- `src/features/x/core/x-api-map.ts:249` `conversation_id ?? root.id` and the optional metrics: answers of X, an outside service.
+- `src/features/backup/core/export-pages.ts:256` `unfinishedItems`, `pending_page` and `open_work`: work that is open when today's build makes an Export.
+- `src/core/contract/waiting-contract.ts:7-15`: every state has a writer in `open-link.ts`, and the codes are answers to today's web app, bot and Extension.
+- `web/src/bot-setup/BotSetupAddress.tsx:19` `unusable`: an Instance with a private or plain http address reaches it.
+- `test/search-chunks.test.ts:47-68`: today's rules for the folded search text; they refuse a wrong write.
+- `src/core/contract/share-addresses.ts:1-61`: YouTube and Spotify links are typed in these forms today; only `storedAddressPaths` below them is Y30-1.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-pages.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-cut-link.json`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/index.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/digest-placed.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-github-form.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-unit.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/http/daily-copy-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-task.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-list-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupAddress.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/loopback.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/digest-failure.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderContents.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/many-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-detail-wire.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FieldAnnouncer.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/pasted-text-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/library-gallery.css`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-map.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-error.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app.css`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-process.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/reader-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/bookmark-window.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-credits.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/image-rules.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/waiting-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/child-process.case.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-candidates.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/security-model.md`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/write-graph.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiOutcome.tsx`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-steps.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/WaitText.tsx`: read
+- `~/.cache/threadsift-compat/src/test/search-chunks.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/screens-tokens.ts`: read

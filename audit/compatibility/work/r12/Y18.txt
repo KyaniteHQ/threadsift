@@ -1,0 +1,120 @@
+# Share Y18
+
+### Y18-1 `reddit` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The database still accepts a comment row with the source `reddit`. It serves the Reddit comments that builds before `1a54df54` (30 December 2026) read and stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`, hand-written `listed(["reddit", "x"])`); `migrations/0000_library.sql:744`; `test/restore-row-rules.test.ts:40`, which leaves `reddit` out of the tried values, while line 39 tries it for `threads`
+- Proof: The column's own enum is `THREAD_SOURCES = ["x"]` (`src/core/contract/item-contract.ts:14`), and the sister table `threads` already has `source = 'x'` (`thread-tables.ts:33`). The only writer is `commentInsert` (`src/features/item/core/thread-store.ts:104`), which runs in the same batch as the insert into `threads`, so a Reddit source fails there first. `migrations/0002_one_digest.sql:153` deleted the Reddit rows and rebuilt only `threads`. After the removal the CHECK `source = 'x'` still refuses every other value.
+- Needs a step first: every Instance must have run migration 0002. The change belongs in the new baseline, because SQLite changes a CHECK only by rebuilding the table.
+
+### Y18-2 `source = 'x'` conditions on comment rows
+- Kind: removal
+- What / which older thing it serves: Three queries select the X rows from a table that once held Reddit comments too.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` (`storedIds`), `src/features/x/core/x-check-locate.ts:86` (`replies`); also the fixture `test/x-removed-copies.test.ts:414`
+- Proof: Every row that today's build can write has the source `x` (see Y18-1), so the condition is always true. The condition `kind = 'comment'` beside it stays, because `moreNode` still writes `more` rows. The conditions `items.source = 'x'` in `x-check-locate.ts:41,116,131` are a different matter, because Items have five sources.
+- Needs a step first: migration 0002 on every Instance, as in Y18-1. On a database that still holds Reddit comments, the X check would send their ids to X.
+
+### Y18-3 The column `source` in `threads` and `thread_comments`, and the index `items_id_source`
+- Kind: unsure
+- What / which older thing it serves: Commit `4a79c3ab` added the column to tell Reddit threads from X threads. It can now hold only `x`.
+- Places: `src/core/schema/thread-tables.ts:23,29-33,41,59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`); `src/core/contract/item-contract.ts:14-16` (`THREAD_SOURCES`, `ThreadSource`); `src/features/item/core/thread-store.ts:42,52,62,90,108`; `src/features/backup/core/backup-tables.ts:36,41`; `test/table-rows.ts:52,58`
+- Proof: The only reads of the column are the three conditions of Y18-2. The index `items_id_source` is on `(id, source)`, where `id` is already the primary key, and it exists only because the two composite foreign keys need it. One effect remains: CHECK and foreign key together refuse a thread under an Item that is not from X, for example from a forged Export. I did not establish whether that refusal is wanted. Without it, a plain foreign key on `item_id` still deletes the rows with their Item.
+- Needs a step first: it changes the schema and the Export, so it belongs in the new baseline. Take a fresh Export afterwards.
+
+### Y18-4 A failed Restore that still holds the library (`holdsLibrary`)
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore that one build started and another build continues after an update. Each unit after the check phase compares the release again, and the run then ends as `failed` with records already written.
+- Places: in this share `web/src/settings/RestoreBlock.tsx:183-184`. Chain: `src/features/backup/core/restore-check-unit.ts:102-120` (`verifiedRelease`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/core/contract/restore-contract.ts:269`, `src/features/backup/core/restore-state.ts:176`, `src/core/library-hold/restore-hold.ts:20` (the branch `failed` and `wrote = 1`), `web/src/settings/restore-text.ts` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `src/features/backup/http/restore-route-text.ts:71,73`, `src/http/openapi.ts:96`, `docs/architecture/export-backup-and-restore.md` (“checks this again before each unit”), `test/restore-holding.test.ts`, `test/restore-object-recovery.test.ts:69-82`, `test/restore-steps.test.ts:99-108`
+- Proof: `refusedUnit` has two callers. `checkUnit` runs only in the phase `check`, before anything is written. `verifiedRelease` passes on only `other-release` and `other-build`, and throws every other error, which leads to `paused`. The same zip passed both comparisons in the check phase, so they can fail later only when the migration or the build changed during the run. The tests reach this only by inserting a row into `d1_migrations`. Commit `5de583c0` names the case: “a Restore that a newer migration ended”. The comparison in the check phase stays and still refuses a zip of another build.
+- What he loses: an update in the middle of a Restore is no longer caught by the Restore itself. Migrations that change library rows already refuse an unfinished Restore through `guards` (for example `migrations/0008_highlight_note.sql:1`).
+- Limits: `afterRelease` must still open the zip and pass on `Release`, which the tables, files and finish phases use. The column `wrote` stays, because cancel uses it (`restore-lifecycle.ts:177,186`).
+- Needs a step first: finish or cancel every Restore before the update, also one that is `failed` and still holds the library.
+
+### Y18-5 Agent tokens with “unreadable” scopes
+- Kind: removal
+- What / which older thing it serves: A token whose stored scopes this build does not know, such as the removed scope `reddit` or a scope of a later build. The list shows `{"kind":"unreadable"}` and the web app tells the owner to revoke the token.
+- Places: in this share the words in `src/features/access/http/access-contract.ts:204`. Chain: `src/core/contract/agent-token-contract.ts:11-18` (the union in `TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/features/access/core/tokens.ts:54`, `web/src/settings/TokenRow.tsx:248-249`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:200-201` (`scopesNone`), `test/token-scopes.test.ts:255-285`
+- Proof: `createToken` is the only code that writes `scopes`, always from a list with known values (`tokens.ts:94`). No Restore brings tokens back. The test has to write the bad value with SQL. Commit `1a54df54` says that a token with the scope `reddit` “stops working”, which is the real case. The refusal stays: `scopesOf` still parses the value, and a token it cannot read gets no scope (`tokens.ts:222`), so each call answers 403.
+- Limits: the list still needs an answer for a value it cannot parse. An empty list of scopes does that.
+- Needs a step first: open the token list in Settings and revoke each token that shows “This token has no access because its scopes can’t be read”.
+
+### Y18-6 `content_scripts` in the Extension's access check
+- Kind: removal
+- What / which older thing it serves: `requiredOrigins` also collects the sites of content scripts that the manifest declares. Nothing declares any.
+- Places: `extension/lib/access.ts:14` (schema field), `:18` and `:22` (`scripts`)
+- Proof: The manifest in `extension/wxt.config.ts:47-53` has no content scripts, and `extension/entrypoints/` holds only `background.ts`, `capture.ts`, `options` and `popup`. No file uses `defineContentScript` or `registerContentScripts`; the last ones went with the reading of reddit.com in `1a54df54`. So the field is always absent.
+- Needs a step first: none
+
+### Y18-7 `host_permissions` in the Extension's access check
+- Kind: unsure
+- What / which older thing it serves: `requiredOrigins` keeps the sites that the manifest requires. The shipped manifest requires none, only `optional_host_permissions`.
+- Places: `extension/lib/access.ts:13,17-23,48,51`
+- Proof: `extension/wxt.config.ts:51` is the only host entry, so the set is empty in every shipped build. One tool does need it: `tools/extension-chrome-save.ts:52` writes `host_permissions` into a test copy of the manifest, and without this code the Extension would try to remove access that the browser does not let it remove. I did not run that tool without it. With Y18-6 and this one gone, `ManifestSchema` and `requiredOrigins` go as a whole.
+- Needs a step first: none
+
+### Y18-8 Access clean-up when the Extension is installed or updated
+- Kind: unsure
+- What / which older thing it serves: On `onInstalled` the Extension gives back sites it no longer needs. After an update this returns the reddit.com access that an older Extension had asked for.
+- Places: `extension/entrypoints/background.ts:14-16` (outside this share), calling `reconcileAccess` in `extension/lib/access.ts:61`
+- Proof: Commit `1a54df54` says the Extension “gives back what it holds when it updates”. The listener is older, though: `12ade1e9` added it together with `onStartup` for a Save that was cut short. `onStartup` covers that case at the next browser start, and a first install holds no access yet. What today's build would lose is only an earlier clean-up when the Extension or the browser updates. The function itself stays, because `changeSettings` needs it after a change of address.
+- Needs a step first: update the installed Extension once to a build of today, and check in the browser that it no longer holds reddit.com.
+
+### Y18-9 Parameter `taken` of `anchoredOutcome`
+- Kind: removal
+- What / which older thing it serves: An optional snapshot that no product code passes. I found no older build behind it; it is dead.
+- Places: `src/features/item/core/highlight-publish.ts:34,42`; the only caller that passes it is `test/item-writers-neighbour.test.ts:69-74`
+- Proof: The one product caller, `restoredHighlightsAnchored` (`src/features/item/core/highlight-restored.ts:62`), passes three arguments, so the snapshot is always read fresh. The same parameter of `anchoredOnKeptComments` (line 51) and of `anchoredOutcomeAt` is in use, through `digest-publish.ts:90`, and stays.
+- Needs a step first: none. The test has to store its Highlights, or call `anchoredOutcomeAt`.
+
+## Looked old but stays
+- `src/features/x/core/x-passage.ts:54,69,121,127` (answers `null` when the stored places do not fit the text): it refuses inconsistent data, and the caller then reads the Item again (`x-passage-withdraw.ts:37`).
+- `src/core/schema/thread-tables.ts:25` (`threads.reported`): X gives the number of replies (`x-thread.ts:151`), and the count of comments shows it.
+- `src/core/schema/thread-tables.ts:47` (kind `more`): `threadNodesOf` still writes it for an X thread with missing replies.
+- `src/core/schema/thread-tables.ts:50` (`score`): holds the likes of an X reply and orders the comments (`thread-selection.ts:71`).
+- `src/core/schema/thread-tables.ts:24,42` (`generation`): the comments of the published Digest stay readable while a newer read waits for its Digest.
+- `src/core/schema/thread-tables.ts:102` (index `x_authors_picture`): serves the foreign key to `media` with `set null`.
+- `src/core/schema/x-verification-tables.ts:10` (`revision`): guards a late answer of today's own check.
+- `src/core/contract/addresses.ts:13,26-40,102,117`: address forms that outside servers and DNS still give.
+- `src/features/access/http/access-contract.ts:191` (`dailyBudget` may be left out): the web app always sends it, but the OpenAPI contract documents the default, and the bot's token uses the same default inside `createToken`.
+- `src/core/contract/access-wire.ts:43` (`revokeTokens` may be left out): as above, a documented default, not an older client.
+- `web/src/kit/CopyableSecret.tsx:42,45,57` (`reveal-row`, `reveal-value`, `btn`): used outside Settings, on the reset page.
+- `web/src/library/waiting-text.ts:47` (`lastTriedAt` is null): a link that was never opened, state `unopened`.
+- `web/src/settings/RestoreBlock.tsx:64` (`restored["items"] ?? 0`): the counts hold only tables that were written.
+- `web/src/settings/RestoreBlock.tsx:126` (`resumable`): an uploaded part can be missing within one build.
+- `test/item-files.test.ts:57` (`image/jpg`): pages still send this wrong type; `image-type.ts:22` accepts it.
+- `src/core/jobs/job-retry.ts:3-7`: the delays when Topics and Tags change while a Digest is being made.
+- `extension/lib/save-port.ts:65-70`: the popup can close during a save, so the badge shows the result.
+- `.claude/skills/ub-mode/SKILL.md:108-123` (“crapper”, “dryer”, “mutator”): names tools that are not in the repository, but this is copied general advice and serves no older build.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/item-files.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/source-writes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage.ts`: read
+- `~/.cache/threadsift-compat/src/test/waiting-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/list-state.ts`: read
+- `~/.cache/threadsift-compat/src/.dev.vars.example`: read
+- `~/.cache/threadsift-compat/src/test/node-job-loop.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/highlight-anchor.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-row.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlight-publish.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/QuoteText.tsx`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/ub-mode/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/x-verification-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/CopyableSecret.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-part-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/catalog-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/StylePictures.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/addresses.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/save-port.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightEntry.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/RestoreBlock.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-retry.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/page-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/thread-tables.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/access/http/access-contract.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/access.ts`: read
+- `~/.cache/threadsift-compat/src/test/restoring-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/waiting-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/deadline.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/GrokBotSection.tsx`: read

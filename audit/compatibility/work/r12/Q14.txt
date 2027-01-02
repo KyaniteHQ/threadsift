@@ -1,0 +1,153 @@
+# Q14: dead second paths
+
+Paths are relative to the `src` checkout at `d87f10a4`. No test, build or database was run. Every proof is from reading, searches and read-only scripts.
+
+### Q14-1 Old spellings of YouTube addresses
+- Kind: removal
+- What / which older thing it serves: The lookup of an Item also tries the addresses that older builds stored before YouTube addresses got one normalized form. It serves Items saved before 2026-12-01.
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22` `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `addresses` of `Naming`, `firstStored`; callers in `links-held.ts`, `page-save.ts`, `save-link.ts`, `agent-token-budget.ts`, `item-filters.ts`
+- Proof: Commit 72853412 (#899) added it together with `youtubeAddress`; its text says that Paste looks for the oldest Item "whose stored spelling normalizes to that address". Today `parseLink` (`src/core/contract/links.ts:225`) normalizes each address before it is stored, and a second pass over 11 sample addresses changed none of them. So in a library of today's build the stored key always equals the looked-up key, and equality on `items.normalized_url` is enough.
+- Needs a step first: Rewrite `normalized_url` of his older YouTube Items with today's `parseLink` and merge or delete the duplicates this shows. Otherwise a second Paste of such a link makes a second Item. An Export of the same build made before that step brings the old spellings back.
+
+### Q14-2 Agent token with unreadable scopes
+- Kind: removal
+- What / which older thing it serves: A third state of a token's scopes, with its own wire type and text, for a stored scope list that today's `SCOPES` does not accept.
+- Places: `src/core/contract/agent-token-contract.ts:11` `TokenScopesSchema`, `UNREADABLE_SCOPES`; `src/features/access/core/tokens.ts:43` `scopesOf`, `:54`, `:222`; `src/core/contract/access-wire.ts:102` `TokenSchema` beside `CreatedTokenSchema`; `src/features/access/http/access-contract.ts:204`; `web/src/settings/TokenRow.tsx:248`; `web/src/settings/token-marks.ts:11`; `web/src/base/access-text.ts:200` `scopesNone`; `test/token-scopes.test.ts:255`
+- Proof: The only insert into `agent_tokens` is `createToken` (`src/features/access/core/tokens.ts:89`), which stores the JSON of scopes the route has checked. No Export holds the table. Only a build with other scope names, or a hand edit, can leave such a list. After the removal a list that does not parse must still give no access: the strict parse throws and the call is refused.
+- Needs a step first: Check that each of his tokens lists scopes in Settings; revoke and recreate any that shows the "can't be read" text.
+
+### Q14-3 Look value that is no longer an option
+- Kind: removal
+- What / which older thing it serves: A stored look value outside today's options becomes the default, or is skipped one key at a time. It serves values of removed Styles, such as Ink and Reading room (f2110d1e).
+- Places: `src/core/contract/look-contract.ts:55` `storedLook` (`parsed.success ? ... : LOOK_SETTINGS[key].default`), called in `src/features/access/core/instance-look.ts:12`; for the copy in the browser `web/src/look/look-storage.ts:24` `cachedValues` and `design/system/settings.ts:40` `withKnown`
+- Proof: Both look routes check the body with the strict `LookValuesSchema` (`src/features/access/http/look-routes.ts:29`, `:38`), and `writeLook` and `initializedLook` are the only writers of `instance_look`. So today's build cannot store another value. A missing key must still fall back to the default. In the browser the parse must stay too, because the text in localStorage can be anything; only keeping the good keys beside a bad one goes, and a bad text then counts as no stored look.
+- Needs a step first: Choose Style, Theme, images and width once in Settings, or delete rows of `instance_look` with other values.
+
+### Q14-4 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading progress that #1440 removed. The column is always null.
+- Places: `src/core/schema/item-tables.ts:19`, `:30`, `:54`, `:65` (`items_reading_progress_check`, `items_read_at_end_check`, `READING_PROGRESS_MAX`); `migrations/0000_library.sql:48`, `:55`; `migrations/0002_one_digest.sql:210`; `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `tools/checks/writes/derived-rows.ts:320`; `test/restore-row-rules.test.ts:28`; `test/one-digest-migration.test.ts:22`; `docs/architecture/database-and-search.md:38`
+- Proof: No product code reads or writes it; the searches for both spellings find only the places above. The repository says so itself: `test/restore-row-rules.test.ts:28` has "no code writes the column and no Export holds it".
+- Needs a step first: His `items` table has the column inside a table CHECK, and the docs forbid a rebuild of `items`. So it goes only when he starts from a new baseline database and brings the library over.
+
+### Q14-5 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The value for Digests that existed before migration 0002 added the column.
+- Places: `src/core/schema/digest-tables.ts:38`; `migrations/0002_one_digest.sql:206`
+- Proof: The only insert besides Restore is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`); its one caller `src/features/digest/core/digest-writes.ts:22` always has `fromComments`. Restore selects every column by name (`src/features/backup/core/restore-rows.ts`, `selected`). Without the default a writer that forgets the column is refused by NOT NULL.
+- Needs a step first: none for new databases; in his database the default goes with the new baseline of Q14-4.
+
+### Q14-6 `reddit` in the source CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Comments of Reddit threads, which builds before #1438 stored.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `migrations/0000_library.sql:744`
+- Proof: `THREAD_SOURCES` is `["x"]` and types the column. The parent table already allows only `x` (`src/core/schema/thread-tables.ts:33`, `migrations/0002_one_digest.sql:170`). After the removal the CHECK refuses a Reddit comment.
+- Needs a step first: Confirm that `select count(*) from thread_comments where source = 'reddit'` is 0. The narrower CHECK then comes with the new baseline of Q14-4.
+
+### Q14-7 Three old API addresses of the bot
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics`, which the installed bot script still calls instead of `/api/v1`.
+- Places: `src/http/app.ts:15` `BOT_ADDRESSES`, `:19` `servedPath`, `getPath` in `createApp`; `AGENTS.md:46`; `bot/scripts/threadsift.sh:31`; `roadmap.md:27`
+- Proof: `AGENTS.md` names it as the one exception, and roadmap item 3 plans the removal. Every address in the map has its `/api/v1` twin. After the removal the old addresses answer 404.
+- Needs a step first: Release the bot script with the `/api/v1` addresses and update the installed bot.
+
+### Q14-8 A Daily copy of an earlier build does not count
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the migration and the record layout, so that the copy of an earlier build is not taken for today's copy.
+- Places: `src/features/backup/core/daily-copy-rules.ts:16` `currentLayout`, `:35`; `src/features/backup/core/daily-copy.ts:75` in `dueCondition`, `:80`; `docs/architecture/export-backup-and-restore.md:26`
+- Proof: On one build the hash never changes, so the comparison can only differ for a row another build wrote. The column has a second, current use that stays: `copiesNoLongerCurrent` sets it to `''` when a Restore starts (`src/core/export-runs/export-state.ts:112`, read at `src/features/backup/core/daily-copy-status.ts:44`). He loses this: a Restore takes only a zip of the same layout, so after an update that changes the layout he can be up to a day without a copy the new build can restore.
+- Needs a step first: none
+
+### Q14-9 Direct dependencies `turndown` and `@mixmark-io/domino`
+- Kind: removal
+- What / which older thing it serves: The bundler aliases of the earlier Worker build, which had to resolve both packages from the project root.
+- Places: `package.json:36`, `:51`; the sentence in `docs/architecture/fetchers.md:21`
+- Proof: 3e2dc7b1 (#1219) replaced that build with the Cloudflare Vite plugin. No file imports either package and no config names them. `defuddle` 0.19.13 lists `turndown` in its own `optionalDependencies`, and `turndown` brings `domino`. Not proven: that an article still becomes Markdown in the Worker without the two lines. Build the Worker and run its article test once when removing them.
+- Needs a step first: none
+
+### Q14-10 Three exported types nobody uses
+- Kind: removal
+- What / which older thing it serves: Leftover type names; no link to an older build is known.
+- Places: `src/core/contract/item-route-wire.ts:52` `ItemList`; `src/core/contract/import-contract.ts:72` `ImportState`; `src/core/contract/highlights-page-wire.ts:29` `HighlightsPage`
+- Proof: Each name occurs once in product code, tools and tests. `HighlightsPage` in `web/src` is the component of the same name, not this type.
+- Needs a step first: none
+
+### Q14-11 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: The import text box of an earlier page; #1443 (623d12bd) removed its last user.
+- Places: `web/src/frame/page-parts.css:57`, `:70`
+- Proof: These two selectors are the only places in the repository with the name. No component, HTML file or string sets the class.
+- Needs a step first: none
+
+### Q14-12 CSS token `--highlight-flash`
+- Kind: removal
+- What / which older thing it serves: The flash color of a Highlight; #1416 removed its last reader.
+- Places: `design/system/styles/desk.css:24`, `field.css:23`, `gallery.css:23`, `marker.css:24`
+- Proof: The four definitions are the only places in the repository with the name; no `var()` and no script reads it.
+- Needs a step first: none
+
+### Q14-13 Thirty theme names without a utility class
+- Kind: removal, my choice
+- What / which older thing it serves: Names in the Tailwind theme that no class uses. They are a ready vocabulary, not support for an older build.
+- Places: `design/system/theme.css:2` onwards: `--color-` acc, ok, highlight, topic; `--font-` brand, read, quote, day, points; `--text-` title, display, brand, page, day, quote, points; `--leading-` display, title, read, code; `--tracking-` brand, display, title, day, quote; `--container-` pop, help; `--radius-card`; `--shadow-` card, pic
+- Proof: `app.css` lets Tailwind read only the `.tsx` files of `web/src` and `base/float.ts`. A search for each name with its utility prefixes finds no class there and no `@apply`. The theme is `inline reference`, so the names write no CSS of their own. The tokens behind them, such as `--acc`, are in use and stay. He loses only that a class such as `text-title` would work at once when a page needs it.
+- Needs a step first: none
+
+### Q14-14 Two `-webkit-mask-image` lines
+- Kind: removal
+- What / which older thing it serves: Chrome and Edge before 120, and Safari before 15.4.
+- Places: `web/src/reader/post-text.css:145`; `web/src/reader/reader.css:568`
+- Proof: Each stands directly before the same `mask-image`. The installed `@mdn/browser-compat-data` 8.1.10 gives the unprefixed property from Chrome 120 (2023-12-05), Safari 15.4 and Firefox 53. Thirty months after the last of them is June 2026, so the property is Baseline Widely available.
+- Needs a step first: none
+
+### Q14-15 Check for the Web Locks API
+- Kind: removal
+- What / which older thing it serves: Browsers without `navigator.locks`. Chrome 69, Firefox 96 and Safari 15.4 have it, so it is Baseline Widely available.
+- Places: `web/src/data/entered-library.ts:41`; `web/src/look/look-queue.ts:212` with the `serialQueue` in `oneAtATime`
+- Proof: Inside the browser target only a page over plain HTTP on another machine's address lacks the API. The session cookie is `secure` (`src/http/session-cookie.ts:13`), so nobody can stay signed in there; `https` and `127.0.0.1` have the API. In `entered-library.ts` the `catch` below already takes the same way. In `look-queue.ts` a missing API would make the look queue fail on such a page, which matters only for a demo Instance served over plain HTTP. `serialQueue` itself stays; `web/src/reader/Highlights.tsx:178` uses it.
+- Needs a step first: none
+
+### Q14-16 Check for `browser.webRequest` in the Extension
+- Kind: removal
+- What / which older thing it serves: An installation without the permission. The first text of #822 describes `webRequest` as optional.
+- Places: `extension/lib/instance-call.ts:105`
+- Proof: The manifest asks for `webRequest` as a required permission (`extension/wxt.config.ts:50`; `docs/architecture/extension-and-threadsift-bot.md:10` calls it fixed), so the browser always gives the API. `NO_WATCH` stays, because the `catch` at `:124` returns it when a listener cannot be added.
+- Needs a step first: none
+
+### Q14-17 Conditions the types already exclude
+- Kind: removal
+- What / which older thing it serves: Small checks for null where the type has no null; no link to an older build is known.
+- Places: `src/features/x/core/x-passage-writes.ts:46` `route !== null`; `src/http/served-document.ts:108` `methods?.`; `web/src/reader/highlight-marks.ts:104` the second `siblings[at]?.`; `tools/checks/lint/listed-file-deletes.ts:44` `parent !== null`, `:74` `declared.parent?.`
+- Proof: oxlint's `no-unnecessary-condition` reports each one, and reading confirms it. `fileRouteOf` returns a string or throws (`src/core/contract/file-keys.ts:259`); the line before in `highlight-marks.ts` has already found the sibling. The other three rest on the declared types of the OpenAPI document and the lint syntax tree.
+- Needs a step first: none
+
+### Q14-18 Parameters that no caller sets, or that every caller sets
+- Kind: removal
+- What / which older thing it serves: Optional parameters and defaults without a use in the product; no link to an older build is known.
+- Places: never set: `rule` of `selectItems` (`src/features/item/core/item-selection.ts:58`), `itemId` of `hasOpenJob` (`src/core/jobs/job-rows.ts:50`). Always set, so the default or the `?` is dead: `rule` of `publishedGeneration` (`src/features/item/core/thread-generation.ts:10`) and `keptByDigest` (`src/features/item/core/thread-store.ts:26`); `grammar` of `bearerOf` (`src/features/access/core/bearer.ts:30`); `quotes` and `headPicture` of `markPlugins` (`web/src/reader/highlight-marks.ts:174`). Left out only by tests: `claim` of `sentAiTask` and `credentialRenewed` (`src/core/ai-tasks/ai-task-lifecycle.ts:96`, `:103`), `passages` of `repliesStored` (`src/features/item/core/withdrawal-read.ts:193`)
+- Proof: A script compared the number of arguments at each call, and I read the calls of every name listed. The three used only by tests need a small change in `test/ai-task-lifecycle.test.ts:322`, `:328` and `test/item-reads-neighbour.test.ts:114`.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/digest-schema.ts:9` 12 points of 1200 characters, against 5 in a stored Digest: the limit for a Digest the bot sends, which `fittedDigest` shortens. #1441 wants longer lists accepted. The Restore cell of `digests` shares the schema and is only wider than needed.
+- `src/features/source/core/thread-rows.ts:16` comment kind `more`: today's X threads write it when replies are missing.
+- `extension/lib/credentials.ts:30` `setAccessLevel`: Firefox still lacks it.
+- `-webkit-line-clamp` with `-webkit-box`, `-webkit-box-decoration-break`, and the `@supports` rules for `text-box`, `position-area` and `field-sizing`: the plain forms are missing or too new in the browser target.
+- `src/targets/node/claude-code.ts:48` `supportsSonnet56` and the fixed `DOCUMENTED_MODELS`: Claude Code is a program the owner installs and updates himself, so its version is not tied to the build.
+- `src/targets/node/http-server.ts:22` `closeAllConnections`: narrows the type of the server and fails loudly.
+- `x-check-slice.ts:37` `endedAt ?? 0`, `daily-copy-status.ts:56` `finishedAt ?? createdAt`, `sessionIdOf(c) ?? ""`, and `and(...) ?? sql`: a CHECK or the code around excludes the second value, but the type does not. Removal would need a cast.
+- `tools/check-worker-build.ts:28` `run.stdout ?? ""`: `spawnSync` gives null when the program does not start, although the type says otherwise.
+- `save-port.ts:46`, `:55`, `:68`, `fetch-guard.ts:153`, `plan-source.ts:178`, `open-link.ts:191`, `page-reader.ts:88`, `reset-retry.ts:52`: the linter calls them constant, but the value changes during an await or in a callback.
+- `src/core/schema/guard-tables.ts:8` the missing 1 in `REFUSED_AS`: 1 is the value of a guard that holds.
+- `THREADSIFT_X_API_ORIGIN` (`src/targets/shared/settings.ts:13`): only tests set it, and they need it to replace the X API.
+- `change-trigger.ts`, `library-change-triggers.ts`, `item-revision-triggers.ts`, `codex-check.ts`, `ui-notes.tsx`: the product never loads them, but tools, tests or a documented command by hand do.
+- The other column defaults: an insert, a trigger or a migration leaves each column out.
+- All overrides in `pnpm-workspace.yaml`: each still names a version in the lockfile.
+
+## Covered
+- Complete lists, each settled: exports without a user and modules the product does not load (`src`, `web/src`, `extension`; for `tools` only the names); dependencies; the 15 findings of oxlint's unreachable and unnecessary-condition rules; CSS classes, custom properties, keyframes and attribute values of all 36 CSS files; names in the Tailwind theme; words used once in the text files; schema columns without a reader; column defaults against their inserts; `instanceof` checks against what is thrown; environment variables; package overrides and scripts; optional parameters against their calls.
+- Looked through as lists, with the code opened only where a line looked suspicious: every `??` in `src`, `web/src` and `extension`, every `.default`, `.optional` and `.catch` of a schema, every feature check in the browser code. The `catch` blocks I checked only through the error classes, so a `catch` around code that cannot throw may be missed.
+- Read in full: the schema and contract folders, except text projection, case folding and the GitHub owner names. About a quarter of the rest of `src/core` was read. The other folders of `src`, and `web/src` and `extension`, were not read line by line.
+- Enum values were checked for a producer by name; values built in SQL text were followed by hand.
+- Partial: `tools`, `test`, `smoke`, the bot script, workflows and docs, only through the lists above. The argument count does not see functions passed as values, arrow functions or object options.
+- Failed: a request for public browser data was refused, so Q14-14 and Q14-15 rest on the compat data installed in `node_modules`.

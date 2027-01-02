@@ -1,0 +1,49 @@
+New removals: 1, new places or corrections: 1, new unsure: 0, new stays: 0
+
+## Covered
+- H12-30 -> R1-T26-1 (stays: the pinned `cf` 1.4.0 writes `.wrangler/tmp/startup-profile-…` when Cloudflare refuses a slow start; the find did not check whether `cf` writes there)
+- H12-32 -> T22-4 (delete now; it already gives the new text for `web/src/base/routing.ts:39-41` and `:44`, and for the places that depend on it)
+- Q10-16 -> T26-3 with its change in k9 (the test at `test/cloudflare-config.test.ts:64-79` is listed there as `:64-70` and `:73-74`; the rest of the live demo test stays)
+- Q2-2 -> T26-1 (`partsOf` is listed there line by line, `:38` and `:40`)
+- Q2-20 -> T10-17 (`finishedAt ?? createdAt`: stays, tidying only) and T07-4 (the `migration` that may be null: `export-format.ts:37`, `:200`, `restore-check.ts:52`)
+- Y24-1 -> T26-3 with its change in k9
+- Y46-7 -> T26-7 (delete now). The find is unsure only because a person could start the task by hand; `container:build` builds the same image through the same script
+- Y48-5 -> R1-T26-1 (stays; the find looked only for text and missed the startup profile)
+- Y50-10 -> R1-T26-1 (stays; the same)
+
+## Changes to known entries
+
+### CHANGE R2-T26-1
+- From: Y24-6
+- Add places: `src/features/backup/core/restore-records.ts:58-61` (`opened`): replace the four lines by `const file = firstRecordFile(release, ({ position }) => position >= from);`. Only `held.size > 0` goes away.
+- Correct: the entry says that two conditions in Restore exist only to step over empty files. There are three: `entry.size === 0 ||` (`src/features/backup/core/restore-check.ts:136`), `holdsRows` (`src/features/backup/core/restore-record-entries.ts:23`) and `held.size > 0` (`src/features/backup/core/restore-records.ts:60`). By the entry as it stands, the third stays behind without any file of a new Export to step over.
+- Proof: once the entry is done, `recordEntries` alone makes the record files, and it makes none without lines. So no new Export holds an empty one. An existing backup of today's build, or a foreign zip, can still list empty files. Without the condition `opened` opens such a file, `tablesUnit` finds no line in it and writes no record, and the next step goes on to the next file. The price is one short extra step for each empty file.
+- Tried, in a copy with all edits of R2-T26-1 and this one: a zip whose manifest lists an empty file for each of its 13 empty tables restored to `done`, with every record and nothing dropped. The same zip also restored with the edits of R2-T26-1 alone. The typecheck of the main project, oxlint on `src/features/backup`, and all `test/export*.test.ts`, `test/daily-copy*.test.ts` and `test/restore-*.test.ts` passed, among them `test/restore-worker.test.ts` (D1 and R2). The typecheck of the Extension was not run.
+- The rest of the verdict stays ("my choice, delete now"). Y24-6 was unsure and brings no current reader of the empty files. Its step "finish a running Export and Restore, take a new Export" is not needed for the backups, because those with empty files still restore. An Export or a Restore that is running during the update itself was not tried; let it end first.
+
+## New entries
+
+### R11-T26-1 The ESLint wrapper around the repository's own lint rules
+- Class: B
+- Verdict: delete now
+- Merged from: Y30-4
+- What it is, and which older thing it serves: `eslintCompatPlugin` gives each of the four own lint rules a second entry point, `create`, so that ESLint could run them. The repository runs them only with oxlint, which ignores `create` when a rule has `createOnce`. No older version is behind it.
+- Places:
+  - `tools/checks/lint/index.ts:1-2` (import of `eslintCompatPlugin`, and the blank line after it): delete
+  - `tools/checks/lint/index.ts:8` (`export default eslintCompatPlugin({`): `export default {`
+  - `tools/checks/lint/index.ts:16` (`});`): `};`
+- Proof:
+  - All four rules define `createOnce`. The types of `@oxlint/plugins` 1.100.0 say: "If `createOnce` method is present, `create` is ignored", and that the wrapper is for a rule that should "work with ESLint too". The code of oxlint agrees: it takes `createOnce` whenever the rule has it (`node_modules/oxlint/dist/lint.js:15125-15126`).
+  - The wrapper only adds `create` to the rules and returns the same object (`node_modules/@oxlint/plugins/index.js`, `eslintCompatPlugin`).
+  - The only user of the file is `oxlint.config.ts:64` (`jsPlugins`). A search for `eslintCompat` finds only the lines above, and no package script or ESLint configuration runs ESLint. ESLint is in `pnpm-lock.yaml` only as a dependency of other packages.
+  - It came with the first lint setup, fd7ca2b5 (2026-11-04). 5a4f4fcb (#1430, 2026-12-29) moved it to this file.
+- What you tried to save it:
+  - The rules could stop firing: in a copy, a file with `db.insert(items)` gave exactly the same report with and without the wrapper, including the messages of `no-item-insert` and of the rule for table owners.
+  - The rule tests could need it: they import the rules directly and use `RuleTester` from `oxlint/plugins-dev` (`test/lint-cases.ts:3`).
+  - The type check of the plugin object: `defineRule` still checks each rule, and no cast or looser type is needed.
+  - The wrapper's check that the plugin is an object with rules: the object is written out in the same file.
+- Must keep working, and how to check it: the four rules. `@oxlint/plugins` stays in `package.json:67`, because the rules import `defineRule` and types from it. With the change, oxlint on the whole repository reported nothing, and oxfmt, the typecheck of the main project, `test/guard-lint.test.ts` and `test/state-owner-lint.test.ts` passed.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2, and parts of 2 more
+

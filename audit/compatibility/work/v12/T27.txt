@@ -1,0 +1,40 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 2
+
+Checked against the code at d87f10a4. The two new entries were tested in throwaway copies. They are deleted except for `.mcp.json` and `.vscode/` in `exp/` and `exp2/`, which the sandbox holds open.
+
+## Covered
+- Y08-5 -> T27-1 (all places and the same step first)
+- Y47-1 -> T27-1 (all places and the same step first)
+
+The comment above both finds names `vite.web.config.ts:1-2` and `:3` as outside every entry. Those are misread: the finds mean `.gitignore:1-2` and `.dockerignore:3`, which T27-1 lists.
+
+## Changes to known entries
+
+None.
+
+## New entries
+
+### R11-T27-1 `export * from` in the graph of writes of `check:stored-state`
+- Class: none (reads an ordinary way to write new code)
+- Verdict: stays
+- Merged from: Y30-5
+- What it is, and which older thing it serves: the graph follows a name through `export * from "./x.ts"`. No file under `src` has that form today. No older version is behind it: 15868267 (#1384, 2026-12-28) brought it in with the check, and `src` held no `export *` then either.
+- Places: `tools/checks/writes/write-graph.ts:87` (`EVERY_NAME`), `:191-197` (`moduleOfText`), `:366-367` (`found`): keep
+- Proof: the check exists to refuse unsafe new code, and nothing refuses this form: oxlint with the repository's settings accepts a new file `src/core/kernel/all-of-it.ts` that holds only `export * from "./sql-expressions.ts";`. The concrete case, tested with `writeGraph` on three small files: a table in `t.ts`, `export * from "./t.ts"` in `all.ts`, and a function that imports the table from `all.ts` and updates it. Today the graph lists the update with its table and column. Without `:191-197` it lists no write at all, so a write that leaves stored state stale would pass silently. The same reason kept T27-9. R2-T10-6 (writes in raw SQL) is different: the code it was written for is gone, and a lint rule still refuses most such writes.
+- What you tried to save it: not needed, the example is the case. `check:stored-state` on today's sources passes with and without the branch.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0
+
+### R11-T27-2 The word `holder` among the parts of a claim in `check:writes`
+- Class: none (a name that new code can use for a claim)
+- Verdict: stays
+- Merged from: Y53-8
+- What it is, and which older thing it serves: `check:writes` refuses a write whose function was handed a claim and does not ask for it. `CLAIM_PART` lists the field names that count as asking. No claim of today has a field `holder`.
+- Places: `tools/checks/writes/claim-findings.ts:15` (`CLAIM_PART`): keep
+- Proof: the word does work on new code. I added this accepted example to `test/check-writes.test.ts`: a function with the parameter `lease: LookLease` deletes a row where `looks.seen` equals `lease.holder`. With the word the test passes (116 of 116). Without it the check refuses this correct write with "this function is handed a claim or a session, and its write asks nobody". No removed feature is behind it: the Topic leases did have a field `holder`, but 6111c109 (#531, 2026-11-17) deleted them, and 4f09c6d6 (#1391, 2026-12-28) wrote the check six weeks later, when no claim in `src` had such a field.
+- What you tried to save it: not needed, the example is the case. `check:writes` on today's sources passes with and without the word. Removing it would take one word and no code, as with R9-T08-2.
+- Must keep working, and how to check it: nothing changes.
+- Step first: none
+- Rough lines that go: 0
+

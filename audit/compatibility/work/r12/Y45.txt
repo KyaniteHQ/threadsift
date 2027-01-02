@@ -1,0 +1,104 @@
+# Y45
+
+### Y45-1 Kind `tidy` renamed to `proposals` for the installed bot
+- Kind: removal
+- What / which older thing it serves: The webhook body does not send the task's own kind but `kindForBot(task.kind)`, which turns `tidy` into `proposals`. Only the owner's installed bot skill needs this, because it refuses a kind it does not know.
+- Places: `src/features/ai/core/bot-task-send.ts:10` (import), `:62` (`kind: kindForBot(task.kind)`); outside the share `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:7,38`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61` (kind list), `roadmap.md:27`
+- Proof: `tidy` is the only kind that it changes. Proposals were removed in f83b25e0 and Tidying came in d33f7b97, so no job of this build is called `proposals`. The doc line gives the installed skill as the only reason. Afterwards both places send `task.kind`.
+- Needs a step first: teach the skill the kind `tidy`, release it and update the owner's Bot; let open Tidying tasks end or stop the Instance during the change.
+
+### Y45-2 A Digest "by the old rules" is accepted and trimmed
+- Kind: removal
+- What / which older thing it serves: A supplied Digest may hold 12 Key points of 1200 characters, although the form is at most 5 points of 200. The wide limits are for callers that still write the form before 71e9f1fc, and for stored Digests of that time.
+- Places: `test/library.test.ts:134-152` (sends `summary`, 12 points and one of 201 characters); outside the share `src/core/contract/digest-schema.ts:9,11,13-17` (`ACCEPTED_POINTS_MAX`, `ACCEPTED_POINT_MAX`, `KeyPointsSchema`), used at `:29` (supplied) and `:54` (`ReaderDigestSchema`)
+- Proof: Commit 71e9f1fc says "A caller that still sends a `summary` or longer lists is not refused." The current limits are `DIGEST_KEY_POINTS_MAX` 5 and `DIGEST_LINE_CHARACTERS_MAX` 200 in `src/core/contract/digest-text.ts`, and `fittedPoints` (`src/features/digest/core/fitted-digest.ts`) never stores more. AI answers do not use these limits: `ModelDigestSchema` has an unbounded list. With the current limits in `KeyPointsSchema`, a too long supplied Digest gets 400.
+- Keep: `fittedDigest` itself, which trims AI answers and short posts today. Also keep the last part of the test (`:147-151`): the Tags of an Item stay when its Digest goes.
+- Effect to know: an agent of today that sends 6 points would be refused instead of trimmed.
+- Needs a step first: update the Bot (its skill names no limit for `keyPoints` and its example still has a `summary`, `bot/skills/threadsift/SKILL.md:121`). Shorten or write again every stored Digest and waiting supplied Digest with a point over 200 characters, or the Reader answer no longer fits its schema.
+
+### Y45-3 Second key comparison in `capturesItem`
+- Kind: removal
+- What / which older thing it serves: `identity === parseLink(key).normalizedUrl` accepts an Item whose stored key is not in the form that `parseLink` gives now. Such keys are YouTube addresses saved before 72853412.
+- Places: `src/features/item/core/captured-page.ts:43` (second half of the `||`). Same root outside the share: `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`), `src/core/kernel/link-naming.ts:47-98` (`matchingAddresses`, `addressesOf`, `storedLink`) and the `addresses` list of `namingOf`, `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl)` in `spellingOf`), tests `test/kernel-reads.test.ts:238-281` and `test/item-list-order.test.ts:122-143`, `docs/architecture/speed.md:35`
+- Proof: Every new key comes from `parseLink(...).normalizedUrl`; `storedLink` only replaces it by a key that is already stored. `parseLink` gives the same key when it reads its own result: 31,464 generated addresses over all special hosts had no exception. So on a library of this build the second half is true only when the first is. Commit 72853412 states the purpose: "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys and aliases intact". A wrong key in a zip is still refused by the first half.
+- Needs a step first: rewrite the stored keys (`items.normalized_url`) that differ from `parseLink(key).normalizedUrl`, and decide by hand about two Items that then have the same key, without losing a Note or Highlight.
+
+### Y45-4 Unreadable task context before a send
+- Kind: removal
+- What / which older thing it serves: `webhookBodyOf` returns null and the task ends as `refused` when `kind.describe(task.context ?? "")` cannot read the context. Only a context written by another build can fail there.
+- Places: `src/features/ai/core/bot-task-send.ts:54-60` (parameter `kind`, null answer), `:72,78` (parameter `kind`), `:88` (branch); callers `src/features/ai/core/bot-step.ts:42`, `src/features/ai/core/bot-verify-task.ts:26`, `test/x-intake-fixtures.ts:65`
+- Proof: There are three ways to this call. A new task holds the context that this same call just built (`startOf` in `bot-task-kind.ts`). A resend passes `guardHolds(kind.current(context))` first (`STALENESS_CHECKED_STEPS` in `bot-step.ts` contains `resend`), and `current` reads the context with the same schema and gives `sql\`0\`` when it cannot. A verification task uses `taskAnswering`, whose `describe` ignores the context and never gives null. So the check is a second one behind a first. An unreadable context is still refused by `current`, and by `readableTask` (`ai-task-read.ts:32`) when the bot fetches the task.
+- Needs a step first: none
+
+### Y45-5 A failed Restore that still holds the library (`holdsLibrary`)
+- Kind: removal
+- What / which older thing it serves: A Restore that is `failed` after it wrote records exists only when the Instance was updated in the middle of that Restore, or between its pause and Resume.
+- Places: `src/core/contract/restore-contract.ts:269` (`holdsLibrary`). Outside the share: `src/features/backup/core/restore-check-unit.ts:106-121` (`verifiedRelease`, the refusal half), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `src/features/backup/core/restore-state.ts:176`, `src/core/library-hold/restore-hold.ts:20` (`or state = 'failed' and wrote = 1`), `src/features/backup/core/restore-lifecycle.ts:16` (`failed` in `STOPPABLE`), `web/src/settings/RestoreBlock.tsx:184`, `web/src/settings/restore-text.ts` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `src/http/openapi.ts:96`, `src/features/backup/http/restore-route-text.ts:71`, tests `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"), `test/restore-object-recovery.test.ts` ("refuses a migration change before resuming versioned files"), `test/restore-holding.test.ts`, `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit")
+- Proof: `wrote` becomes true only in `libraryWritten`, after the phase `check`. The move `refuse` is written only by `refusedUnit`. After `check`, only `verifiedRelease` calls it, and only for `other-release` and `other-build`, so for a migration or record layout that changed since `check` passed. The tests reach it only by inserting a later migration name. Other faults after `check` throw and end as `paused`.
+- Keep: the first comparison in the phase `check`, which refuses a zip of another build before anything is written, and the opening of the zip itself (`releaseFor`), which every unit needs.
+- Needs a step first: finish or cancel every open or held Restore before this update and before each later one. Without the check, an update with a changed layout in the middle of a Restore could mix rows. Migrations already refuse to run during a Restore (`docs/architecture/database-and-search.md:34`).
+
+### Y45-6 A patch release refuses a changed migration
+- Kind: removal, my choice
+- What / which older thing it serves: The release tool compares the migration files with the newest stable tag, so that an installation of an earlier patch can follow an image tag such as `1.4` without a conversion. It serves no particular old version.
+- Places: `tools/release.ts:44-68` (`patchBaseline`, `refuseMigrations`), `:116-122`, `:130` (", a patch of ..."), `:160-176` (second half of `check`), `:34,184` (`fetchMissing`); outside the share `tools/release-git.ts` (`migrationChanges`, `fetchTag`, `hasCommit`), `docs/architecture/ci-releases-and-rollback.md:146`
+- Proof: No stable `v*` tag exists, `patchBaseline` gives nothing for a `.0` version, and `check` returns before it below 1.0.0. So no release before 1.0.1 reaches the code.
+- What he loses: the promise that a patch tag never changes the database. This matters once other people run v1.
+- Needs a step first: none
+
+### Y45-7 Notices `x-unreadable` and `x-kept`
+- Kind: unsure
+- What / which older thing it serves: "This post couldn't be read." (and its "kept" form) shows for an X Item with `fetch = 'unreadable'` and no note. Today only a stored verification that the build cannot parse gives that.
+- Places: `web/src/base/x-text.ts:47,67,68`; outside the share `web/src/paste/paste-card.ts:106-108`, `src/core/x-verifications/x-verification-read.ts:27,48` (`unreadable`), `src/features/x/core/x-verify-job.ts:59-63`, `src/features/x/core/x-verify-publish.ts:25` (default `note = null`) and `:35`
+- Proof so far: Every other writer of `unreadable` on an X Item passes a note (`x-api-answer.ts` `NOT_REPEATED` and `concludedOfRefusal`, `x-api-publish.ts:47`, the other calls of `withdrawn`), and `noteOf` shows a note first. `x_verifications.thread` and `.judged` are written by this build from typed values, and no test covers the two texts. Unsure because the check also refuses a corrupt row, which may stay. Then it can name a note such as `x-unconfirmed`, and only the two extra texts and the null note go.
+- Needs a step first: no open X verification when the build changes, and no stored X Item with `fetch = 'unreadable'` and an empty `x_note`.
+
+## Looked old but stays
+- `src/features/item/core/stored-x-replies.ts:30-31` (newest generation that has a comment, not simply the newest): an Item can hold the thread of its Digest and a newer one, and X can withdraw the only reply of the newer one while the older still has others.
+- `src/core/contract/restore-contract.ts:130-131` `other-release`, `other-build`: they refuse a zip that does not match; only the case after the first write is burden (Y45-5).
+- `src/core/contract/restore-contract.ts:245,281` `partBytes`: always the constant `RESTORE_PART_BYTES`, but the browser of today cuts the zip with it (`web/src/settings/restore-upload.ts:85`).
+- `src/core/contract/restore-contract.ts:151` optional `code`: Resume answers 400 without a code when parts are missing.
+- `src/core/contract/restore-contract.ts:255` `resumable`: the parts of a paused Restore are released after a day, on the same build.
+- `src/core/contract/daily-copy-contract.ts:6,16` `removing`, `removed`, `LATE_UPLOAD_MS`: deletion in the bucket can fail, and a late upload can land after its run ended.
+- `src/features/item/core/captured-page.ts:129` `onConflictDoNothing`: not shown to be dead; a Restore also writes records that changed during the Export.
+- `tools/release.ts:82-87` and `beforeFirstStable` at `:164`: v1.0.0 is not released, so the rule for the first stable tag still works. It is dead after that tag.
+- `src/features/ai/core/bot-task-send.ts:58` `?? ""` pattern elsewhere (`bot-step.ts`, `ai-task-read.ts`): `context` is null for a verification task and for an ended task.
+- `web/src/kit/TokenReveal.tsx:29-42` two sets of classes: Bot setup shows it on a page of its own, Settings inside a setting.
+- `test/library.test.ts:201` twitter.com and mobile.x.com: people paste these addresses today.
+- `test/codex-pictures.test.ts:48` folder `older`: another Codex run of today, not an older build.
+- `renovate.json:48,53`: both hand-moved pins (`@playwright/test`, `.node-version`) still match `devenv.nix` and the docs.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/release.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/restore-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/captured-page.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-focus-new-rows.ts: read
+- ~/.cache/threadsift-compat/src/.github/actions/main-head/action.yml: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-cell-schemas.ts: read
+- ~/.cache/threadsift-compat/src/test/fetcher-record.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/write-rules.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/StyleTiles.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-sign-out.ts: read
+- ~/.cache/threadsift-compat/src/test/guarded-delete-writes.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/daily-copy-contract.ts: read
+- ~/.cache/threadsift-compat/src/tools/ui-notes/show-link.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-send.ts: read
+- ~/.cache/threadsift-compat/src/DESIGN.md: read
+- ~/.cache/threadsift-compat/src/test/extension-instance-origin.test.ts: read
+- ~/.cache/threadsift-compat/src/smoke/live-reads.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderMine.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/image-serving.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/TokenReveal.tsx: read
+- ~/.cache/threadsift-compat/src/test/joined-post.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/x-text.ts: read
+- ~/.cache/threadsift-compat/src/test/library.test.ts: read
+- ~/.cache/threadsift-compat/src/renovate.json: read
+- ~/.cache/threadsift-compat/src/test/own-host-name.ts: read
+- ~/.cache/threadsift-compat/src/test/codex-pictures.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings.css: read
+- ~/.cache/threadsift-compat/src/test/check-writes-guards.test.ts: read
+- ~/.cache/threadsift-compat/src/test/search.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/start-check.sh: read
+- ~/.cache/threadsift-compat/src/web/src/base/plural.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/highlights-context.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/stored-x-replies.ts: read

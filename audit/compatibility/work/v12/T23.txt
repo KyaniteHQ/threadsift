@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-4 -> T23-1 (names the same lines of `KeptComment.tsx`, `Comments.tsx`, `reader.css`, `item-note.ts:119,131,134,141,148,171` and `test/item-note-format.test.ts:58-64`)
+- H07-5 -> T23-3 (the condition at `comment-view.ts:115` goes; the entry already judges that `parentId` and `depth` of the node stay, because the readers take both from every kind of node)
+- U5-19 -> T03-5 (stays; it names this case and the test in `test/x-posts.test.ts`. `backup-tables.ts:30-35` has no rule that refuses repository facts on an X Item, so an edited zip can bring them. The test shows that the removal of such a post still finishes, which is why `content-withdraw.ts:92` uses `HOLDS_POST`)
+- Y03-2 -> T23-1 (every place is listed there)
+- Y03-3 -> T23-4 (both texts are listed; `web/src/reader/Comments.tsx:24-26` only draws `STUB_TEXTS[kind]` and needs no edit)
+- Y08-1 -> T03-3 (the CHECK, the migration and the clause in `docs/architecture/database-and-search.md:38`) and T03-1 (the three conditions that are always true); T23-8 is part of T03-3
+- Y09-6 -> T03-3 (with the same check for left-over rows as its step)
+- Y15-6 -> R4-T23-1 (both halves of the guard and the import)
+- Y25-4 -> T03-3
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

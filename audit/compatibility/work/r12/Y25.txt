@@ -1,0 +1,111 @@
+# Share Y25
+
+Lines marked "outside the share" were found while following a file of the share.
+
+### Y25-1 `--rollback` mode of the migration dry run
+- Kind: removal
+- What / which older thing it serves: The option runs a hand-written SQL file that undoes a migration and compares the copy with the original. Its only use is to take a database back to the schema of an older build.
+- Places: `tools/checks/migration-dry-run.ts:17` (`rolledBack` import), `:20` (usage), `:76`, `:88`, `:104`. Outside the share: `tools/checks/migration-compare.ts:171-212` (`sameText`, `runInTransaction`, `rolledBack`, and `sequencesOf` at `:66`, which only `rolledBack` calls); `docs/architecture/ci-releases-and-rollback.md:73` (second sentence) and `:192` ("Undo a schema with a rollback file").
+- Proof: `rolledBack` has one caller, line 104. No rollback SQL file is in the tree: commit 60599b73 added the mode together with `migration-rollback-0016.sql`, and that file is gone. No workflow, script or test names the tool or the option; only the two doc places do. The app itself never runs such a file.
+- Needs a step first: none. He loses the check of a hand-written undo file; going back stays possible with a copy of the database or D1 Time Travel (same guide, the entry above `:192`).
+
+### Y25-2 The migration dry run itself, with its `--seed` mode
+- Kind: removal, my choice
+- What / which older thing it serves: The tool applies pending migrations to a copy of an existing database and prints what they change. It serves no particular old version, only the conversion of stored data by a later build.
+- Places: `tools/checks/migration-dry-run.ts:1-131` (`seeded` at `:36-59`, `--migrations` at `:75`, `:86-87`). Outside the share: `tools/checks/migration-compare.ts` (imported only here); `docs/architecture/ci-releases-and-rollback.md:71-77`.
+- Proof: With one baseline an up-to-date database has no pending migration, so the output is always "applied: none". `seeded` (`:44`) applies all files except the last, so with a single file it runs the seed on a database without tables. Nothing in CI, `package.json` or a test was found that calls it (search for `migration-dry-run` in the whole tree).
+- Needs a step first: Use it for the last time on a copy of each real database if the change to one baseline wants a check, then remove it. He loses a preview of any later migration on real data.
+
+### Y25-3 Table arguments of the trigger printer
+- Kind: removal, my choice
+- What / which older thing it serves: With table names as arguments, the script prints only the triggers of those tables. That is for a later migration that adds or rebuilds one table in an existing database.
+- Places: `tools/checks/library-change-triggers.ts:4-8`. Outside the share: the optional parameter `tables` and its filter in `src/features/item/core/item-revision-triggers.ts:107-115` and in `src/features/backup/core/library-change-triggers.ts:105`; `docs/architecture/export-backup-and-restore.md:11`.
+- Proof: The script is the only caller that passes `tables`; both calls in `test/library-change-triggers.test.ts` (`:65`, `:150`) pass nothing. A single baseline needs the full list, which the call without arguments prints. Keep that call: `drizzle-kit` does not write the triggers.
+- Needs a step first: none. He loses the short output when he adds one table by a later migration.
+
+### Y25-4 `reddit` in the CHECK of `thread_comments.source` (outside the share)
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows comments of Reddit threads, which an earlier build stored. Threads come only from X now.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`), `migrations/0000_library.sql:744`. Found from `src/features/item/core/thread-selection.ts`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and both `threads.source` and `thread_comments.source` are typed with it. The sister CHECK on `threads` was narrowed to `x` (`thread-tables.ts:33`, migration 0002 line 170), but this one was not. Migration 0002 line 153 deletes every Reddit comment. Pasted Reddit text goes to `items.post_text` with `nodes: undefined` (`src/features/item/core/pasted-text.ts:91-96`) and stores no comment. After the change the CHECK refuses `reddit`; write it like the one on `threads`.
+- Needs a step first: Every real database must have run migration 0002, so that no row with `reddit` is left. Put the narrower CHECK in the new baseline.
+
+### Y25-5 Filters for X on comments that are always from X (outside the share)
+- Kind: removal
+- What / which older thing it serves: Three queries keep only comments with source `x`. The condition separated them from stored Reddit comments.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12` (`storedIds`), `src/features/x/core/x-check-locate.ts:86` (`replies`).
+- Proof: Same as Y25-4: no writer stores another source, so the condition is always true. Keep the condition `kind = 'comment'` beside it: `moreNode` (`src/features/source/core/thread-rows.ts:16`) still writes rows of kind `more`.
+- Needs a step first: The same as Y25-4.
+
+### Y25-6 `MultiEdit` in the hook matcher
+- Kind: unsure
+- What / which older thing it serves: The hook that runs the lint fix also names the edit tool `MultiEdit`, which newer Claude Code versions seem not to have. It would serve only an older Claude Code.
+- Places: `.claude/settings.json:29`.
+- Proof: The name came with the first version of the hook (fd7ca2b5, 2026-11-04) and appears nowhere else in the tree. The Claude Code session that wrote this report offers `Edit` and `Write` but no `MultiEdit`. The public documentation could not be reached from the sandbox, so this is not proven for every supported version.
+- Needs a step first: Check the tool list in the Claude Code documentation.
+
+## Looked old but stays
+
+- `web/src/settings/bot-update-text.ts:14-26`, states `waits`, `skill-waits`, `ahead`, `refused`: they belong to the normal update of the bot, which the owner installs apart from the Instance (`src/features/ai/core/bot-install.ts:24-45`). `ahead` occurs when the bot was set up from a newer release than the Instance expects.
+- `src/http/access.ts:71,188` `also` on a Gate: `src/http/openapi.ts:41-44` reads it to name the scopes of the Digest retry route.
+- `src/http/access.ts:60,90` `self`: the share address and the catch-all route use it today.
+- `src/features/backup/core/restore-sequences.ts:47-51` `jobKeyWrites`: an Export holds no jobs, but restored file names carry job ids. Without the raised counter a new job could write a file name that exists.
+- `src/features/backup/core/restore-sequences.ts:50` `ceiling > 0`: false for a library without files, so the condition is real.
+- `src/features/backup/core/restore-item-cells.ts:15-17` open work and pending page: an Export taken while Items wait writes them today.
+- `src/features/item/core/thread-selection.ts:88-95` deletes of other generations: a refresh stores a new thread while the old Digest still shows its own, until the next Digest is published.
+- `src/core/schema/x-api-tables.ts:21-23,38-41` column defaults: inserts leave these columns out today (`x-api-token.ts:135,178`, `x-check-spend.ts:43-44`).
+- `src/core/schema/x-api-tables.ts:74` and `jobNameOf` (`x-check-state.ts:49`): the job name is kept between runs so that a check can find its own open job at X after a crash.
+- `src/features/x/core/x-check-state.ts:28,116` state `claimed` and its takeover: a crash between the claim and the job at X.
+- `src/features/source/core/details.ts:63` `unread`: a page that is cut or too large today.
+- `src/features/related/core/related-after-digest.ts:23` the fallback `sql\`0\``: only satisfies the type of `and(...)`; general code, not compatibility.
+- `test/hostile-text.ts:27-33` `[[Index]]`, `%%` and `obsidian://`: the Obsidian copy is gone (11b9f845), but the Item notes in an Export still neutralise this syntax (`src/features/item-note/core/note-markdown.ts:54,99`, `docs/architecture/export-backup-and-restore.md:7`).
+- `web/src/data/library-switch.ts:13-19`: removes browser entries of another library after a Restore or a reset, a current event.
+- `test/list-fixtures.ts:10-45`: every key is in today's `ItemSchema`.
+
+## Files
+
+- `~/.cache/threadsift-compat/src/src/http/access.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-placed-popover.ts`: read
+- `~/.cache/threadsift-compat/src/tools/docs-skip.sh`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ListRows.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/base/place.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/build.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/pasted-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/list-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderBody.tsx`: read
+- `~/.cache/threadsift-compat/src/test/highlight-selector.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/resources.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/OriginalPost.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/document-path.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/settings.json`: read
+- `~/.cache/threadsift-compat/src/test/x-intake-bodies.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/batch-results.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-selection.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/migration-dry-run.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/x-api-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/bot-update-text.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/library-change-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/test/served-reads.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/navigate-context.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/source/core/details.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/style-pictures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-sequences.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-key-activation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-download.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/page-look.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/x-reader-columns.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/tidy-opening.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/head-body.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-close.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/batches.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/blur-on-escape.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XSection.tsx`: read
+- `~/.cache/threadsift-compat/src/test/hostile-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokensSection.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-item-cells.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/library-switch.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/shell-context.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/code-points.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-after-digest.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ViewLinks.tsx`: read

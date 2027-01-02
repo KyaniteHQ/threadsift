@@ -1,0 +1,29 @@
+## Kept
+### R11-T10-1 A lint helper looks for brackets that Oxlint never reports
+- Class: B
+- Verdict: delete now
+- Merged from: Y41-9
+- What it is, and which older thing it serves: `bare` takes the wrapping off an expression before a lint rule looks at it. One of the five kinds of wrapping is a pair of brackets (`ParenthesizedExpression`). Oxlint leaves brackets out of the tree it gives to a plug-in, so this case never occurs. No older version was found behind it.
+- Places:
+  - `tools/checks/lint/syntax.ts:49` (`bare`): delete the line `node.type === "ParenthesizedExpression" ||`. Nothing replaces it; no other place changes.
+- Proof: `bare` is private and is called only by itself (`tools/checks/lint/syntax.ts:53`) and by `valueOf` (`:64`). `valueOf` is used only by itself and by the lint rules `bound-encryption.ts`, `listed-file-deletes.ts` and `state-owner.ts` in `tools/checks/lint/`, which get their nodes from Oxlint. Checked again for this judgement with the pinned oxlint 1.100.0 and a small plug-in, on a `.ts` and a `.js` file: brackets (also double) around a cast, a name, a sequence, an optional chain and a `satisfies` gave no `ParenthesizedExpression`; each declaration held the inner expression directly. The type exists in Oxlint's declarations, but the parser does not produce it here. With the line deleted in a copy, `tsrs --noEmit -p tsconfig.json` and both lint test files (49 tests) pass. The full lint run and the format check were not repeated here; the earlier agent reports that they pass. The branch was already in the earlier lint plug-in (f900bc6a, #1379, 2026-12-28) and came into this file with 5a4f4fcb (#1430, 2026-12-29).
+- Must keep working, and how to check it: the other four kinds in `bare` (all four, `TSSatisfiesExpression` included, were reported by Oxlint in the same run), and `tools/checks/writes/source-model.ts:68`, which has the same branch but, according to the earlier agent's run, gets its tree from a parser that does report brackets (`parseSync` of Vite). Run `test/guard-lint.test.ts`, `test/state-owner-lint.test.ts`, `pnpm run typecheck` and `pnpm run lint`.
+- Step first: none
+- Goes before or with: none. R6-T10-2 is in another file of the same folder and is independent, according to the earlier agent.
+- Rough lines that go: 1
+
+## Changes kept
+None; the file lists no changes.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R11-T10-1 (kept, B); R11-T10-2 (verdict in the file is "stays", so not judged).
+

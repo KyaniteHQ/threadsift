@@ -1,0 +1,33 @@
+# Y55
+
+The three files of the share hold no burden themselves. Both candidates lie outside the share; they were found by following `callback_hash` from `test/bot-task-credential.test.ts`.
+
+### Y55-1 Verify wait demands a task with a callback hash
+- Kind: removal
+- What: `readTask` selects the Verify task by id "and `callback_hash` is not null". It told the Instance's own Verify row from a row with the same id that an old Restore had put in its place; old zips carried `ai_tasks` rows.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` (`readTask`), with the imports `and` and `isNotNull` in line 1
+- Proof: The condition is always true today. The only caller is `awaitVerifiedDigest`, with the id that `sendVerificationDigest` returns from `startBotTask`, which always inserts `callbackHash: credential.hash` (`src/features/ai/core/bot-task-start.ts:88`). The only later write of the column is `credentialRenewed` (`src/core/ai-tasks/ai-task-lifecycle.ts:103`), which sets another hash; nothing sets it to null. The id is AUTOINCREMENT, so it is not reused. Commit a9a050a2 (#863) added the condition in the change about a Verify row and a restored task sharing an id; that this was its purpose is inferred from the commit, which does not name the line. Since d912940c (#1400) `ai_tasks` is not in `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts`), so a Restore writes no such row. Keep the `eq(aiTasks.id, taskId)` part and the `null` answer, which a deleted row still reaches (for example through Y55-2 as long as that stays). The column stays nullable: a CLI task stores null (`src/features/ai/core/ai-tasks.ts:61`).
+- Needs a step first: none
+
+### Y55-2 Restore Start deletes every AI task
+- Kind: removal
+- What: `clearedAtStart` deletes all `ai_tasks` rows. It made room for the tasks that an old Export zip carried, whose ids could meet the id of a local Verify row.
+- Places: `src/features/backup/core/restore-start-clearing.ts:18` (`deletedTasks(db, starting)`) and its import in line 4. `deletedTasks` (`src/core/ai-tasks/ai-task-lifecycle.ts:233`) stays for `src/core/digest-state/digest-withdraw.ts:28`.
+- Proof: Commit a9a050a2 (#863) gives this as the only reason: the restored Digest named the Verify row because "the Restore's insert skipped the zip's task with the same id". d912940c (#1400) removed `digests.task_id` and the `ai_tasks` entry of the backup list, and only widened the delete from "tasks no Digest names" to all. Today no restored table holds or names a task. Start needs a library without Items, and tasks of an Item go with it (`item_id` cascades, `src/core/schema/ai-task-tables.ts`), so what the delete meets is tasks without an Item: `verify` and `release-wake`. Without it, a Verify that runs at Start can finish in its own row instead of reading "unreachable", and a sent `release-wake` row keeps its job of stopping a second wake for the same release (`src/features/ai/core/bot-release-wake.ts`, `available`). Old rows of these kinds only stay as they do on an Instance that never restores. Read from the code, not run. For the check: confirm that no open task without an Item has to be ended at Start for another reason.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/request-rights.test.ts:54` `tsa_unknown` and the owner key as bearer get 401: refusal of wrong credentials, not recognition of an old form.
+- `test/request-rights.test.ts:58` damaged cursor gets 400: refusal of invalid input.
+- `test/request-rights.test.ts:22` form post from another port: a current cross-origin attack; the route is used by `web/src/data/access-api.ts:128`.
+- `test/bot-task-credential.test.ts:50` first credential gets 401 after a resend: a resend by today's build renews the credential (`resendStep`, `src/features/ai/core/bot-step.ts`).
+- `test/bot-task-credential.test.ts:66` `callback_hash !== null`: narrows a column that CLI tasks leave null.
+- `test/bot-task-credential.test.ts:77` running tasks close when only the key changes: a current owner action.
+- `web/src/reader/ReaderContent.tsx:41` `xAttribution` may be null and the scope is null outside X: posts without a stored name or picture, and Reddit, GitHub and article Items, exist today.
+- `web/src/reader/ReaderContent.tsx:76` `contents.shown`: false today for a short Item or a Reader without room.
+- `web/src/reader/XPostByline.tsx:81` `data-projection-ignore`: read as `dataset.projectionIgnore` in `web/src/reader/dom-projection.ts:60`.
+
+## Files
+- ~/.cache/threadsift-compat/src/test/request-rights.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderContent.tsx: read
+- ~/.cache/threadsift-compat/src/test/bot-task-credential.test.ts: read

@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H04-15 -> T16-9 (stays). The entry names the path the find did not see: a text stored without a Provider, a refresh that gives up, the Grok Bot chosen (`requeuingDigests` skips the failed Item through `NOT_FAILED`, `src/core/digest-state/digest-sweep.ts:33,74-80`), then a new paste whose read ends without text. Only the sweep opens that Digest. `openingOwedDigests` (`:18-54`) is also used by `requeuingDigests`.
+- H05-14 -> T24-1 (X check: `src/core/x-verifications/x-verification-read.ts:25-48`, `src/features/x/core/x-verify-job.ts:59-63`, `src/features/x/core/x-verify-publish.ts:35`, `test/x-verifications.test.ts:96-112`), T16-1 (AI task: answer, `current`, `describe`, read route) and T16-1b (`src/features/ai/core/bot-task-send.ts:58`). `:24` of the first file is an empty line.
+- H06-8 -> T16-1 (context, read route), T16-1b (webhook body), T16-2 (`src/features/ai/core/bot-task-apply.ts:19-23`) and T29-8 (`src/features/ai/core/bot-verify-wait.ts:102`)
+- Q11-19 -> T16-1 and T16-1b. In `src/features/ai/core/bot-task-kinds.ts`, T16-1 changes `describerOf` (`:35-40`). The `null` of `botKindOf` (`:29-33`) stays: an X link task posted to `/result` reaches it and gets 400 (`src/features/ai/core/bot-answer.ts:44-46`).
+- Q12-14 -> T16-1, T16-1b and T16-4 (`topic_proposals` in the test). `kind === null` in `src/features/ai/core/bot-answer.ts:46` stays, for the same X link task.
+- Q2-12 -> T16-1 (also `currentOf`, `src/features/ai/core/bot-task-kind.ts:23-27`), T16-1b and T16-2. The `null` of `botKindOf` stays, as above.
+- U3-7 -> T16-1, T16-1b, T16-3 (the test of `executor`), T16-4 and T30-5 (`json_valid` in `readsItem`, `src/core/ai-tasks/ai-task-state.ts:31`; it took over T16-7 and its verdict "delete now" is the newer one)
+- U5-3 -> T16-4 (test) and T16-1 (product side)
+- Y08-6 -> R2-T16-3 (stays, tidying only). No new fact: the shared `switch` in `src/features/ai/core/bot-step.ts:158-174` must answer `apply` for each kind, so a throw or another type would have to take its place.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

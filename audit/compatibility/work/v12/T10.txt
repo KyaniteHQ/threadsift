@@ -1,0 +1,36 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 1
+
+How this was checked: the places were opened at d87f10a4. The two new things were run in a throwaway copy (`exp/`).
+
+## Covered
+- Q12-23 -> R4-T10-3 (stays). The case of today that the find looked for is there: a repository description from GitHub is stored without a limit, and Restore takes at most 10,000 characters. `test/restore-limits.test.ts:99-128` checks the row limit of each platform and also stays; its use of `imports` is handled in the known entry in `k8/T18.md` that lists these lines.
+- Q14-17 -> four known entries, one for each file: R2-T27-3 (`src/features/x/core/x-passage-writes.ts:46`, delete now), R3-T31-5 (`src/http/served-document.ts:108`, delete now), R5-T08-1 (`web/src/reader/highlight-marks.ts:104`, stays), R6-T10-2 (`tools/checks/lint/listed-file-deletes.ts:43`, `:74`, delete now). `parent !== null` at `:44` stays by R6-T10-2 and R6-T12-4, because the type of a node allows null there.
+- Q2-19 -> T10-1. The half about the form of the key goes (`src/features/backup/core/export-items.ts:199`). The half about the size (`:207`) stays, because a saved page text can be longer than a Restore takes.
+- U3-16 -> T10-1 (`unstorable` goes after a step). The hand-made zip that the find names cannot bring such a name in: a Restore clears it from the row, and with R8-T10-1 it refuses the zip.
+- Y04-1 -> T01-1 (deletes `migrations/0006_tidy.sql:1-80` as a whole file and does not carry the `catalog_version` seed over). `src/core/schema/tidying-tables.ts:13`, `:35` belong to the final schema, so nothing changes there.
+- Y05-11 -> T10-12 (the same three words). `test/guard-lint.test.ts:47-99` checks only the id of the message, so no test changes.
+- Y21-1 -> T10-8 (all named places are in its list, also `test/restore-fixtures.ts:37-43`, `test/restore-upload.test.ts:66-77` and `web/src/settings/restore-upload.ts:79-85`)
+- Y27-5 -> T10-6 (the same places in `restore-records.ts` and `restore-contract.ts`)
+
+## Changes to known entries
+None.
+
+## New entries
+### R11-T10-1 A lint helper looks for brackets that Oxlint never reports
+- Class: B
+- Verdict: delete now
+- Merged from: Y41-9
+- What it is, and which older thing it serves: `bare` takes the wrapping off an expression before a lint rule looks at it. One of the five kinds of wrapping is a pair of brackets (`ParenthesizedExpression`). Oxlint leaves brackets out of the tree it gives to a plug-in, so this case never occurs. No older version was found behind it.
+- Places:
+  - `tools/checks/lint/syntax.ts:49` (`bare`): delete the line `node.type === "ParenthesizedExpression" ||`
+- Proof: `bare` is private and has two callers, itself (`:53`) and `valueOf` (`:64`). `valueOf` is used only by itself and by the three lint rules `bound-encryption.ts`, `listed-file-deletes.ts` and `state-owner.ts` in `tools/checks/lint/`, which get their nodes from Oxlint. Ran with the pinned oxlint 1.100.0 and a small plug-in that reports each kind of wrapping, on a `.ts`, `.tsx`, `.js` and `.mjs` file: brackets around a cast, a name, a number and a sequence gave no `ParenthesizedExpression`; the declarations held the inner expression directly. With the line deleted, the typecheck of `tsconfig.json`, the whole lint run, the format check of the file and both lint test files (49 tests) pass. The branch was already in the earlier lint plug-in (f900bc6a, #1379, 2026-12-28) and came into this file with 5a4f4fcb (#1430, 2026-12-29).
+- What you tried to save it: (1) Another way to reach the rules: the tests use the `RuleTester` of Oxlint itself (`test/lint-cases.ts:3`), and they pass. (2) The same branch in `tools/checks/writes/source-model.ts:68` (`unwrapped`): that one is needed, because its tree comes from `parseSync` of Vite, which does report brackets (run: the value of `const x = ((1 as number))` is a `ParenthesizedExpression`). (3) The other kinds in `bare`: Oxlint reported `ChainExpression`, `TSAsExpression` and `TSNonNullExpression` in the same run, so they stay. `TSSatisfiesExpression` was not in the sample and is not part of this entry.
+- Must keep working, and how to check it: the other four kinds in `bare`, and `tools/checks/writes/source-model.ts:68` unchanged. Run `test/guard-lint.test.ts`, `test/state-owner-lint.test.ts`, `pnpm run typecheck` and `pnpm run lint`.
+- Step first: none
+- Goes before or with: none. R6-T10-2 (a lint rule asks for parents that cannot be missing) is in another file of the same folder and is independent.
+- Rough lines that go: 1
+
+### R11-T10-2 The check that an owner exists when a new owner key is activated
+- Class: C. Verdict: stays. Merged from: Y52-5. Places: `src/features/access/core/owner-keys.ts:36`, `:196`, `:219` (`OWNER_PRESENT`).
+- Reason: no code of today deletes the `owner` row, so the condition is always true in a sound database. It refuses a damaged one at sign-in. Ran with a pending reset key and the `owner` row deleted by hand: today the activation answers 409 `owner-key-changed`, sets no cookie and keeps the reset code. Without the condition it answers 204, signs the caller in although no owner exists, and uses up the reset code. It recognises no older form (it came with db6831d1, #996).
+

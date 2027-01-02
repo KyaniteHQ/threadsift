@@ -1,0 +1,106 @@
+# Y09
+
+### Y09-1 The "different version" notice of the web app
+- Kind: removal
+- What / which older thing it serves: The message "This page is from a different version of Threadsift." with its Reload button. It serves a browser tab of one build that talks to an Instance of another build.
+- Places: `web/src/base/text.ts:327` (`OTHER_VERSION`); outside the share `web/src/base/version-message.ts:5` (`showOtherVersion`, whole file), `web/src/base/calls.ts:171` (`parsedBody`), `web/src/store/library-deletions.ts:32-34`
+- Proof: `parsedBody` shows it only when an answer is valid JSON that fails the contract schema. The web app and the Instance import the same schema from `src/core/contract`, so two parts of one build agree. An HTML page of a proxy fails earlier, in `response.json()`, and never shows the notice. The second caller is the refusal `no-route` (Y09-2). Afterwards `parsedBody` still throws `body.error`, so a mismatch is still refused and the caller shows its normal load or save error.
+- Needs a step first: none. After an update, reload tabs that were open before it.
+
+### Y09-2 The deletion refusal `no-route`
+- Kind: removal
+- What / which older thing it serves: The web app treats a 404 on `POST /api/items/{id}/delete` as "this Instance does not have the route", so a tab of another build. It then silences the normal message and shows the notice of Y09-1.
+- Places: outside the share, same chain as Y09-1: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16` and `:115`, `web/src/store/deletions.ts:65` and `:146`, `web/src/store/library-deletions.ts:32-34`
+- Proof: Today's route never answers 404 for a missing Item: it answers 200 with `gone` (`src/features/item/http/guarded-delete-route.ts:56-59`, `:81-83`) and declares no 404. Without the case, a 404 falls to the default branch of `deleteItem` and becomes `refused`.
+- Keep: the guard at `web/src/store/deletions.ts:64` for a missing sign-in or Instance time. Its types allow null, and I did not prove that it is unreachable. Only its refusal name `no-route` has to change, for example to `refused`.
+- Needs a step first: none
+
+### Y09-3 The Restore error `code` that may be missing
+- Kind: removal
+- What / which older thing it serves: `code` is optional in `RestoreErrorSchema`, and `refusalOf` has a branch for an answer without it. It serves answers of builds before 9b0b8b6e (#667), which refused a late part, a Cancel and a Resume with an error text and no code.
+- Places: `web/src/settings/restore-api.ts:27` (`code === undefined`); outside the share `src/core/contract/restore-contract.ts:149-152`
+- Proof: The web app reads this schema only for the 409 of create, the 409 of a part, and the 400 and 409 of Start. Each of these sends a code: `src/features/backup/http/restore-routes.ts` (`LIBRARY_HOLDS_RECORDS`, `restore-open`, `PAST_UPLOAD`, `PARTS_MISSING`, `TOO_MANY_ENTRIES`), with the codes in `restore-route-text.ts:45-90`. The two 400 answers without a code (wrong part count, wrong part length) use `ErrorResponseSchema`, and `callOk` throws on them before `refusalOf`.
+- Needs a step first: none
+
+### Y09-4 Zip refusals listed as Restore error codes
+- Kind: removal
+- What / which older thing it serves: `RESTORE_ERROR_CODES` spreads all of `RESTORE_REFUSALS`, so the API description and the web type name eleven error codes that no route answers. Origin unknown; the list had this form in its first commit (ee2b375f).
+- Places: `web/src/settings/restore-api.ts:18` (`Refused`); outside the share `src/core/contract/restore-contract.ts:142-147`, used as the 400 of Start and Resume in `src/features/backup/http/restore-routes.ts:120-121` and `:167`
+- Proof: Only `incomplete-upload`, `too-many-entries`, `library-not-empty`, `restore-open` and `not-uploading` are sent as an error `code`. The others (`not-a-zip`, `unsupported-compression`, `bad-entry-name`, `no-manifest`, `format`, `other-release`, `other-build`, `unknown-table`, `unknown-column`, `missing-column`, `crc`) come from the check job and reach the client only as `failure` in `GET /api/restore`, through `RestoreRefusalSchema`.
+- Keep: `RESTORE_REFUSALS`, `RestoreRefusalSchema` and every text in `web/src/settings/restore-text.ts`, because the status shows them. `refusalLabel` must then accept both types.
+- Needs a step first: none
+
+### Y09-5 A Tidying sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: `GET` on the AI task route answers the kind `proposals` for a `tidy` task, because the released bot skill refuses a kind it does not know. Item 3 of the roadmap already plans the removal.
+- Places: the answer of `src/features/ai/http/ai-task-routes.ts:69`; outside the share `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61`
+- Proof: The Instance's own kinds are `digest`, `related_pick` and `tidy` (`src/core/compose/bot-kinds.ts`) plus `x_intake`. `proposals` exists only as this alias. The skill in this tree still lists `proposals`, `topic_overview`, `topic_proposals` and `disagreement_proposals` and does not list `tidy`, so today's bot files do need the alias until the skill changes. The last three kinds are sent by nothing.
+- Needs a step first: teach the skill `tidy`, release the bot, and update the Grok Bot, including the saved skill. Only then drop `kindForBot`. In the other order every Tidying by the bot ends as `unsupported-kind`.
+
+### Y09-6 `reddit` in the source check of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows comment rows of Reddit Items. Reddit threads were stored until 1a54df54 (#1438).
+- Places: outside the share, found while following `src/features/item/core/thread-read.ts`: `src/core/schema/thread-tables.ts:63`, `migrations/0000_library.sql:744`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`) and the check of `threads` allows only `x` (`thread-tables.ts:33`). `threadWrites` (`src/features/item/core/thread-store.ts`) always writes the header in `threads` with the same source in the same batch, so a `reddit` comment row cannot be written. 71e9f1fc narrowed the one check and wrote the other as a literal list.
+- Needs a step first: check that `thread_comments` holds no row with source `reddit`, and delete such rows before the new baseline. Otherwise copying the rows into the new table fails.
+
+### Y09-7 A file as a share field
+- Kind: unsure
+- What / which older thing it serves: `FieldSchema` turns an uploaded file in `title`, `text` or `url` into an empty string. It came with the first share route (9bc35fc5, #84) and no older client is known.
+- Places: `src/features/paste/http/share-fields.ts:5` (`z.file().transform(...)`)
+- Proof: The manifest declares `application/x-www-form-urlencoded` and no `files` (`web/public/manifest.webmanifest:22-27`), so the app's own share target cannot send a file. Only a hand-made multipart form can. Without this branch the parse fails, `fieldsOf` returns null, and the route opens the library with the notice `invalid`. So only the other fields of such a form would be lost. Unsure, because it is also tolerance for odd input from outside.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/paste/http/share-fields.ts:10` GET on `/share`: a deliberate untrusted arrival that only fills the paste box (9bc35fc5), and a login proxy in front of the Instance can return the browser with GET.
+- `src/features/paste/http/share-fields.ts:5` `.default("")`: a share without a title, text or address leaves the field out.
+- `web/src/base/text.ts:308` and the marker `interrupted`: a Restore writes it for a Digest that was open when today's Export was made (`src/features/backup/core/restore-rewrites.ts:55`).
+- `web/src/base/text.ts:307` `gave-up`: the `else` of `failureOfLastTask`, for a job that spent its attempts without a recorded refusal.
+- `web/src/base/text.ts:70` `title-kept`: a second Paste of a saved link whose page cannot be read now.
+- `test/restore-fixtures.ts:211` `other-release` and `no-manifest`: current refusals of a zip, and a refusal is not support.
+- `extension/lib/credentials.ts:10-11` optional fields: a fresh install has stored nothing yet.
+- `extension/lib/credentials.ts:30` the test for `setAccessLevel`: a difference between supported browsers, not between builds.
+- `src/features/item/core/text-compared.ts:78` `generation > 0`: an Item that was never read has empty text, which would otherwise equal a page without text.
+- `src/features/item/core/thread-read.ts` two generations of a thread: the Digest still covers the older one while the new one waits for its Digest.
+- `src/features/item/core/highlights-page.ts:60` `isNotNull(notes.body)`: a cleared note keeps its row and its revision.
+- `src/features/ai/http/ai-task-routes.ts:26-29` the 400 for a kind with nothing to read: `readableTask` still returns `unsupported`, and the route only passes it on.
+- `bot/routines/threadsift-webhook.md`: the updater installs it and `bot/update.md:12` compares the live prompt with it.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/digest-state/digest-marker.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/PasskeySignIn.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/DailyCopyBlock.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-fields.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-reply-drop.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-joined-post.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/pressed-item.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-api.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/float.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlights-page.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-store.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/http/ai-task-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-deletion.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-note.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/gecko-id.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Icon.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-provider.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/wait-text.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-retry.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/credentials.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/article-images.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-read.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/PasskeyAdd.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-publish.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/OwnerKeySection.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/topmost-modal.ts: read
+- ~/.cache/threadsift-compat/src/bot/routines/threadsift-webhook.md: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/stub-provider.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryPaste.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/text-compared.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-read.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings-revision.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/XQuote.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/thread-paste.ts: read

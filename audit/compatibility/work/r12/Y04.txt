@@ -1,0 +1,110 @@
+# Y04
+
+### Y04-1 Migration 0006 as a separate step
+- Kind: removal
+- What / which older thing it serves: `0006_tidy.sql` converts a database of the build before the tidying feature. It refuses an open Restore, ends open Exports, empties `library_changes`, copies `jobs` into a rebuilt table and drops `catalog_version`.
+- Places: `migrations/0006_tidy.sql:1-7` (guard, Exports, `library_changes`, export jobs), `:32-38` (sequence, copy, drop, rename), `:80` (`DROP TABLE catalog_version`). Its final tables, indexes and triggers (`:9-30`, `:40-56`, `:58-78`) go into the one baseline, with the later columns of `src/core/schema/tidying-tables.ts:13`, `:35`.
+- Proof: on an empty database each statement of `:1-7` and `:32-36` touches no row, and `catalog_version` is created by an earlier file only to be dropped here. Roadmap item 1 (`roadmap.md:7`) plans the single baseline. The guard `guards_restore` itself stays, because current writes use it (`src/core/schema/guard-tables.ts:4`).
+- Needs a step first: update every Instance to this build so that all migrations are applied, then rewrite its migration records to the new baseline and take a fresh Export. An Export of the old chain is refused afterwards (`other-release`).
+
+### Y04-2 Test helpers that build a database from before a migration
+- Kind: removal
+- What / which older thing it serves: `olderLibrary` stops the chain before a given file, `converted` runs the rest, and the other exports check what the conversion did.
+- Places: `test/migration-fixtures.ts:1-85` (whole file). Used only by `test/change-scope-migration.test.ts:8`, `test/highlight-note-migration.test.ts:14`, `test/one-digest-migration.test.ts:15`, `test/tidy-migration.test.ts:14`, which go with it.
+- Proof: all four users test one conversion each of the chain in Y04-1. With one baseline there is no earlier file to stop at (`name < next`, line 23). Commit d912940c removed the same kind of builders at the last baseline.
+- Needs a step first: Y04-1
+
+### Y04-3 The `BOT_ADDRESSES` exception in AGENTS.md
+- Kind: removal
+- What / which older thing it serves: the sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`" permits the old addresses that the installed bot script calls.
+- Places: `AGENTS.md:46`. The code is `src/http/app.ts:15-23`; the same exception stands in `docs/architecture/extension-and-threadsift-bot.md:3`.
+- Proof: the map only sends `/api/items`, `/api/items/batch` and `/api/topics` to their place under `/api/v1`. Its only caller is the bot script (`bot/scripts/threadsift.sh:30-37`), which can call `/api/v1` itself. Roadmap item 3 plans this.
+- Needs a step first: release a bot script that calls `/api/v1/...` and install it on his Grok Bot. Until then the bot's check, search, topics, save and bookmark sends would answer 404.
+
+### Y04-4 "Until v1.0.0" as a limit of the rule against old forms
+- Kind: removal, my choice
+- What / which older thing it serves: the words make the rule end at v1.0.0, so from then on they invite agents to keep code for older builds, clients and tabs.
+- Places: `AGENTS.md:46` ("Until v1.0.0 nothing serves an older build, ..."). Same words in `docs/architecture/extension-and-threadsift-bot.md:3` and `docs/architecture/database-and-search.md:46`.
+- Proof: no current behaviour reads them. They only set when support for older builds may start. The rest of the line (convert once, lose nothing, prove it with edge values) stays, because his own data still has to be converted at each schema change.
+- Needs a step first: none. He loses the promise that compatibility starts with v1.0.0, so he decides what the rule says after the release.
+
+### Y04-5 `source = 'x'` on thread comments
+- Kind: removal
+- What / which older thing it serves: the condition separated X replies from Reddit comments, which Threadsift stored until 71e9f1fc (30 December 2026).
+- Places: `src/features/x/core/x-check-ids.ts:12`; the same condition in `src/features/x/core/x-check-locate.ts:86` and `src/features/item/core/thread-removal.ts:40`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). `thread_comments` is filled only by `commentInsert` (`src/features/item/core/thread-store.ts:104`) from an X thread, and by a Restore of the same layout. `migrations/0002_one_digest.sql:153` deleted every Reddit row. So the condition is true for every row. The condition beside it, `kind = 'comment'`, stays: an X read with missing replies still writes a `more` row (`src/features/source/core/thread-parse.ts:82`).
+- Needs a step first: every Instance has migration 0002 applied
+
+### Y04-6 The `source` column of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: the column told Reddit threads from X threads. It now has one value.
+- Places: `test/table-rows.ts:52`, `:58` (fixture cells); `src/core/schema/thread-tables.ts:23`, `:33`, `:41`, `:61`; written at `src/features/item/core/thread-store.ts:90`, `:108`; exported at `src/features/backup/core/backup-tables.ts:36`, `:41`. The CHECK at `thread-tables.ts:63` still allows `'reddit'`, which nothing writes: that branch is a plain removal. `docs/architecture/database-and-search.md:38` explains why it stayed.
+- Proof: after Y04-5 no query reads the column. Only the foreign key (`item_id`, `source`) to `items` uses it, and the unique index `items_id_source` (`src/core/schema/item-tables.ts:72`) exists for that key. Unsure because the key also makes the database refuse a thread under an Item that is not from X. `x_posts` and `x_authors` have no such protection and use a plain `item_id` key.
+- Needs a step first: the new baseline and a conversion of his databases. Do Y04-5 first.
+
+### Y04-7 The generic import cursor
+- Kind: unsure
+- What / which older thing it serves: the table `imports`, the field `import` of `POST /api/v1/items/batch` and `GET /api/imports/{name}` kept the place of a bookmark run for older bot scripts (`x-bookmarks`, `x-bookmarks-all`).
+- Places: `test/table-rows.ts:137` (fixture row); `src/core/schema/import-tables.ts:7`; `src/core/contract/import-contract.ts:5-7`, `:11-38`, `:64-72`; `src/features/paste/core/import-cursor.ts`; `src/features/paste/http/import-route.ts`; `src/features/paste/http/batch-routes.ts:41` and the answer field `import`; `src/core/contract/batch-wire.ts:17`; `src/features/backup/core/backup-tables.ts:151`.
+- Proof: today's bot sends only `{"links": [...]}` (`bot/scripts/threadsift.sh:237`) and keeps its place in `x-bookmarks-marker` (`:35-36`), which has its own table `bookmark_window`. d912940c removed the last use of the old names from the bot. The web app, the Extension and `skills/threadsift-api/SKILL.md` never name the cursor. The API document shows only paths under `/api/v1/`, so it describes how to write a cursor but not the route that reads it. Unsure because any agent can still find `import` in that document and use it.
+- Needs a step first: check that none of his own scripts sends `import`, and that his bot runs the current script. The table goes with the new baseline.
+
+### Y04-8 Placing Highlights again during a Restore
+- Kind: unsure
+- What / which older thing it serves: the Restore phase `highlights` looks for each Highlight again in the restored text. That changes a place only when the zip's place does not fit this build's text, as after an older build that projected text differently.
+- Places: `src/features/backup/core/restore-highlights.ts:1-96`; `src/features/item/core/highlight-restored.ts`; `src/core/contract/restore-contract.ts:16`, `:79-83`, `:91` and the `highlights` entry of `PHASE_STARTS`; `src/features/backup/core/restore-phase.ts:45`; `src/features/backup/core/restore-search.ts:18`; `src/features/backup/http/restore-route-text.ts:13`; `test/restore-highlights.test.ts`.
+- Proof: an Export carries `status`, `start`, `prefix`, `suffix` and `hint`, and Restore takes only a zip with the same migration and record layout. Each current write that replaces a text places its Highlights in the same batch. The phase itself leaves a text above 256 KiB as the zip has it, so Restore already relies on exported places. The search parts it writes were written by the phase before (`src/features/item/core/search-rebuilt.ts:136-142`). The test has to damage the source first (`update highlights set start = 0`) to see an effect. Unsure for two cases: a zip edited by hand, and a comment row that Restore leaves out as a duplicate, whose Highlight this phase marks as no longer found.
+- Needs a step first: take a fresh Export with the build that removes it. Older zips with the same layout would keep the places they hold.
+
+## Looked old but stays
+
+- `test/statement-plans.ts:29` `UNKNOWN_HERE`: not only for old schemas. In a run of a copy, the current `test/tidying.test.ts` reached it with a statement on a table `older` that the judged database lacks; `tidy-migration` and `one-digest-migration` did not reach it.
+- `src/features/x/core/x-check-ids.ts:12` `kind = 'comment'`: `more` rows are still written.
+- `src/features/x/core/x-check-ids.ts:46` slice `old`: posts older than a year, used when a whole check fails (`x-check-slice.ts:18-21`).
+- `web/src/settings/XLimitForm.tsx:31` `previous`: the limits the form was based on, so a second tab cannot be overwritten.
+- `src/features/backup/core/export-refused-records.ts`: judges today's records by the rule of Restore, for example a row too large for Cloudflare.
+- `tools/release-versions.ts:10`, `:85` `FIRST_STABLE`, `beforeFirstStable`: the current way to send the Extension alone to the stores before v1.0.0 (`tools/extension-alone.ts:20`). It ends with that release.
+- `tools/release-plan.ts:46-79` "is newer": two stable tags can be pushed before the first plan runs, and a store refuses a lower version.
+- `tools/tested-tree.sh:26` `previous_filename`: the old name of a file renamed in the same pull request.
+- `migrations/0006_tidy.sql:42` index `jobs_by_item`: serves the cascade from `items` and the lookups by Item that include finished jobs.
+- `test/write-order.test.ts:54` `title` of a thread: an X thread still fills it from its post (`src/features/x/core/x-thread.ts:147`), and `fetchedThread` reads it.
+- `src/core/contract/setup-code.ts:4-6`: two minimums with the same value, one for each operator code; both are current.
+- `AGENTS.md:14` `oxfmt migrations/meta`: the normal way to add a migration, also after the baseline.
+
+## Files
+
+All under `~/.cache/threadsift-compat/src/`.
+
+- `~/.cache/threadsift-compat/src/README.md`: read
+- `~/.cache/threadsift-compat/src/web/src/library/tidied-text.ts`: read
+- `~/.cache/threadsift-compat/src/test/statement-plans.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-wire.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/lead-picture.ts`: read
+- `~/.cache/threadsift-compat/src/test/write-order.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/table-rows.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/clock.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-metered.ts`: read
+- `~/.cache/threadsift-compat/src/tools/tested-tree.sh`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/ports.ts`: read
+- `~/.cache/threadsift-compat/src/test/migration-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsList.tsx`: read
+- `~/.cache/threadsift-compat/src/test/made-picture.test.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0006_tidy.sql`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/markdown-escape.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-plan.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/release-versions.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/setup-code.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/ServiceLines.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/TokenForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-refused-records.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/ActivateKey.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/search-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-ids.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/WithBreaks.tsx`: read
+- `~/.cache/threadsift-compat/src/test/state-owner-lint.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/XLimitForm.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletion-messages.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-derived-withdraw.ts`: read

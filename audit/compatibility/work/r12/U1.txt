@@ -1,0 +1,98 @@
+# U1: unread members
+
+Every removal marked "compiler-checked" was deleted in a throwaway copy, all of them together. The product code (`src`, `web`, `extension`, `tools`) still typechecked. Only the tests named in each entry broke.
+
+### U1-1 column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: Holds the saved reading place, which #1440 (0bc2eac0) removed. The column, its own CHECK and the table CHECK `items_read_at_end_check` stayed.
+- Places: `src/core/schema/item-tables.ts:19-20`, `:30-33` (`readingProgressColumn`), `:54`, `:65-67` (`items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`); `src/features/backup/core/backup-item-table.ts:31` (`leftOut`); `docs/architecture/database-and-search.md:38`; `test/restore-row-rules.test.ts:28-29`; `migrations/0000_library.sql:48`, `:55`
+- Proof: No code writes or reads it. `migrations/0002_one_digest.sql:212` sets every value to NULL. The docs say it stays "always null" only because a table CHECK names it and `items` must not be rebuilt. `items_read_at_end_check` can never fail while the column is null. `opened` holds the current state.
+- Needs a step first: every Instance must have run migration 0002. The column can go only with a rebuilt `items`, so do it in the new single baseline (roadmap item 1): convert each database and make a fresh Export that restores before the old one is discarded.
+
+### U1-2 `'reddit'` in the CHECK of `thread_comments.source`
+- Kind: removal
+- What / which older thing it serves: Allows comments of Reddit threads, which nothing has saved since #1438 (1a54df54).
+- Places: `src/core/schema/thread-tables.ts:63` (`thread_comments_source_check`); second half of the sentence at `docs/architecture/database-and-search.md:38`; `migrations/0000_library.sql:744`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and the CHECK of `threads` already allows only `x`. `migrations/0002_one_digest.sql:153` deleted every Reddit comment. The docs name this CHECK as a leftover. The narrower CHECK still refuses other values.
+- Needs a step first: every Instance must have run migration 0002. Then change it in the new baseline, as in U1-1.
+
+### U1-3 conditions `thread_comments.source = 'x'`
+- Kind: removal
+- What / which older thing it serves: Kept stored Reddit comments out of the X check and the removal of X replies.
+- Places: `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`); `src/features/x/core/x-check-ids.ts:12` (`storedIds`); `src/features/x/core/x-check-locate.ts:86` (`replies`)
+- Proof: The only possible value is `x`, see U1-2, so the condition is always true. The one in `thread-removal.ts` was deleted in the copy; the typecheck and the withdrawal tests that were run passed. The other two are proven by reading only. The conditions on `items.source` in `x-check-locate.ts:41`, `:116` and `:131` are not part of this.
+- Needs a step first: every Instance must have run migration 0002.
+
+### U1-4 columns `threads.source` and `thread_comments.source`
+- Kind: unsure
+- What / which older thing it serves: They told Reddit threads from X threads. Today each holds the constant `x`.
+- Places: `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; `src/core/schema/item-tables.ts:72` (`items_id_source`, the target of both foreign keys); `src/features/item/core/thread-store.ts:45`, `:52`, `:62`, `:90`, `:108`; `src/core/contract/item-contract.ts:14-16`; `src/features/backup/core/backup-tables.ts:36`, `:41`
+- Proof: After U1-3 nothing reads either column. They are written, exported and restored. What they still do: the foreign key (`item_id`, `source`) makes the database refuse a thread on an Item that is not from X. No case was found in which today's code writes one, but an altered Export could hold one, and I did not check whether another Restore rule refuses it.
+- Needs a step first: the new baseline and a fresh Export, because both columns are in the Export.
+
+### U1-5 `revision` in the answer of the AI settings
+- Kind: removal
+- What / which older thing it serves: The web form sent it back when it connected an OpenRouter key and loaded model lists. #1439 (6a584e54) removed both.
+- Places: `src/core/contract/ai-settings-contract.ts:111` (`AiSettingsViewSchema`); `src/features/ai/core/ai-settings.ts:39` (`aiView`)
+- Proof: Compiler-checked, no test broke. #1439 deleted the last readers in `web/src/settings`. Keep `LoadedAi.revision` and the table `ai_settings_revision`: `src/features/ai/core/ai-kind-model.ts:59` and `:93` use them to notice changed settings.
+- Needs a step first: none
+
+### U1-6 `item.savedAt` in the entries of the Highlights page
+- Kind: removal
+- What / which older thing it serves: The earlier Highlights page showed the saved date of the Item. The redesign #1140 (5218ebc4) dropped it.
+- Places: `src/core/contract/highlights-page-contract.ts:19` (`ItemRefSchema`); `src/features/item/core/highlights-page.ts:143`, `:162`; "saved date" in the text of `src/features/item/http/highlights-page-route.ts:26`; `test/highlights-page.test.ts:97-98`
+- Proof: Compiler-checked. Only that test reads it. The route is `/api/highlights`, outside the agents' `/api/v1`, and neither the skill nor the bot script calls it. An agent token with the `read` scope can still call the route, so an own script of the owner would lose the field.
+- Needs a step first: none
+
+### U1-7 `statusId` and `url` in the stored context of an `x_intake` task
+- Kind: removal
+- What / which older thing it serves: A second copy of the address, there since the first version of the task (f2fc4bc3). No older reader was found, so this is dead data of unknown purpose.
+- Places: `src/core/contract/x-intake-contract.ts:24-25` (`IntakeContextSchema`); `src/features/x/core/x-intake.ts:45`
+- Proof: Compiler-checked, and `test/x-intake-answer.test.ts` passed. `holds` reads only `itemId` and `generation`, `describe` reads only `language`, and the answer takes the status id from the Item (`src/features/x/core/x-intake-answer.ts:56`). Keep both fields in the task's input (`intakeInputText`): the bot skill reads `input.statusId`.
+- Needs a step first: none. The schema ignores unknown keys, so a waiting task with the old context still works.
+
+### U1-8 `pending` in the progress of the X check
+- Kind: removal
+- What / which older thing it serves: The list of posts still to be judged. Dead code; no older version was linked to it.
+- Places: `src/features/x/core/x-verify-state.ts:14`, `:97`; `test/x-verify.test.ts:48`
+- Proof: Compiler-checked, and `test/x-verify-job.test.ts` passed. Product code reads only `kind === "asking"`; the next posts come from `sliceOf`. Keep the local `pending` in `progressOf`, which decides the kind.
+- Needs a step first: none
+
+### U1-9 `status` in the result of `sendBotTask`
+- Kind: removal
+- What / which older thing it serves: The HTTP status of a failed send. Dead since it was added in 5cc6509f, as far as found.
+- Places: `src/features/ai/core/bot-task-send.ts:21` (`BotSend`), `:51`
+- Proof: Compiler-checked, no test broke. `src/features/ai/core/bot-step.ts:44` reads only `kind` and `reason`, and `bot-verify-task.ts:26` ignores the result. The status that Verify shows comes from the column `ai_tasks.status`, which `failedAiTask` writes; that stays.
+- Needs a step first: none
+
+### U1-10 `ownerKey` in the info file of the screenshot tool
+- Kind: removal
+- What / which older thing it serves: Dead data, added on 30 December (ea72726c). No reader was found.
+- Places: `tools/screenshots/info.ts:11`; `tools/screenshots/serve.ts:37`
+- Proof: Compiler-checked. `shoot.ts` uses the cookie, `ids` and `empty`, and the layout-check skill does not mention the key. A person could still read it from the file to sign in by hand. Keep `Instance.ownerKey` in `tools/sample-instance`, which was not examined for this.
+- Needs a step first: none
+
+## Looked old but stays
+- `BackupTable.leftOut`: only tests read it, but they use it to prove that each column is either exported or left out on purpose.
+- `digestPrompt().counts.omitted`: goes to the log through `...prompt.counts` (`digest-kind.ts:70`).
+- `useLibrary().save`: looks unread, but `use-library-view.ts:59` needs it; removing it broke the typecheck.
+- `verified-without-recipients` and `tail-unverified-without-recipients`: `storedVerdict` builds them from a template today.
+- `unsupported-reddit`: written for an older Extension, but an API caller can send a `page` for a Reddit link today and must be refused.
+- `source` of a Related Item: the web app does not read it, but it is part of `GET /api/v1/items/{id}` for agents.
+- `field`, `import`, `next`, `updatedAt` and the error codes in API answers: some have no reader in this repository, but they are in the answers to agents and scripts.
+- `polls`, `places`, `media`, `topics`, `calls` in `x-api-posts.ts:139-143`: a strict schema names what X may send.
+- `displayName`, `profileImageUrl`, `authorId`, `leftOut` as `z.never()` in `x-wire.ts`: they refuse input from the bot.
+- `copy_layout`: written by each Daily copy and compared to find out whether today's copy counts. Angle Q2 should judge its part after an update.
+- `BOT_ADDRESSES` (`src/http/app.ts:15`): support for the installed bot script, but not an unread member. Left to Q11.
+
+## Covered
+- **Method:** the TypeScript 7.1 compiler API over both projects (`tsconfig.json`, `extension/tsconfig.json`). It listed 21,813 members declared outside the tests: interfaces, type literals, classes, Zod objects, Drizzle tables and selects, object literals. 5,674 had no direct reader in product code.
+- **Type members (326):** each was removed in memory and the product code checked again. The ones without a reader's error were then followed by hand.
+- **Object literals without an expected type (3,815):** 2,874 were removed and checked the same way, and 1,108 caused no error. I read those as a grouped list and opened the code of the doubtful ones, not of all.
+- **The other 941 of these:** route declarations, table definitions, sample library data and the rules in `tools/checks` were not removed one by one. I judged them from their lists: names, container, readers by name.
+- **Object literals with an expected type (about 1,240):** judged through the member of that type. For lookup tables, a script searched for enum values that no code produces (874 values); its 84 hits were judged from the list and the doubtful ones by search.
+- **Followed by hand:** SQL and JSON keys, spreads, and the fields of API answers against the web app, the Extension, the bot script and the API skill.
+- **Partial:** log fields were taken as read by the owner. In `bot/` I compared the JSON fields and looked through the state files of the script, but did not trace each state file. Members of root configuration files were left to U6.
+- **Limit of the method:** a member that is only passed on between types counts as read, so a longer chain that ends nowhere can be missed.
+- **Tests run on the copy with the removals:** six files, 35 tests, all passed (`x-intake-answer`, `x-verify-job`, `grok-bot-provider-save` and three withdrawal files). The whole suite was not run.
+- **Failed search:** a `find` over the whole disk for another TypeScript copy ran past its time limit. It was not needed and nothing from it was used.

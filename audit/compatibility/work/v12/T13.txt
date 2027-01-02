@@ -1,0 +1,33 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 1
+
+Checked at d87f10a4. Nothing was run; all points were settled by reading the code, its history and the known entries.
+
+## Covered
+- H03-11 -> T13-2 (stored Digests), T13-3 (sent Digests), T13-4 (the strict object), T15-3 (the old wording and `summary` in the test), R1-T13-1 (`LONG_POINTS`)
+- H07-10 -> T13-2, T13-3, T15-3, R1-T13-1 (`LONG_POINTS`)
+- H10-5 -> T13-2, T13-3, T13-4, T15-3
+- Q10-10 -> T13-2, T13-3, T15-3
+- Q12-9 -> R1-T13-1 (the check in `pickPrompt`, `fitsAiInput`, the test and its two constants)
+- Q2-10 -> T24-1
+- Q4-5 -> T13-2, T13-3, T15-3
+- Y35-2 -> T13-2, R1-T13-1 (`LONG_POINTS`)
+- Y45-2 -> T13-2, T13-3, T15-3
+
+Places that the script marked as unknown:
+- `test/related-picks.test.ts:12` and `test/library.test.ts:12` are not places. The finds only say "12 points" after a file name. The real lines (`test/related-picks.test.ts:18-19,169-189`, `test/library.test.ts:134,136,138`) are in R1-T13-1 and T15-3.
+- `test/x-verify-job.test.ts:91-136` (Q2-10) needs no change for T24-1. No test in this file stores a row that cannot be read. The word "unreadable" in lines 91, 120 and 136 is the fetch result of an Item, which stays. The tests plant readable verdicts ("rejected", or a thread with fewer replies). The only test of an unreadable row is `test/x-verifications.test.ts:96-112`, which T24-1 names.
+
+H03-11, H10-5 and Y45-2 want to refuse a longer list from a caller, against T13-3 ("stays"). They bring no new fact: H03-11, Y45-2, H07-10, Q10-10 and Q4-5 name the lost tolerance themselves. `SuppliedDigestSchema` (`src/core/contract/digest-schema.ts:27-31`) still takes 12 points of 1,200 characters, so T13-3 stays right and only the stored side goes (T13-2).
+
+## Changes to known entries
+None.
+
+## New entries
+### R11-T13-1 The case "a thread" in the test of a refused Reddit link
+- Class: none, it guards a current rule
+- Verdict: stays
+- Merged from: Y49-2
+- What it is: `test/reddit-link.test.ts:20` sends `content: "[]"` with a Reddit link and expects 400 and no Item (`:40-46`).
+- Proof: the text `"[]"` is not the older Extension's form. That was a list, `["[]"]`, and its case is `test/extension-refusals.test.ts:57-63`, which T28-6 deletes. `content` is an optional text today (`src/core/contract/save-wire.ts:9`), so this request passes the schema and reaches the refusal "only an X post link takes content" (`src/features/paste/core/thread-paste.ts:42-44`). Concrete case: an agent sends the text of a Reddit thread in `content`. A search of the tests for `content` in a save request found no other case with a link that is not an X post, and T28-6 relies on this one for that refusal.
+- Step first: none
+

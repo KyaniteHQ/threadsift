@@ -1,0 +1,36 @@
+## Kept
+### R11-T07-1 The write check understands constructor parameters that declare a field, which the repository cannot use
+- Class: B
+- Verdict: delete now
+- Merged from: Y47-8 (the part `TSParameterProperty`)
+- What it is, and which older thing it serves: `namesBound` lists the names that a parameter or pattern binds. Its last branch handles `constructor(private x: T)`. No file in `src` has that form, and none can: the compiler refuses it and Node cannot start such a file. No older version is behind it.
+- Places:
+  - `tools/checks/writes/source-model.ts:110-112` (`namesBound`): delete the `TSParameterProperty` case, so that the three lines become `return pattern.type === "RestElement" ? namesBound(pattern.argument) : [];`. This is the only place; no test, doc or other tool names the form.
+- Proof:
+  - The model is built only from `src/**/*.ts` (`tools/checks/writes/check-writes.ts:6`) and from texts in the two tests, none of which has a constructor.
+  - `tsconfig.json:7` sets `erasableSyntaxOnly` and includes `src/**/*.ts`. It has done so since fd7ca2b5 (2026-11-04). `src` has no `@ts-expect-error`, `@ts-ignore` or `@ts-nocheck`.
+  - The container starts the sources directly (`Containerfile:29`). Node 26 stops at such a file with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` (tried again).
+  - Every constructor in `src` was looked at, also the two that span lines (`src/targets/node/claude-code.ts:123`, `src/targets/node/codex-cli.ts:64`): all take plain parameters.
+  - The branch came with 4f09c6d6 (#1391, 2026-12-28), after the compiler rule, so it never had an input.
+  - Tried again in a copy without the branch: `tsc` on the root project, `oxlint` and `oxfmt` on the file, `check:writes`, `check:stored-state`, `test/check-writes.test.ts` (115 tests) and `test/check-writes-guards.test.ts` (1 test) all pass.
+- What was tried to save it: a draft file that fails the type check can still reach the check. The entry's author tried this: the result was one finding more and none lost. Such a file cannot be merged or started, so no behaviour of today is lost.
+- Must keep working, and how to check it: names from plain, object, array, default and rest parameters. Run `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2
+
+## Changes kept
+None; the file has no changes.
+
+## Tidying only
+None.
+
+## Wrong
+None.
+
+## Changes dropped
+None; the file has no changes.
+
+## Covered
+R11-T07-1 (kept, B), R11-T07-2 (verdict was "stays", not judged), R11-T07-3 (verdict was "stays", not judged)
+

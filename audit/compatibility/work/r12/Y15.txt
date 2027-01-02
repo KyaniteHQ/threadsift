@@ -1,0 +1,108 @@
+# Y15
+
+### Y15-1 Second lookup of YouTube links stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: `storedAddressPaths` lists the paths under which a YouTube video or page may be stored in another spelling (`m.youtube.com/watch?v=…`, extra query such as `&z=1`, `&list=…`). It serves Items saved before `parseLink` reduced every spelling to one address.
+- Places: in the share `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`). Its only users: `src/core/kernel/link-naming.ts:24` and `:86`, and through them `matchingAddresses` (`:47-83`, the `paths`/`candidates` branch and the `parseLink(key)` branch `:75-77`), `addressesOf` (`:85`), `storedLink` (`:94`, becomes `parseLink`), `storedAddressesRead`/`storedAddresses` (`:22`, `:36`, become an exact lookup), `Naming.addresses` (`:14`, `:112`) and `firstStored` (`:130`). Callers: `links-held.ts:21`, `save-link.ts:98` and `:242`, `page-save.ts:68`, `agent-token-budget.ts:164`, `item-filters.ts:63`. Tests: `test/kernel-reads.test.ts:238-275`, `test/item-list-order.test.ts:122-146`.
+- Proof: added by 72853412 (1 Dec 2026), whose message says "When only older spellings exist, reuse the lowest matching Item id". Every new Item gets its `normalized_url` from `parseLink` (`save-link.ts:242`, `page-save.ts:68`, `links-held.ts:14`) or keeps one already stored, and Restore copies rows of the same build. `parseLink` is stable for YouTube: 600,000 random addresses, parsed twice, gave the same address both times, once the malformed `??` queries described below were left out. So a stored address that differs from the wanted key but parses to it cannot arise. The one exception is a malformed query that keeps a leading `?` (such as `/x???v=q`): there the second parse drops one `?`, and after the removal pasting the stored form again could make a second Item. The tests build the old rows by hand.
+- Needs a step first: yes. The owner compares each `items.normalized_url` of a YouTube host with `parseLink(normalized_url).normalizedUrl` and rewrites those that differ. Where the wanted address already exists, he has to merge the two Items by hand, because the column is unique. Exports with such rows are replaced by a new one.
+
+### Y15-2 A captured page accepted for an Item stored under an older spelling
+- Kind: removal
+- What / which older thing it serves: `capturesItem` also accepts a page whose address equals the Item's key only after the key is parsed again. It is the same old spelling as Y15-1, on the Export and Restore side.
+- Places: `src/features/item/core/captured-page.ts:41` (`|| identity === parseLink(key).normalizedUrl`), reached from `src/features/backup/core/restore-rules.ts:27-38` and, in the share, `src/features/backup/core/export-record-line.ts:38`.
+- Proof: today's key is itself the result of `parseLink` (Y15-1), so the second comparison can only be true when the first is, apart from the malformed `??` query named there. `identity === key` stays and refuses a page that belongs to another link.
+- Needs a step first: the same as Y15-1, or an Export ends with `record-refused` for such an Item with a pending page.
+
+### Y15-3 Names for a database and bucket not called after the Worker
+- Kind: removal
+- What / which older thing it serves: `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` point a deploy at resources with other names. Those come from Workers made when the names were set freely in `wrangler.jsonc` or `cloudflare.names.json`.
+- Places: in the share `test/cloudflare-config.test.ts:64-69`, and the two stubs and the words "whatever the environment names" in `:71-77` (the `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` stub stays). Code: `cloudflare.config.ts:20-21`. Doc: the second paragraph of "Update an Instance on Cloudflare", `docs/guides/self-hosting.md:234`.
+- Proof: b51bfc0e removed `cloudflare.names.json`, added both variables in the same commit and told owners of older copies to set them. Today's first deploy always creates `<worker>` and `<worker>-files` (`docs/guides/self-hosting.md:177`, `README.md:99`), so an Instance made by today's build never needs them. What is lost: pointing a Worker at a database or bucket that someone created by hand under another name.
+- Needs a step first: yes. The owner reads the names under **Bindings** of each Worker. If `DB` or `FILES` has another name, he first moves the library by Export and Restore to a Worker with the standard names. Otherwise the next deploy starts with an empty library.
+
+### Y15-4 The state of a Restore that failed after it wrote rows, reached only when the build changes in mid-run
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that one build started and another build continues. Later units turn a changed migration or record layout into `failed` with `other-release` or `other-build`, and a `failed` Restore with written rows then holds the library until it is cancelled.
+- Places: in the share the whole `test/restore-holding.test.ts`. Code: `src/features/backup/core/restore-check-unit.ts:101-120` (`VerifiedRelease`, `verifiedRelease`) and `restore-phase.ts:14-23` (`afterRelease`, which then only awaits `releaseFor`); `src/core/library-hold/restore-hold.ts:20` (the branch `state = 'failed' and wrote = 1`); the field `holdsLibrary` of the failed state (`src/core/contract/restore-contract.ts:269`, `restore-state.ts:176`); `web/src/settings/RestoreBlock.tsx:184`; `web/src/settings/restore-text.ts:132-160` and `:183` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`). Tests: `test/restore-steps.test.ts` ("fails as an Export of another release when an update runs in between"), `test/restore-object-recovery.test.ts:75-76`, the `failed` cases of `test/library-hold.test.ts`. Doc: "and checks this again before each unit" in `docs/architecture/export-backup-and-restore.md:36`.
+- Proof: only two places end a running Restore as `failed`, both through `refusedUnit`: `checkUnit`, which runs before any row is written, and `verifiedRelease`, which passes on only `other-release` and `other-build`. The first check has already compared the migration and the layout, and both are fixed within one build, so a later unit can differ only after a deploy. Every other error of a later unit is thrown again, and after the last attempt the Restore is `paused` (`attemptsExhausted`), which holds the library by its state. 5de583c0 added the hold for "a Restore that a newer migration ended with `other-release` past the check".
+- What stays: the comparison in the phase `check`, both codes and their "Nothing was restored" messages, which refuse a zip of another build; `releaseFor`, because later units read the directory and the manifest; the column `wrote`, because Cancel and the undo use it; the states `running`, `paused`, `cancelling` and `cancel-failed` that hold the library. What is lost: after a deploy in mid-Restore the units fail on the same refusal until the Restore is `paused`, with a general message and not the reason. The library stays held and Cancel still works.
+- Needs a step first: finish or cancel every Restore, also a failed one, before the update that removes this, and before each later update. Otherwise a library half restored by a failed Restore opens for saving.
+
+### Y15-5 "a newer build" as a reason in the lint message on listed files
+- Kind: removal
+- What / which older thing it serves: the message of `threadsift/listed-file-deletes` tells agents to protect files that a newer build put there, which is support for running or rolling back beside another build.
+- Places: `tools/checks/lint/listed-file-deletes.ts:109`, only the words "a newer build"
+- Proof: one build at a time serves an Instance, and `AGENTS.md:46` says nothing serves another build. The rule itself stays, because a Restore or a later write of today's build can put a file there between the listing and the delete; the message names both.
+- Needs a step first: none
+
+### Y15-6 Check for a missing library identity in the X check lease
+- Kind: removal
+- What / which older thing it serves: a dead guard, not linked to an older build. Taking the lease requires that `database_identity` holds a row, and the code then handles an absent row again.
+- Places: `src/features/x/core/x-check-lease.ts:60` (`and exists (select 1 from ${databaseIdentity})`) and `:72` (`library === undefined ? null`), with the import `:12`
+- Proof: `migrations/0000_library.sql:1616` inserts the one row, a CHECK allows only id 1, and no code deletes it: the only write is the update in `library-identity.ts:54` (`libraryRenamed`). `libraryName` in the same module already turns the impossible case into an error, and `made-picture.ts:96` uses it that way. The guard came with c3acc90f. The comparison with the library that the lease was taken for (`showsLibrary`) stays, because a Restore changes the value.
+- Needs a step first: none
+
+### Y15-7 Triggers printed for single tables only
+- Kind: removal, my choice
+- What / which older thing it serves: the parameter `tables` picks the triggers of named tables, for an incremental migration that adds or rebuilds a table in an existing database.
+- Places: `src/features/item/core/item-revision-triggers.ts:107-114`; the same parameter of `libraryChangeTriggers` (`src/features/backup/core/library-change-triggers.ts:105`); `tools/checks/library-change-triggers.ts:4-8`; `docs/architecture/export-backup-and-restore.md:11` ("or a rebuilt one")
+- Proof: the only caller that passes `tables` to `itemRevisionTriggers` is that tool; `test/library-change-triggers.test.ts:150` calls it without. A single baseline needs the whole set, which the call without arguments prints. What is lost: after the next schema change, the author of an incremental migration picks the statements of the table out of the full output.
+- Needs a step first: none, but only together with the return to one baseline
+
+## Looked old but stays
+- `test/digest-state.test.ts:138` "a Digest of an older text", and `older` in `withdrawal-read.ts:171`: a refresh gives the Item a newer text while its Digest stays.
+- `test/note-conflict.test.ts` "stale revision": two tabs of the same build.
+- `export-record-line.ts:48-56` optional cells: today's Items have open work or a pending page only sometimes.
+- `export-record-line.ts:34-43` and the text `record-refused`: a check that refuses what Restore could not read.
+- `export-text.ts:33` "very long repository description": GitHub's text is stored without a limit (`github-fetch.ts:27`), and Restore has one.
+- `share-addresses.ts:43-61` `youtubeAddress`, and the host lists: people paste all these spellings today.
+- `listed-file-deletes.ts` itself: see Y15-5.
+- `preset-adjustments.ts:65` exception for `tools/checks/writes/derived-rows.ts`: that file still has `import type * as schema`.
+- `preset-adjustments.ts:3-33`: the current presets do turn such rules off. I read the Cloudflare one and not every rule of the nkzw one.
+- `cloudflare-config.test.ts:28` `keep_bindings`: keeps variables and secrets that the owner sets in the dashboard today.
+- `x-check-lease.ts:54` ended leases by age: a run that crashed.
+- `install-hooks.sh:8-10` `ours`: replaces the hook after every change of the development shell.
+- `.impeccable/design.json`: its fingerprint is that of `DESIGN.md` at 3f025dee, so the copy is out of date, but that is upkeep and not support for an older build. Every CSS variable it names is still defined in the repository.
+- `PrimaryNav.tsx:15` `"true"`: the page of a single setting under Settings.
+
+## Files
+- `~/.cache/threadsift-compat/src/.impeccable/design.json`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/PrimaryNav.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-record-line.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/Marked.tsx`: read
+- `~/.cache/threadsift-compat/src/test/restore-holding.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/settings-text.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/shared/copy-destination.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/PlaceLink.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-lookup.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/listed-file-deletes.ts`: read
+- `~/.cache/threadsift-compat/src/test/digest-state.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/screens-owner.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SequencedAnnouncement.tsx`: read
+- `~/.cache/threadsift-compat/src/test/item-polling.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingIcon.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/share-addresses.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/long-whole-links.json`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-cli.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/setup-code.ts`: read
+- `~/.cache/threadsift-compat/src/test/note-conflict.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/share.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/library-query.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiForm.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-revision-triggers.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/preset-adjustments.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/export-text.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderNote.tsx`: read
+- `~/.cache/threadsift-compat/src/test/cloudflare-config.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/withdrawal-read.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-search.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/japanese-line-breaks.json`: read
+- `~/.cache/threadsift-compat/src/web/src/app/opening-reads.ts`: read
+- `~/.cache/threadsift-compat/src/test/topic-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/tools/git-hooks/install-hooks.sh`: read
+- `~/.cache/threadsift-compat/src/test/item-opened.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-lease.ts`: read
+- `~/.cache/threadsift-compat/src/test/fetchers/batch.mts`: read
+- `~/.cache/threadsift-compat/src/test/sweep.test.ts`: read

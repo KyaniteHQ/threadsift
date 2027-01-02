@@ -1,0 +1,23 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-13 -> T21-1 ("Must keep working": `test/look-routes.test.ts:29-31` proves a refusal and stays; its retired names may become invented ones)
+- H05-15 -> T21-1 (server: `storedLook` and its caller) and T21-5 (browser: `cachedValues`, `knownCache`, stays). `tools/theme-script.ts:21` is judged in T21-5 too (v1). The find's step for the rows is not needed when `knownLook` reads them.
+- Q14-3 -> T21-1 (server) and T21-5 (browser, with `withKnown` in `design/system/settings.ts`, stays). Dropping the whole cache for one bad value needs another parse in place of this one, so nothing goes away as a whole.
+- Q2-17 -> T21-1 (server) and T21-5 (browser and theme script, stays). Its warning that the read would throw holds only for a strict parse of the rows, which T21-1 advises against.
+- Q4-11 -> T21-1 (`storedLook`), T21-4 (`knownLook` at `src/features/access/http/look-routes.ts:41`, stays) and T21-2 (`look-routes.ts:31` and `web/src/look/look-queue.ts:45` go with the route)
+- U3-8 -> T21-1, T21-4 and T21-2, split as for Q4-11
+- U3-9 -> T21-5 (stays: the browser's storage is outside data, and each missing setting needs its own default). `choiceNamed` and `storedChoices` were judged with it (v5), `withKnown` in v1.
+- Y01-1 -> T21-2 (my choice, delete after a step). The entry lists the whole chain. The place outside, `web/src/look/look-storage.ts:34-40` (`knownCache`, `readCache`), does not change: `guardFirstRead` still calls both (`web/src/look/look-queue.ts:134,141-142,152`), and the find itself says that they stay. Its two corner cases are cases 1 and 3 of the entry.
+- Y01-2 -> T21-1. The place outside, `knownLook` (`src/core/contract/look-contract.ts:44-53`), stays and takes over, as the entry says. The script's comment gives this range for `src/features/access/core/instance-look.ts`, which has only 42 lines. The entry also has the query for rows with retired keys.
+- Y01-3 -> T21-1 (test names, as for H01-13)
+- Y31-4 -> T21-1 (the same removal, with `knownLook` in its place)
+- Y31-5 -> T21-1 (test names, as for H01-13)
+- Y37-6 -> T21-1. With `knownLook` the answer leaves the unknown value out, so the browser does not refuse it and the find's step first is not needed.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

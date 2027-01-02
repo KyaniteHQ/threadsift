@@ -1,0 +1,115 @@
+# Share Y22
+
+### Y22-1 The `no-route` refusal of a delete
+- Kind: removal
+- What / which older thing it serves: a 404 from `POST /api/items/{id}/delete` is read as "this Instance has no such route", and the page then says it is from a different version and offers a reload. It serves a tab that talks to an Instance of another build.
+- Places: `web/src/store/deletion.ts:16` (`Refusal`), `web/src/store/deletion.ts:115` (case); `web/src/store/delete-api.ts:51-52`; `web/src/store/deletions.ts:65` and `:146`; `web/src/store/library-deletions.ts:32-34` (`showOtherVersion`)
+- Proof: today's route never answers 404: an Item that is not there gives 200 `gone` (`src/features/item/http/guarded-delete-route.ts:57-60`, `:81-84`). The id in the path always comes from an Item that the page holds. The other producer, `deletions.ts:65`, needs a missing sign-in name or a missing Instance time. `signIn` is a required string of a signed-in session (`src/core/contract/access-wire.ts:29`), and every answer carries the time header (`src/http/response-headers.ts:31`), so only an Instance without them gets there. Keep a guard for the null types there, but let it report `refused`. A stray 404 then falls into `default` of `delete-api.ts:213` as `refused`, and the Item is kept with the failed message. The same message in `parsedBody` (`web/src/base/calls.ts:171`) is outside this share.
+- Needs a step first: none (reload open tabs after the update)
+
+### Y22-2 Test: a Daily copy is not finished by another build
+- Kind: removal, my choice
+- What / which older thing it serves: the test, and behind it the comparison of `copy_layout` with the layout of the running build. It serves a copy that an older build started or finished.
+- Places: `test/daily-copy-races.test.ts:187-203`; code: `src/features/backup/core/daily-copy-rules.ts:12`, `:16-18` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:70-75`; `src/features/backup/core/export-format.ts:137` (`buildLayout`); doc sentence `docs/architecture/export-backup-and-restore.md:26`
+- Proof: with one build the hash is a constant, so every copy has either this value or `''`. Keep the meaning of `''`: the start of a Restore writes it (`src/core/export-runs/export-state.ts:172-177`), and it starts a new copy and hides the old ones as last good copy (`daily-copy-status.ts:44`). `test/daily-copy-races.test.ts:114` and `:159-185` cover that part. Keep the bucket half of `copyIsCurrent` and the failure `replaced`, because the owner can change the bucket during a copy. He loses: after an update that changes the migration or the exported columns, the new copy comes at the next daily time instead of at once, and a copy that runs during the update is finished by the new build instead of ended.
+- Needs a step first: before such an update, let a running copy end or stop the Instance; take a fresh Export after it
+
+### Y22-3 Test: a Daily copy by a build that is older than the database
+- Kind: removal
+- What / which older thing it serves: the test and `DATABASE_IS_OF_THIS_BUILD`, for an older build that still runs after a newer one migrated the database (deploy overlap on Cloudflare, or a rollback).
+- Places: `test/daily-copy-races.test.ts:205-218`; code: `src/features/backup/core/daily-copy-rules.ts:14`, `src/features/backup/core/daily-copy.ts:73`, `src/features/backup/core/copy-upload.ts:48`
+- Proof: both targets apply the migrations of their own build before any job or tick (`src/targets/node/database.ts:50-70`, `src/targets/worker/migrate.ts:22-46`), so the newest applied name equals the newest name of the journal unless another build wrote to the database. The test has to insert `9999_next.sql` by hand. In the overlap an old isolate could mark a zip of its own layout as good, and the new build could not restore that zip. Keep the rest of the precondition in `copy-upload.ts:48` (run still `ready` and `open`), and the `rebuild` with it: a Restore or a removed X post ends a run during the upload. Keep `NEWEST_APPLIED` for the manifest and the Restore check.
+- Needs a step first: none (let no copy run during an update, and take a fresh Export after it)
+
+### Y22-4 Test of the step from migration 0000 to 0001
+- Kind: removal
+- What / which older thing it serves: it applies `0000_library.sql`, adds an Export and its job, then applies `0001_daily_copy.sql`. It proves that data of the build before the Daily copy survives.
+- Places: `test/daily-copy-races.test.ts:221-259`, with the imports that only it uses (`:2-4`)
+- Proof: after one baseline there is no `0001` file to apply, and an empty Instance never holds an Export between the two files. What is current are the last assertions (`:248-258`): one live run of each kind (`exports_one_live`) and `exports_copy_check`. Keep these against the full schema, if he wants them.
+- Needs a step first: none by itself; it goes together with the chain of migrations (roadmap item 1)
+
+### Y22-5 Conversion statements of migration 0004
+- Kind: removal
+- What / which older thing it serves: the first three statements end every running or ready Export and open copy of the build before, empty `library_changes` and close the Export jobs. The rest of the file is current schema that belongs in the single baseline.
+- Places: `migrations/0004_waiting_links.sql:1-5`; lines 7-30 (table `waiting_links`, its index, its three triggers) move to the baseline
+- Proof: on an empty database the three statements touch no row. `waiting_links` itself is current: every column is written and read in `src/core/waiting-links/waiting-rows.ts`, and the index serves the query for due links (`waiting-rows.ts:211-212`).
+- Needs a step first: every real Instance has applied 0004 before the chain is joined, and its migration records are rewritten (roadmap item 1)
+
+### Y22-6 `data-choice` on a row of the model list
+- Kind: removal
+- What / which older thing it serves: a marker attribute without a reader. `web/src/settings/ModelRegion.tsx` counted the rows with a query for `[data-choice]`; that query is gone.
+- Places: `web/src/settings/ChoiceList.tsx:91`
+- Proof: it is the only occurrence of `data-choice` in the tracked files: no CSS, smoke, test or tool selects it. The last query left with 6a584e54 (#1439), which removed the Providers with an API key; the sister attribute `data-choices` is gone already.
+- Needs a step first: none
+
+### Y22-7 Second check of the executor in the answer of the bot
+- Kind: removal
+- What / which older thing it serves: `task.executor !== GROK_BOT_EXECUTOR` answers `unsupported` for a task that no bot can reach. Origin: 5cc6509f (#336); no older form is proven, the condition is dead.
+- Places: `src/features/ai/core/bot-answer.ts:46` (first half of the condition) and the import at `:4`
+- Proof: the task comes only from `callbackTaskOf`, which finds it by its `callback_hash` (`src/features/ai/core/callback-credential.ts:43-50`). Only `startBotTask` inserts a task with a hash, always with the executor `grok-bot` (`src/features/ai/core/bot-task-start.ts:85-88`); a task of a CLI gets `callbackHash: null` (`src/features/ai/core/ai-tasks.ts:58-61`), and only the bot step renews a hash (`bot-step.ts:112`). The read route for the same credential has no such check (`src/features/ai/core/ai-task-read.ts:32-34`). Keep `kind === null`: an X link task that is answered at the wrong address still gets `unsupported`.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/daily-copy-races.test.ts:114` (`copy_layout = ''`): the mark that the start of a Restore writes today.
+- `src/core/contract/agent-token-contract.ts` `UNREADABLE_SCOPES`, used by `web/src/settings/token-marks.ts:11`: today's build writes only valid lists, but this is the refusal of a corrupt stored value; without it one bad row makes the token list answer 500 (84605e5b).
+- `src/core/stored-files/item-file-objects.ts:33-39` (`resolvedFile` answers the plain key): files saved without or after a Restore lie at the plain key today.
+- `src/core/stored-files/item-file-objects.ts:207` `mappedJobId` beside `EMBEDDED_JOB_ID`: a file that the zip lacks loses its name in the row but keeps its `absent` object, so only this read sees its job id.
+- `src/features/backup/core/restore-rows.ts:70` (`null` for a column that is not in the backup): columns such as `added_by_token` are left out on purpose.
+- `src/features/backup/core/restore-phase.ts:32` (`undoing` beside `CopyPhaseSchema`): the owner can cancel a Restore.
+- `test/library-hold.test.ts:31` `other-release`: a refusal of an incompatible zip, which stays.
+- `src/features/x/core/x-intake-answer.ts:100` `unsupported`: a bot task of another kind can be sent to this address.
+- `src/features/x/core/x-intake-answer.ts:66` (stored Digest when the answer has none): an agent can send a Digest with an X link.
+- `web/src/access/LogWriteSection.tsx:16` `history`: the same tab after a reload, when the code was written before.
+- `web/src/store/queries.ts:94` (`search = null`): the list answer has `search` only for a search.
+- `web/src/store/deletion.ts:27` `doubted` and the second and last send: a lost answer on the network.
+- `vitest.config.ts:13` (`*[-_]test.*`, `test-*.*`): no file matches today, but 157ee3cf added them so that a test with such a name is not skipped in silence.
+- `vitest.config.ts:16` (`ExperimentalWarning`): `node:sqlite` no longer warns on Node 26.15.1, but reading the global `localStorage` still does.
+- `test/cli-sign-in.test.ts:66-73` (Claude Code from 2.1.354 on): the owner installs the program himself, so its version varies today.
+- `test/cli-sign-in.test.ts:18-19` (`NO_ALIASES`): a line that Codex itself prints.
+- `src/core/schema/alias-tables.ts` `address` and the index `item_aliases_item`: read by `src/core/kernel/link-naming.ts:123`, and the index serves the cascade from `items`.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderActions.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-marks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/LogWriteSection.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/queries.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/codex-check.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SavedToggle.tsx`: read
+- `~/.cache/threadsift-compat/src/smoke/passkey-flow.ts`: read
+- `~/.cache/threadsift-compat/src/test/related-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/use-panel.ts`: read
+- `~/.cache/threadsift-compat/src/bot/VERSION`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-rows.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-end.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/deletion.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/LibraryProviders.tsx`: read
+- `~/.cache/threadsift-compat/src/test/daily-copy-races.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/media-writes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ChoiceList.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-intake-answer.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-files.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/filled.ts`: read
+- `~/.cache/threadsift-compat/src/test/library-hold.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/remove-and-refocus.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/stored-files/item-file-objects.ts`: read
+- `~/.cache/threadsift-compat/src/migrations/0004_waiting_links.sql`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/detail-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/index.ts`: read
+- `~/.cache/threadsift-compat/src/test/opening-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/data/database-context.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-answer.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/parsed-json.ts`: read
+- `~/.cache/threadsift-compat/src/vitest.config.ts`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/SKILL.md`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/filter-counts-contract.ts`: read
+- `~/.cache/threadsift-compat/src/test/fitted-digest.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/render.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/pause.ts`: read
+- `~/.cache/threadsift-compat/src/test/highlights-page-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-phase.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/alias-tables.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Mark.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTemplate.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-read.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-secrets.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/cli-sign-in.test.ts`: read

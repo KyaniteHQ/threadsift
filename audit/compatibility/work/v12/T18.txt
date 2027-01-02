@@ -1,0 +1,45 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 18, triage round 12
+
+Checked at d87f10a4. Besides reading and searching, the removal of T18-1 was carried out in a scratch copy by its list of places (code, tools, tests, and the table and triggers in `migrations/0000_library.sql`), to see whether a place is missing:
+- The type check of `tsconfig.json`, `oxlint` over `src`, `test` and `tools`, `check:writes` and `check:stored-state` pass. No edited test keeps an unused import.
+- 9 test files that the entry touches or names pass (99 tests): `batch`, `restoring`, `token-budget`, `token-scopes`, `waiting-links`, `openapi`, `served-reads`, `restore-row-rules`, `bookmark-window`. So do 13 other files that read the table lists, the migrations or the batch route, such as `backup-tables`, `exported-tables`, `library-change-triggers` and `restore-altered-zip`.
+- `test/restore-limits.test.ts` fails in one case with "no such table: imports". That is the case for which the entry already gives a new version (`:99-128`). The new version was not applied here.
+- `test/bot-bookmark-sync.test.ts` fails in 3 tests in this sandbox, and the same 3 fail in an unmodified copy. It therefore says nothing about the removal.
+- Not run: the Worker tests, the check of the Extension, `check:doc-refs` (it needs git), and the rest of the test suite. The generated snapshot, the docs, the changelog and the two Restore texts were not edited in the copy; their places were only looked up.
+
+The places that the script calls unknown are wider ranges around lines that T18-1 lists one by one, or are not places at all (`batch-routes.ts:400` is the status 400; the file has 99 lines).
+
+## Covered
+- H03-12 -> T18-1 (says "unsure"; the check in step 2 of the entry answers its question)
+- H08-3 -> T18-1 (says "unsure"; same answer)
+- H08-4 -> T18-1 (reserved name) and T18-4 (address and field `cursor`)
+- H10-10 -> T18-1
+- H10-11 -> T18-1 (reserved name) and T18-4 (name and address)
+- H12-15 -> T18-1
+- Q1-11 -> T18-1 (says "unsure"; same answer as H03-12)
+- Q10-21 -> T18-1 (says "unsure"; its own step is the check in step 2. Names starting with `list-` come from the old Import page and are harmless too)
+- Q11-17 -> T18-1 (says "unsure"; same answer as H03-12)
+- Q14-10 -> T18-3 (`ItemList`, `HighlightsPage`) and T18-1 (`ImportState`)
+- Q4-6 -> T18-1 (its range `import-contract.ts:5-38` includes `BOOKMARK_IMPORT` at `:9`, which stays)
+- U2-1 -> T18-1 (of `test/token-budget.test.ts:66-113` only the lines in the entry go; the rest tests the budget)
+- Y04-7 -> T18-1 (says "unsure"; same answer as H03-12)
+- Y10-1 -> T18-1
+- Y12-1 -> T18-4 (address and the word "marker") and T18-1 (reserved name); see the note below
+- Y12-3 -> T18-1 (the route and its tests are listed there; see the note below)
+- Y14-4 -> T18-1 (says "unsure"; same answer as H03-12)
+- Y14-6 -> T18-1 (reserved name) and T18-4 (address)
+- Y36-1 -> T18-1
+- Y46-1 -> T18-1 (of `test/token-budget.test.ts:76-113` and `test/token-scopes.test.ts:116-183` only the lines in the entry go)
+
+Note on H08-4, H10-11, Y12-1 and Y14-6, which want a new address for the bookmark window, while T18-4 says "stays". T18-4 is right: `src/features/paste/http/bookmark-window-route.ts:22` is the only address of the window, and today's bot reads and writes there (`bot/scripts/threadsift.sh:35-36`). A new address would rename it and remove nothing. What does go is the refusal of the reserved name (`src/core/contract/import-contract.ts:17-19`), and T18-1 deletes it together with the cursor.
+
+Note on Y12-3, which starts from the read route alone. The route should not go alone while the field `import` stays: only its answer gives the `updatedAt` that a guarded save needs (`src/features/paste/http/import-route.ts:26`). T18-1 removes both together.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

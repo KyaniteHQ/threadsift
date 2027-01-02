@@ -1,0 +1,70 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H01-6 -> R1-T25-2 (the status in the answers) and R1-T25-3 (the column `ai_tasks.status`). Both are settled as removals, and the number that `retriesAi` needs stays inside the server.
+- H02-18 -> R3-T25-6 (stays: the owner updates Claude Code by himself, so a version without the recommended model is possible today). `tools/sample-instance/fake-claude.ts:20` answers the same version check and stays with it.
+- Q1-19 -> T25-13 (its worry about `placeWithdrawn` is answered there with a read-only check)
+- U3-15 -> T25-7 (stays). The entry in v1 lists the same lines of `x-passage.ts`, and its two current cases are the ones the find names: a backup with wrong places, and a text in a file.
+- Y05-10 -> T25-15 (stays). Its open question is answered there: the two install targets can know different Unicode versions. The test places stay with the code.
+- Y20-2 -> T25-13 for the value `ambiguous`. The rest of the find, the column itself, is new: R11-T25-1.
+- Y39-6 -> T25-7 (stays). The case `misplaced` in `test/x-withdraw-rows.test.ts` and the one in `test/x-short-link-refetch.test.ts` are listed in v2 and v4 as places that stay. Line 194 only reads the same flag.
+
+## Changes to known entries
+none
+
+## New entries
+### R11-T25-1 The column `highlights.status`, which only repeats whether a Highlight has a place
+- Class: A (the reason for a lost Highlight, which the API sent as `reason` until 28 December 2026)
+- Verdict: delete after a step
+- Merged from: Y20-2 (the part beyond T25-13)
+- What it is, and which older thing it serves: each Highlight stores a status beside its place `start`. A CHECK makes `attached` the same as "`start` is not null". So the only thing the column ever added was which reason a lost Highlight had, `gone` or `ambiguous`. The API no longer sends that reason, and T25-13 removes the second value. After that the column says nothing that `start` does not say.
+- Places:
+  - `src/core/schema/highlight-tables.ts:20` (`status`): delete
+  - `src/core/schema/highlight-tables.ts:28-31` (CHECK `highlights_start_when_attached`): delete
+  - `src/core/schema/highlight-tables.ts:1-2` (imports `sql`, `check`) and `:4` (`HIGHLIGHT_STATUSES`): delete these names
+  - `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`): delete the whole constant
+  - `src/core/contract/highlight-anchor.ts:18` (`Anchor`, member `ambiguous`): delete
+  - `src/core/contract/highlight-anchor.ts:89` (`anchorIn`): answer `{ status: "gone" }`. The type `Anchor` with `attached` and `gone` stays; it lives only in memory.
+  - `src/features/item/core/highlight-places.ts:38-39` (`placeWithdrawn`): read `start` in place of `status`, and ask `start === null` in place of `status === "gone"`
+  - `src/features/item/core/highlight-places.ts:70` (`Place`): remove `"status"`
+  - `src/features/item/core/highlight-places.ts:77` (`placeOf`): delete the line
+  - `src/features/item/core/highlight-places.ts:87` (`placeWrites`): delete the line
+  - `src/features/item/core/highlight-places.ts:140` (`reanchoredPost`): remove `status: "gone"`
+  - `src/features/item/core/highlight-places.ts:147` (`reanchoredPost`): delete the line
+  - `src/features/item/core/highlight-save.ts:39` (`existingHighlight`) and `:56` (`highlightInsert`): delete both lines. The comparison with `start` in line 40 already leaves out rows without a place.
+  - `src/features/item/core/highlights.ts:66-72` (`highlightOf`): answer `unattached` when `row.start === null`, otherwise `attached` with `start`. The error "is attached and has no place" goes, because the CHECK already made it unreachable.
+  - `src/features/item/core/highlights-page.ts:87` (`found`): `(${highlights.start} is not null)`
+  - `src/features/item/core/thread-store.ts:34` (`HIGHLIGHTED_COMMENT`): `${highlights.start} is not null`
+  - `src/features/item/core/highlight-anchoring.ts:76` and `:79` (`anchorsHold`): compare only `[id, start]`, in the list and in the SQL
+  - `src/features/item-note/core/plan-source.ts:68` (`plannedReads`): select `start: highlights.start`
+  - `src/features/item-note/core/item-files.ts:29`, `:83` and `:86` (`NotedItem`, `found`): `start: number | null`, and `found: start !== null`
+  - `src/features/backup/core/restore-rules.ts:63-64` (`HIGHLIGHT_RULE`): delete. `isAbsent` stays, other rules use it.
+  - `src/features/backup/core/backup-tables.ts:17` (import), `:117` (`"status"`) and `:124` (`rule: HIGHLIGHT_RULE`): delete
+  - `tools/checks/writes/derived-rows.ts:335` (`"status"`): delete
+  - `migrations/0000_library.sql:255` and `:258` (column and CHECK) and `migrations/0002_one_digest.sql:149` (``SET `status` = 'gone'``): gone in the new baseline (T01-1)
+  - `test/restore-row-rules.test.ts:9` (import) and `:60`: `highlights: [{ start: [null, 0, 1] }]`
+  - `test/restore-highlights.test.ts:19`, `:23` and `:60`: remove `status`, and ask `start !== null && start !== 0`
+  - `test/table-rows.ts:128`, `test/x-passage-marks.test.ts:94`, `test/x-withdraw-marks.test.ts:117`: delete the line
+  - `test/item-writers-neighbour.test.ts:148`: remove `"highlights.status"`
+  - `test/export-changes.test.ts:70`, `test/restore-search.test.ts:228`, `test/paged-reads.test.ts:49-50`, `test/pasted-text.test.ts:257`, `test/supplied-thread-race.test.ts:17`: remove the column and its value from the insert
+  - `test/item-reads-neighbour.test.ts:216`, `test/x-removed-copies.test.ts:416`: remove `status = 'gone',` from the update
+  - `test/item-withdraw-neighbour.test.ts:122`, `test/supplied-thread-race.test.ts:62`: `start is null` in place of `status = 'gone'`
+  - `test/x-withdraw-publish.test.ts:157`: `start is not null`
+  - `test/item-reads-neighbour.test.ts:161` and `:187`, `test/x-left-out-posts.test.ts:82`, `test/x-removed-copies.test.ts:303`, `test/x-withdraw-rows.test.ts:175`: select `iif(start is null, 'gone', 'attached')` in place of `status`, or expect `start`
+  - `test/one-digest-migration.test.ts` and `test/highlight-note-migration.test.ts` name the column too, and go as whole files with T01-1
+- Proof: the column and its CHECK came with 15075039 (9 November 2026, #171). There the API answered a lost Highlight with `reason: row.status`, the only use of the column that `start` could not serve. d912940c (28 December 2026, #1400) removed `reason` from the answer. Every reader left asks only "attached or not", which the CHECK makes equal to "`start` is set or not". `placeWithdrawn` asks for `gone` with an empty context and a `hint` above 0; `start === null` gives the same answer once no `ambiguous` row of that form exists. The change above was made in a copy, with the column taken out of the two old migration files. The type check of the main project, the linter on the changed `src` folders, `check-writes.ts` and `check-stored-state.ts` passed. So did all 66 test files that were run: those that name Highlights, and the `x-withdraw`, `restore` and `neighbour` files, without the two migration tests. `test/restore-worker.test.ts`, which restores on D1 and R2, first failed only because the sandbox blocked a folder of the Cloudflare tool, and passed with that folder moved.
+- What you tried to save it:
+  - The guard against a second writer (`anchorsHold`) compares the status. Every change between attached and lost also changes `start`, so `[id, start]` sees it. Only a change between `gone` and `ambiguous` is no longer seen, and nothing depends on it.
+  - A damaged or hostile backup: the rule refuses a row whose status and place contradict each other. Without the column there is nothing to contradict, and `start` keeps its own type check.
+  - A withdrawn X passage must never attach again. Its mark is the empty context and the `hint`, not the status; the `test/x-withdraw-*.test.ts` files passed.
+  - The API and the web app read `status` of a Highlight. That value is made in `highlightOf` and stays as it is.
+  - "Tidying only": a few conditions are written differently, but a column, a CHECK, a Restore rule, a list of values and an unreachable error go as a whole, and they are left from a removed answer.
+- Must keep working, and how to check it: the API still answers `attached` with `start`, or `unattached`. A quote that stands at several equally good places loses its place and gets it back when the text allows. A withdrawn X passage stays withdrawn after a refresh and after a Restore. Run `pnpm run typecheck`, `pnpm run check:writes`, `pnpm run check:stored-state`, `test/highlight-anchor.test.ts`, `test/restore-highlights.test.ts`, `test/restore-row-rules.test.ts`, `test/restore-worker.test.ts` and the `test/x-withdraw-*.test.ts` files.
+- Step first: the column leaves the database in the same release as the code, because it is NOT NULL and the new code no longer writes it.
+  - Check before: `select count(*) from highlights where status = 'ambiguous' and prefix = '' and suffix = '' and hint > 0` must give 0. Otherwise such a row would count as withdrawn for ever.
+  - No value has to be saved. Setting `ambiguous` to `gone`, as T25-13 asks, is not needed when the column goes in the same release.
+  - SQLite refuses `ALTER TABLE ... DROP COLUMN` here, because the CHECK names the column (tried with SQLite 3.54.1). So the table has to be rebuilt with its two indexes and its triggers, or the rows copied into the new baseline.
+  - Make a new backup afterwards. The new build refuses an older one as `unknown-column` (`columnsVerdict`, `src/features/backup/core/restore-registry.ts`).
+- Goes before or with: with T01-1 (the new baseline). It takes in T25-13 (the status `ambiguous` beside `gone`); if this entry is done, T25-13 needs nothing more. The count and the update of R3-T25-4 (the wider test for a withdrawn place) use `status = 'gone'`, so run them before the column goes, or write `start is null` in them. Both entries change `highlight-places.ts:39`; together it reads `start === null && prefix === "" && suffix === "" && hint === WITHDRAWN_HINT`.
+- Rough lines that go: about 25, and about 20 more are changed
+

@@ -1,0 +1,33 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+# Theme 20, triage 12
+
+Checked at d87f10a4 by opening the places the finds name and by a search over the whole repository for the symbols and texts of the state. No test or type check was run again.
+
+## Covered
+- H01-7 -> T20-1 (its doubt is settled there: the log line, the refusal and a working token list stay, only the extra state goes)
+- H03-14 -> T20-1
+- H04-11 -> T20-1
+- Q1-9 -> T20-1
+- Q2-9 -> T20-1
+- Q4-12 -> T20-1
+- U3-3 -> T20-1 (the separate `CreatedTokenSchema` is listed there too)
+- U5-15 -> T20-1 (the same doubt as H01-7)
+- Y20-6 -> T20-1 (the same doubt; its line `web/src/base/access-text.ts:199` is `:200-201`, as in the entry)
+- Y41-3 -> T20-1
+- Y49-3 -> T20-1 (the same doubt; it proposes the empty list that the entry uses)
+
+The place that the script marks as unknown, `src/features/access/core/tokens.ts:43-57`, is known. T20-1 lists `scopesOf` (`:43-49`) and `summaryOf` (`:54`); the lines between them do not change. `test/token-scopes.test.ts:240-290` is known too: the entry changes `:6`, `:255` and `:283`, and the rest of that test stays because it proves the refusal.
+
+Q4-12, U3-3 and Y41-3 propose a strict parse that throws, and Q1-9 allows it. T20-1 rejects that, still rightly: `listTokens` maps every row through `summaryOf` and `scopesOf` (`tokens.ts:116-123`), so one bad row would fail the whole list in which the owner revokes tokens. An empty list gives no right either.
+
+Several finds name as the step a look in Settings or only the run of migration 0007. The SQL query of T20-1 is needed: 0007 leaves `[]` for a token that held only `digest`, which Settings shows without a warning, and it leaves a row with any other unknown name as it was.
+
+Several finds call this a plain removal. It stays "my choice, delete after a step", because a damaged row reaches the state today and the explanation in Settings is what is lost.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

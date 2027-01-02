@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q14-18 -> T30-15 (`rule` of `selectItems`, `itemId` of `hasOpenJob`, the defaults of `publishedGeneration` and `keptByDigest`; T11-1 removes the rule as a whole), R1-T29-2 (`bearerOf`, both parameters of `markPlugins`, `credentialRenewed`, `repliesStored`, with the three test lines `test/ai-task-lifecycle.test.ts:328` and `test/item-reads-neighbour.test.ts:114-115`), R7-T25-1 (`claim` of `sentAiTask`: stays, tidying only; the find brings no new fact)
+- U2-5 -> T29-10 (all places, with `test/owner-key-reset.test.ts:22`, `:50`, `:63` and `test/passkeys.test.ts:276`)
+- U2-9 -> R1-T29-2 (`bearerOf`, `partJson`, `servedDocument`, `repliesStored`, `callOk`), T30-15 and T11-1 (`publishedGeneration`, `keptByDigest`), R5-T29-3 (`parsedOrNull` goes as a whole). Its claim about `deferredDue` is wrong, as R1-T29-2 already says: `early` may be `undefined` (`src/core/jobs/job-finish.ts:156,178`), so a job queued again without an early condition needs `= {}` (`src/core/jobs/job-waiting.ts:55`)
+- Y05-5 -> T29-11 (which also names `test/token-scopes.test.ts:217`, and moves the default of `createToken` to its one real user, `createBotToken`)
+- Y09-4 -> R5-T29-106 (the list in `src/core/contract/restore-contract.ts:143`). `Refused` (`web/src/settings/restore-api.ts:18`) and the answers in `src/features/backup/http/restore-routes.ts` take the narrower list through the type and the schema, so they need no edit. `refusalLabel` is only called with codes of a direct refusal (`web/src/settings/restore-upload.ts:45,76,148,175`), so it need not accept both types, against what the find says. The Resume part is R5-T29-103
+- Y10-5 -> R10-T29-1 (stays; its "narrow part" already judges `"read"` in `EXTENSION_SCOPES`, `extension/lib/address-check.ts:13`, used at `:53`, as tidying only). No new fact
+- Y12-7 -> T29-10 (delete now stays right: the only product caller always sends the field, `web/src/data/access-api.ts:98-101`, and a call by hand without it gets a 400 that names the field). `test/owner-key-reset.test.ts:58` calls `issueResetKey` without the field and is right without an edit once `:50` has the default `revokeTokens = false`
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

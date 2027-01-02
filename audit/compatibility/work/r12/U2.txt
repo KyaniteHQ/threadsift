@@ -1,0 +1,115 @@
+# U2: parameters, options, defaults, always-present fields, unused results
+
+Tree: main at d87f10a4. "Callers" below means product code (`src`, `web/src`, `extension`, `bot`, `tools`), not tests.
+
+### U2-1 Named import cursors (`import` of the batch call, `GET /api/imports/{name}`, table `imports`)
+- Kind: removal
+- What / which older thing it serves: a cursor that a caller stores under a name of its choice. It was made for the bookmark sync of the Grok Bot (names `x-bookmarks`, `x-bookmarks-all`), which up to `bot-v23` sent `import: {name, cursor}` and read it back.
+- Places: `src/core/contract/import-contract.ts:5-38` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with the reserved-name rule, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`), `:64-72`; `src/core/contract/batch-wire.ts:17` (`import`), `:21` (`field: "import"`), `:33` (answer `import`); `src/features/paste/core/import-cursor.ts` (whole file); `src/features/paste/http/import-route.ts` (whole file); `src/features/paste/core/batch-paste.ts:39,266,284-288` (`pasteLinksThenSaveCursor`); `src/features/paste/http/batch-routes.ts:41,46,54,71,92` and the `import` branch of `invalidBatch`; `src/features/paste/core/paste-refusal.ts:36` ("and so does the import cursor"); `src/core/schema/import-tables.ts:7` (`imports`); `src/features/backup/core/backup-tables.ts:151`; `migrations/0000_library.sql:289,1163-1173` (table and its 3 `library_changes` triggers); `tools/checks/table-owners.json:23`; `docs/architecture/export-backup-and-restore.md:44` ("such as the import cursor"); tests in `test/batch.test.ts`, `test/token-scopes.test.ts:116-120,183`, `test/restoring.test.ts:28-41`, `test/token-budget.test.ts:66-113`, `test/waiting-links.test.ts:132,174,187,548`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`, `test/restore-limits.test.ts:105`.
+- Proof: no caller sends or reads it. The web app's batch call (`web/src/paste/batch-api.ts`) sends no `import`; `bot/scripts/threadsift.sh:35-37` uses only the fixed window `/api/imports/x-bookmarks-marker`, stored in the other table `bookmark_window`; `skills/threadsift-api/SKILL.md` does not mention `import`. `git show bot-v23:bot/scripts/threadsift.sh` line 244 builds `body["import"]`; commit d912940c removed it from the bot, and `bot-v24` has none. The Instance side stayed. fc8e5564 (#1449) left the read route out of `/api/v1`, so the address set for agents can store a cursor but not read it alone.
+- Weak point to test: the description of `POST /api/v1/items/batch` (`batch-routes.ts:41`) still offers `import` to any agent, so an agent of the owner that read the document could use it. Nothing in the repository does.
+- Stays: `bookmark_window`, `bookmark-window.ts`, `bookmark-window-route.ts`, `BOOKMARK_IMPORT`, `BATCH_LINKS_MAX`. `field` with a link index stays too.
+- Needs a step first: update the Grok Bot to `bot-v24` or later. An Export zip made before the removal holds `imports` rows, so make a new Export afterwards. Drop the rows of `imports`; the current bot never reads them.
+
+### U2-2 `BOT_ADDRESSES`: three old addresses of the API
+- Kind: removal
+- What / which older thing it serves: `/api/items`, `/api/items/batch` and `/api/topics` are answered as their `/api/v1` addresses, only because the bot's script still calls them.
+- Places: `src/http/app.ts:15-23,27` (`BOT_ADDRESSES`, `servedPath`, option `getPath`), `src/targets/node/index.ts:7,22` (`getPath: servedPath`), exception sentence in `AGENTS.md` ("One exception stands until the bot's redesign: `BOT_ADDRESSES`"), `bot/scripts/threadsift.sh:30-38` (`route_of`), roadmap item 3.
+- Proof: fc8e5564 says "The installed bot script calls three old addresses, so one map answers them". The web app, the Extension and the skill call `/api/v1` already (`extension/lib/save-request.ts`, `web/src/store/api.ts`).
+- Needs a step first: change `route_of` to the `/api/v1` addresses, release that bot and update the owner's Bot. Today's script still needs the map.
+
+### U2-3 `kindForBot`: `tidy` is sent to the bot as `proposals`
+- Kind: removal
+- What / which older thing it serves: the installed skill refuses a kind it does not know and knows `proposals`, a kind of the removed Proposals feature.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27`, callers `src/features/ai/core/ai-task-read.ts:7,38` and `src/features/ai/core/bot-task-send.ts:10,62`; `docs/architecture/ai-tasks-and-providers.md:36`; `test/bot-kinds-apply.test.ts:38`; the kind list in `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`).
+- Proof: the function returns its argument for every kind except `tidy`. No job kind named `proposals`, `topic_overview`, `topic_proposals` or `disagreement_proposals` exists in `src`.
+- Needs a step first: release a skill that names `tidy`, and update the owner's Bot.
+
+### U2-4 Column default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: `ALTER TABLE ... ADD ... NOT NULL` needs a default for the rows that existed before migration 0002.
+- Places: `src/core/schema/digest-tables.ts:38`, `migrations/0002_one_digest.sql:206`.
+- Proof: the only insert of a Digest is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`). Its one value comes from `digestStored` (`src/features/digest/core/digest-publish.ts:76-88`), which always spreads `keyPoints` and `fromComments`; a supplied Digest passes `fromComments: []` itself (`:108`). Restore writes every column by name (`src/features/backup/core/restore-rows.ts:72-99`). Without the default, TypeScript also refuses an insert that forgets the field. 71e9f1fc added both.
+- Needs a step first: none for the schema file; the database part goes with the single baseline.
+
+### U2-5 `revokeTokens` may be left out of the reset call
+- Kind: removal
+- What / which older thing it serves: a caller that does not know the checkbox "revoke tokens", such as the web app from before it (15e9d695, db6831d1).
+- Places: `src/core/contract/access-wire.ts:43-49` (`.optional()` and "Defaults to false."), `src/features/access/http/access-routes.ts:144-145` (`revokeTokens ?? false`).
+- Proof: `/api/owner-key/reset` is not under `/api/v1`, and its one client always sends the field: `web/src/data/access-api.ts:98-101`, with a required `boolean` parameter. No doc, script or skill calls the route. Afterwards the schema answers 400 to a body without the field.
+- Needs a step first: none. Two test helpers that send only `code` need the field: `test/owner-key-reset.test.ts:23`, `test/passkeys.test.ts:276`.
+
+### U2-6 `dailyBudget` may be left out when a token is created
+- Kind: removal
+- What / which older thing it serves: a caller from before the Daily budget.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`), the words "it defaults to ..." in `src/features/access/http/access-contract.ts:191` with its import at `:27`.
+- Proof: `POST /api/tokens` takes only the owner's session (`gated(OWNER)`), and its callers always send the field: `web/src/data/access-api.ts:141-147` (parameter `number | null`) and `tools/extension-save-target.ts:142`. Only the tests leave it out (for example `test/agent-token.ts:12`).
+- Keep: the default in `createToken` (`src/features/access/core/tokens.ts:75`), because `createBotToken` (`src/features/ai/core/bot-install.ts:78-96`) passes no budget; `DEFAULT_TOKEN_BUDGET` also fills the form (`web/src/settings/BudgetField.tsx:18`).
+- Needs a step first: none.
+
+### U2-7 The Extension's look for hosts that its manifest requires
+- Kind: unsure
+- What / which older thing it serves: no older manifest found. `requiredOrigins` keeps hosts named in `host_permissions` or `content_scripts` from being removed.
+- Places: `extension/lib/access.ts:12-24` (`ManifestSchema`, `requiredOrigins`), `:48,51`.
+- Proof: `extension/wxt.config.ts:46-58` writes only `optional_host_permissions`, and both scripts of the Extension are a background script and an unlisted script (`extension/entrypoints/capture.ts`), so a built manifest has neither field and the set is always empty. It was so already when 12ade1e9 added the function. WXT's development server does add `host_permissions` (`addHostPermission` in its `internal/manifest.mjs`), but no script or doc in the repository starts it (`extension/package.json`). So the code can only matter to somebody who runs `wxt` by hand.
+- Needs a step first: none.
+
+### U2-8 Parameters that no caller passes
+- Kind: removal
+- What / which older thing it serves: dead options; no link to one older version proven.
+- Places:
+  - `hasOpenJob(kind, itemId)`, second parameter: `src/core/jobs/job-rows.ts:50`. All 11 calls pass one argument or none. `hasOpenJobOf` keeps its own `itemId`, which `src/core/jobs/job-engine.ts:72` passes.
+  - `selectItems(db, fields, rule)`, third parameter with its default: `src/features/item/core/item-selection.ts:55-58,70` and the import at `:9`. Its 3 calls (`item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`) leave it out, so it is always `digestOn("current")`.
+  - `anchoredOutcome(..., taken)`, fourth parameter: `src/features/item/core/highlight-publish.ts:30-43`. The one product call (`src/features/item/core/highlight-restored.ts:62`) leaves it out; only `test/item-writers-neighbour.test.ts:69` passes it. `anchoredOutcomeAt` keeps its `taken`.
+- Proof: counted with the TypeScript compiler API over every call, and read by hand.
+- Needs a step first: none.
+
+### U2-9 Defaults that no caller falls back to
+- Kind: removal
+- What / which older thing it serves: dead defaults; every product call passes the argument. No link to one older version proven.
+- Places:
+  - `rule = "current"` of `publishedGeneration` (`src/features/item/core/thread-generation.ts:10`) and of `keptByDigest` (`src/features/item/core/thread-store.ts:26`)
+  - `grammar = "rest"` of `bearerOf` (`src/features/access/core/bearer.ts:30`); the same default of `presentedToken` is used
+  - `{...} = {}` of `deferredDue` (`src/core/jobs/job-waiting.ts:55`; one call, `job-finish.ts:178`)
+  - `also = {}` of `partJson` (`src/features/item/core/search.ts:54`)
+  - `demo = false` of `servedDocument` (`src/http/served-document.ts:84`; the call in `app.ts:41` and every test pass it)
+  - `passages = []` of `repliesStored` (`src/features/item/core/withdrawal-read.ts:193`; only `test/item-reads-neighbour.test.ts:114-115` relies on it)
+  - `options = {}` of `callOk` (`web/src/base/calls.ts:151`) and of `parsedOrNull` (`web/src/base/calls.ts:197`)
+- Proof: compiler API: no product call leaves the argument out. Behaviour does not change in any of them.
+- Needs a step first: none.
+
+### U2-10 The bot accepts a task id written as a JSON string
+- Kind: unsure
+- What / which older thing it serves: no build that sent a string was found.
+- Places: `bot/scripts/threadsift.sh:502-504` (`isinstance(task, (int, str))`, `task = str(task)`).
+- Proof: the Instance sends a number (`WebhookBody.taskId: number`, end of `src/core/contract/grok-bot-contract.ts`), as it did in f2fc4bc3, which added the line. But a language model copies the event into the file, and it may put quotes around the number, so a current input may reach it.
+- Needs a step first: none.
+
+## Looked old but stays
+- `dailyBudget = DEFAULT_TOKEN_BUDGET` in `createToken`: the Bot setup token uses it.
+- `under` of `servedDocument`: only tests pass it, to check all routes and not only `/api/v1`; the product uses the default.
+- `nodeEnvironment(environment)`, `reachOfHost(own)`: only tests pass them; a seam for tests, no second path in the product.
+- `previous: null` and `previousUpdatedAt: null` of the bookmark window: the first sync sends null.
+- `blankAsUnset` (`provider-families.ts:6`): the form sends an empty Model or Effort with Custom (`web/src/settings/ai-form-input.ts:12`).
+- `model ?? undefined`, `effort ?? undefined` in `provider-row.ts:27`: Custom may hold only one of the two.
+- `ResetKeyResponseSchema` with and without `activateWithinMs`: the code from the log and the configured code differ today.
+- `ReaderDigest.commentsRead` optional: a Digest that the caller supplies has none (`digest-publish.ts:112`).
+- `counts` and `search` optional in the list answers: absent on later pages and without `q`.
+- `GrokBotInput.key` optional: a save without a new key keeps the stored one.
+- `quoted` and `images` with `default([])`, `authorId`, `displayName` optional in `x-wire.ts`: the bot leaves out `images`, and only the X API names the author id and display name.
+- `ModelDigest.language` with `preprocess` (`digest-schema.ts:36`): an answer of a model may lack it; it came with the field itself.
+- `GithubSchema` defaults `topics`, `private`, and the optional fields of the X API, X Compliance, Claude Code and Codex schemas: outside services.
+- Defaults of `exports`, `restores`, `x_api_*`, `items`, `highlights.note_revision`, `ai_tasks.answer_refusals`, `threadsift_bot.auto_install`, `item_revisions.revision`: an insert of today leaves each out.
+- `ai_settings_revision.language` default: the row that the migration seeds takes it.
+- `"setAccessLevel" in browser.storage.local` (`credentials.ts:30`): not settled here for the lowest Firefox version the manifest allows; left to the angle on platforms.
+- Parameters with a leading `_`: all stand before a used one in a callback, or fill a shared signature (`details`, `apply`, `answerStatus`).
+- Unused results `underCheckLease`, `writeFingerprint`, and the query builders `copyRemoved`, `exportRemoving`, `exportExpired`: the call is made for its effect.
+
+## Covered
+- Method: TypeScript 5.9.3 compiler API, strict, one program over all tracked `.ts`, `.tsx` and `.mts` files, read in place; nothing was written to `src`. It listed for functions: parameters never passed (8), optional ones always passed (28), always the same constant (96), ignored by the callee (37), union members never passed (59), unused results (8), functions with no direct call (349). For properties of interfaces and type literals: never written (22), optional but always written (50), always the same constant (157), union members never written (66), no writer with a declared type (845).
+- Settled by reading the code: the lists of parameters never passed, always passed, ignored, and of unused results; the never-written properties (all are discriminants, spreads or attributes that a library fills); in `src` and `extension` every Zod `optional`, `nullish` and `default`, and every column default.
+- Settled from the list, without opening each place: always the same constant, union members never passed or written, optional but always written. Most are component props and named constants, so general style; I reported only those that leave a dead path.
+- Partial: the 349 functions with no direct call were only scanned; nearly all are methods called through an interface or a library. Of the 845 properties with no declared writer I checked the optional ones and scanned a part of the rest; unread and unwritten members belong to U1. Inferred object types are not in the lists. `.nullable()` fields were listed and only the doubtful ones followed. Options of the command line tools and of the workflows were listed, not followed one by one.
+- Limits of the tool: 38 type errors remained, mostly because the types of WXT's `browser` and the newest `Uint8Array` methods did not resolve, so calls through `browser` in `extension` have no types. A call through a value (callback, `esc`) was read by hand where it mattered.
+- `bot/scripts/threadsift.sh` was read whole: each command and each word of `update`, `bookmarks-send` and `task-error` has a user in the skill, in `setup.md`/`update.md` or in the script itself. The tag `bot-v25` is not on this commit; of it only the absence of `import` was checked.
+- No test was run.

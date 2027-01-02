@@ -1,0 +1,113 @@
+# Share Y24
+
+### Y24-1 `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` in the deploy configuration
+- Kind: removal
+- What / which older thing it serves: Two environment variables that point a deploy at a D1 database or R2 bucket whose name does not follow the Worker's name. They serve Workers that were set up with a Wrangler configuration of their own, before every resource was named after its Worker.
+- Places: `cloudflare.config.ts:20` (`database`), `cloudflare.config.ts:21` (`bucket`); `test/cloudflare-config.test.ts:64-77` (case "uses the database and bucket that the environment names", with the values `old-library` and `old-files`, and the two stubs in the live demo case); `docs/guides/self-hosting.md:234` (the whole paragraph "A deploy looks for a database with the name of the Worker…")
+- Proof: Commit b51bfc0e (#1221) added them together with the guide section "Move an older GitHub copy to `cf`", whose step 1 told the owner to set both when his Wrangler names differ. Commit d912940c (#1400) deleted that section but left the variables. Every install path of today creates `<worker>`, `<worker>-files` and `<worker>-jobs` (`cloudflare.config.ts:17-22`, `README.md` Deploy on Cloudflare step 2, `docs/guides/install-with-an-agent.md:87`), and no workflow or tool sets the variables (`git grep`). The Queue never had such a variable. What is lost: an owner who gives a Worker another name later, or who recreates a database under another name, can no longer point the deploy at the differently named resource. No guide describes either case. `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` stays, because today's install guide uses it for a taken name.
+- Needs a step first: yes. In the Cloudflare dashboard, under Bindings, compare the names of `DB` and `FILES` of each of his Workers with `<worker>` and `<worker>-files`, and look for the two names in the build variables. If one differs, move that library first (Export, a new Worker with matching names, Restore). Otherwise the next deploy starts with an empty library.
+
+### Y24-2 `exception` is optional in `LoadedSection`
+- Kind: removal
+- What / which older thing it serves: The `?` on `exception` and the branch `exception === undefined ? null : …`. They served `ObsidianSection`, the one section without an exception.
+- Places: `web/src/settings/LoadedSection.tsx:17`, `web/src/settings/LoadedSection.tsx:51`
+- Proof: All four callers pass it: `AiSection.tsx:15`, `BotUpdateSection.tsx:78`, `GithubSection.tsx:56`, `GrokBotSection.tsx:39`. When the prop appeared (5218ebc4), only `ObsidianSection` left it out, and 11b9f845 (#1434) removed that section. Make the prop required and always render `SettingException`. `after?` (one caller) and `help?` (`BotUpdateSection` has none) are used both ways and stay.
+- Needs a step first: none
+
+### Y24-3 Lint ignores `.claude/**`
+- Kind: unsure
+- What / which older thing it serves: An ignore pattern for the scripts of the vendored Impeccable skill under `.claude/skills/impeccable/`, which is gone.
+- Places: `oxlint.config.ts:169` (`".claude/**"`); the same leftover in `.oxfmtrc.json:5` (`".claude/skills/**"`)
+- Proof: The pattern came with fd7ca2b5, which also added `.claude/skills/impeccable/scripts/*.js`. 5a4f4fcb (#1430) deleted that copy in favour of the installed plugin. `git ls-files .claude` now lists one shell script, one JSON file, Markdown and license files, and oxlint reads none of these. oxfmt skips Markdown by its own pattern.
+- Why unsure: coding agents can put untracked checkouts or skills with JavaScript under `.claude/`, which `.gitignore` does not cover. The pattern would keep those out of a local lint run. The repository does not say whether the owner does that.
+- Needs a step first: none
+
+### Y24-4 Lint exception for bundler pragmas in inline comments
+- Kind: unsure
+- What / which older thing it serves: `ignorePattern` of `eslint/no-inline-comments` lets `@vite-ignore`, `#__PURE__` and `#__NO_SIDE_EFFECTS__` pass. No linted file holds one.
+- Places: `oxlint.config.ts:82-85`
+- Proof: A search of all `.ts`, `.tsx`, `.js` and `.html` files finds these words only in this line. The other hits are in `patches/drizzle-orm@0.45.4.patch`, which is not linted. In the first version (fd7ca2b5) the only other hits for `@vite-ignore` were a script of the removed Impeccable copy and the home-made `no-comments` rule, which 5a4f4fcb deleted too. The rule itself can stay as plain `"error"`.
+- Why unsure: it is a general allowance and not tied to an older build. What he loses: the first pragma someone really needs must bring the exception back.
+- Needs a step first: none
+
+### Y24-5 Impeccable switches in the Codex configuration
+- Kind: unsure
+- What / which older thing it serves: Four `IMPECCABLE_*` variables for the engine of the vendored Impeccable skill, which Codex reached through `.agents/skills/impeccable`.
+- Places: `.codex/config.toml:1-2`
+- Proof: 5a4f4fcb (#1430) deleted `.agents/skills/impeccable` and `.claude/skills/impeccable` and turned on the plugin `impeccable@impeccable`, but only in `.claude/settings.json`. Nothing in the repository gives Codex this skill any more; `.agents/skills` holds only `layout-check`. The same variables in `.claude/settings.json:8-11` still serve the plugin and stay.
+- Why unsure: `AGENTS.md:56` tells every agent to load the `impeccable` skill, so the owner may have installed it for Codex on his own computer, which I cannot see. If he has not, the two lines are dead.
+- Needs a step first: check whether Codex on his computer has the Impeccable skill.
+
+### Y24-6 An empty record file for each empty table, and the check that leaves it out
+- Kind: unsure
+- What / which older thing it serves: An Export writes `records/<table>.1.jsonl` with 0 bytes for a table without rows, and Restore then has to leave that file out again. This shape dates from the first Export (706087d0, "an empty table gets an empty record file"), before Restore existed. I found no current reader that needs it.
+- Places: reader in this share: `src/features/backup/core/restore-record-entries.ts:23` (`holdsRows`), `:28` and `:43` (its uses). Writer: `src/features/backup/core/export-record-files.ts:58-71` (`ended`, `new Uint8Array(0)`) with `finished` in `src/features/backup/core/export-slice.ts:40,117,179`. Also `entry.size === 0 ||` in `src/features/backup/core/restore-check.ts:136` and `held.size > 0` in `src/features/backup/core/restore-records.ts:60`.
+- Proof: The manifest lists every table with its `rows` and `columns` anyway (`export-format.ts:185-196`). `checkedManifest` accepts `files: []`, and the restore cursor skips empty files. By reading, without `holdsRows` a zip that names 0 rows but holds rows is still refused by `rowsMatch` (`restore-check-scan.ts:236-247`). I did not run this.
+- Why unsure: it serves no particular older build. It is a part of today's format that only its own reader handles. Writer and reader must go together.
+- Needs a step first: finish or cancel a running Export and Restore. An Export made before the change still holds the empty files, so take a new one afterwards.
+
+### Y24-7 "On npm 12" in the Claude Code steps
+- Kind: unsure
+- What / which older thing it serves: The guide makes one command depend on the npm version, as if containers with an older npm were in use.
+- Places: `docs/guides/providers.md:60`
+- Proof: The commands run inside the container, and `Containerfile:1` pins one Node image by digest, so a given image has exactly one npm version. If that is npm 12, the condition is always true and the command belongs in step 1 without it. `Containerfile:10` already passes `--allow-scripts` to npm.
+- Why unsure: the repository does not state the npm version of the pinned image, and I did not start it.
+- Needs a step first: run `npm --version` in the current image.
+
+## Looked old but stays
+- `src/core/contract/x-verdict.ts:5-11` `…-without-recipients`: today's `x-verify.ts:171` writes it when X's oEmbed text omits the recipients, and `x-joined-post.ts:270` keeps such a reply out of the author's thread.
+- `src/core/contract/x-verdict.ts:39` `no-photos:` keys: today's verify writes them for a post whose photos X did not confirm.
+- `src/features/backup/core/restore-record-entries.ts:15` `isFolderEntry`: no Export writes folder entries, but a zip that the user unpacked and packed again can hold them.
+- `src/features/backup/core/backup-tables.ts` `leftOut`: only tests read it. It names the columns that a backup drops on purpose.
+- `src/features/item/core/media-reads.ts:30-31` null `width` and `height` on a stored picture: today's AVIF pictures and the pictures Codex makes have no measured size.
+- `src/features/item/core/media-reads.ts:56` `isNotNull(media.fileKey)`: repeats the CHECK `media_stored_has_file`. It is redundant, but tied to no older data.
+- `src/core/kernel/read-again.ts`: a second read for a row or file that changes between two reads, which is a current race.
+- `cloudflare.config.ts:9` `keep_bindings`: keeps the variables and secrets that an owner sets in the dashboard, such as `THREADSIFT_PUBLIC_ORIGIN`.
+- `cloudflare.config.ts:3` `threadsift-live`: the current live demo Worker.
+- `web/src/reader/ReaderNotices.tsx:12` copy `earlier`: the loaded copy of an Item whose new read failed.
+- `web/src/data/keeping-api.ts` answers 404, 409 and 412: each one the client handles is sent by today's routes, for a second tab, a deleted Highlight or a Restore.
+- `web/src/kit/ConfirmAction.tsx:13` `"changed"`: `RevokeAll` uses it when the list of tokens changed.
+- `test/related-jobs.test.ts:15` "an older Digest": a Digest from before a Provider was saved, which is current behaviour.
+- `docs/guides/providers.md:24` Opus 4.6 and Sonnet 4.6: models that Claude Code can offer, not older Threadsift builds.
+- `oxlint.config.ts:109` exceptions for `PasteCard.tsx` and `Tags.tsx`: both files still use `role="group"` and `role="list"`.
+- `frame.css` and `reader-layouts.css`: each class and custom property in them also occurs elsewhere in `web`, `design/system` or `src` (checked by search, not by rendering).
+
+## Files
+- ~/.cache/threadsift-compat/src/docs/guides/install-with-an-agent.md: read
+- ~/.cache/threadsift-compat/src/test/reading-targets.ts: read
+- ~/.cache/threadsift-compat/src/.node-version: read
+- ~/.cache/threadsift-compat/src/src/features/x/http/x-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/backup-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/setting-save.ts: read
+- ~/.cache/threadsift-compat/src/.codex/config.toml: read
+- ~/.cache/threadsift-compat/src/test/exported-tables.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/zod-jitless.ts: read
+- ~/.cache/threadsift-compat/src/cloudflare.config.ts: read
+- ~/.cache/threadsift-compat/src/smoke/places-flow.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/ReaderNotices.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/store/use-opened.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/vitest.config.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/thread-refusal.ts: read
+- ~/.cache/threadsift-compat/src/drizzle.config.ts: read
+- ~/.cache/threadsift-compat/src/test/related-jobs.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/OfficialBox.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-task-test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/frame.css: read
+- ~/.cache/threadsift-compat/src/test/bot-script-tasks.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/focus-heir.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-record-entries.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader-layouts.css: read
+- ~/.cache/threadsift-compat/src/web/src/base/setting-exceptions.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/keeping-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-verdict.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/ConfirmAction.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupTask.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/read-again.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/media-reads.ts: read
+- ~/.cache/threadsift-compat/src/oxlint.config.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-author-thread.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/Library.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/LoadedSection.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-check-wire.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/screenshots/session.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/providers.md: read

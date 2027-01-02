@@ -1,0 +1,131 @@
+# Y35
+
+### Y35-1 Lookup of YouTube Items stored under older addresses
+- Kind: removal
+- What: `storedLink`, `storedAddressesRead` and `namingOf` look for Items stored under `m.youtube.com/watch?...` or with extra query parts, and re-parse the stored key. They serve Items saved before the YouTube rule of commit 72853412 (1 December 2026), and the mobile form that could still be stored until 8e9fe1cb (29 December 2026).
+- Places: in the share `test/kernel-reads.test.ts:238-277` (both tests of "the Item that an address names", and the import at :11). The code: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:22-99` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:14` and `:106-112` (the list `addresses` of `Naming`), `:130` `firstStored`. Callers: `src/features/paste/core/links-held.ts:21`, `save-link.ts:98,242`, `page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:19`. Also `test/item-list-order.test.ts:122` and the sentence on "every stored spelling" in `docs/architecture/speed.md:35`. Probably the same chain: the second half of `src/features/item/core/captured-page.ts:43` and the re-parse of `normalizedUrl` in `src/core/contract/link-place.ts:14`.
+- Proof: the message of 72853412 says "When only older spellings exist, reuse the lowest matching Item id ... Keep stored keys". `parseLink` is the only source of `normalized_url`, and it now gives `https://youtube.com/watch?v=<id>` for each of these forms. 8e9fe1cb had to change the reason in this very test from "a Paste can store the mobile address" to "dropping the timestamp reveals the video id", so the test now puts rows in by hand that no Paste can make. I ran `parseLink` twice on 600,000 random YouTube addresses: a second pass changed the result only for malformed ones with a doubled `?` (`watch???v=x`, `?&?`), never for a well-formed one. What goes for those: such a malformed address and the clean one can become two Items. An exact match on `items.normalized_url` and the lookup through `item_aliases` (`aliasedItemsRead`, short links) stay.
+- Needs a step first: in each Instance, find the Items whose `normalized_url` differs from `parseLink(normalized_url).normalizedUrl`, rewrite the key, and decide by hand on pairs that become the same address (Notes and Highlights hang on both). Then make a new Export, because an Export keeps the old keys.
+
+### Y35-2 Key points limits of the older Digest form, for stored Digests
+- Kind: removal
+- What: `ACCEPTED_POINTS_MAX = 12` and `ACCEPTED_POINT_MAX = 1200` are the limits of the Digest form before commit 71e9f1fc (30 December 2026). For the table `digests` they only let older Digests pass the Reader answer and Restore.
+- Places: `src/core/contract/digest-schema.ts:9-16` (`KeyPointsSchema`), used at `:54` (`ReaderDigestSchema`) and in `src/features/backup/core/restore-digest-cells.ts:27`. Fixture: `test/related-picks.test.ts:19` (`LONG_POINTS`, 12 points of 1,200 letters).
+- Proof: every new Digest goes through `fittedDigest` (`src/features/digest/core/digest-publish.ts:64`), which keeps at most `DIGEST_KEY_POINTS_MAX` = 5 points of at most `DIGEST_LINE_CHARACTERS_MAX` = 200 characters (`fitted-digest.ts:42-60`). The same commit renamed the old limits (`DIGEST_KEY_POINTS_MAX = 12`, `LONG_TEXT_MAX = 1200`) to the `ACCEPTED_` ones and says "a stored Digest stays as it is". Migration 0002 deletes only the Digests of Reddit Items. The check itself stays, with the limits 5 and 200 code points.
+- Needs a step first: cut or write again the stored Digests with more than 5 points or a point over 200 characters in each Instance, then make a new Export.
+
+### Y35-3 Digests that a caller wrote by the old rules
+- Kind: unsure
+- What: `SuppliedDigestSchema` takes up to 12 points of 1,200 characters, and silently drops a `summary`, so that a caller (the Grok Bot above all) that still follows the older form is not refused.
+- Places: `src/core/contract/digest-schema.ts:27-31` with `:9-16`; `src/features/backup/core/restore-digest-cells.ts:36`. What keeps it alive: `test/library.test.ts:134` ("a caller wrote by the old rules"), `summary` in the example of `bot/skills/threadsift/SKILL.md` (roadmap item 3 removes it).
+- Proof: 71e9f1fc says "A caller that still sends a `summary` or longer lists is not refused", so the reason was older callers. Unsure because `fittedDigest` also trims what an agent of today sends: with a limit of 5 and 200, an agent that writes 6 points or one long point gets a 400 instead of a shorter Digest. The test name and the `summary` in its input are burden in any case.
+- Needs a step first: publish the bot release of roadmap item 3; for lower limits also let the rows in `supplied_digests` be used up or cut them.
+
+### Y35-4 Old Extension request in the refusal test
+- Kind: removal
+- What: the case that sends `content: ["[]"]` with `fill: true` for a Reddit link is the request of an Extension from before commit 1a54df54 (30 December 2026), which read Reddit threads.
+- Places: `test/extension-refusals.test.ts:57-63`, its expected value (one of the two `"failed"`, `:77-78`), and the same old forms in `test/batch.test.ts:197-198`.
+- Proof: no schema names `fill` any more; 1a54df54 removed it from `SaveItemRequestSchema`, and `content` is one string (`src/core/contract/save-wire.ts:9`). The Extension of today sends no `content` at all. `git log -S'fill: true'` leads to 19a0cb04, "fill a Link-only Reddit Item when the owner opens its thread". The refusal of a wrong type stays with the schema.
+- Needs a step first: none
+
+### Y35-5 JSON guard around the context of an AI task
+- Kind: removal
+- What: `case when json_valid(context) then ... else 0 end` in `readsItem` guards against a context that is not JSON. Nothing writes one.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31`
+- Proof: `ai_tasks.context` has three writers: null for a model task (`src/features/ai/core/ai-tasks.ts:62`), null for Verify and the release wake (`bot-verify-task.ts:20`), and `JSON.stringify(context)` (`bot-task-kind.ts:34`). An end sets null (`ai-task-lifecycle.ts:75`). `ai_tasks` is not part of an Export. I ran the expression on SQLite: for null, `json_tree` gives no row, so the plain `exists` gives the same 0. I did not link it to an older version; it is a dead second path. `test/ai-task-lifecycle.test.ts:72` uses the text `"context"` as a context and may need real JSON.
+- Needs a step first: none
+
+### Y35-6 Test for `.digest` beside the `id` in a context
+- Kind: removal
+- What: `json_type(context, path || '.digest') is not null` in `readsItem` told an Item apart from another object with an `id` or `item`. The task kinds that had such objects (the Topic overview and the proposals) are gone.
+- Places: `src/core/ai-tasks/ai-task-state.ts:31`; the words "with its `id` and `digest`" in `docs/architecture/ai-tasks-and-providers.md:13`
+- Proof: today a key `id` occurs only in the contexts of `related_pick` (`VersionSchema`, `src/features/related/core/related-input.ts:18`) and `tidy` (`SentSchema`, `src/features/catalog/core/tidy-kind.ts:32`), and both always hold `digest`. The Digest and X read contexts use `itemId`; Topics and Tags in the `tidy` context are plain numbers. 71e9f1fc already dropped the key `item` from this line. The condition is therefore always true.
+- Needs a step first: none (a task that an older build opened is closed by its deadline, at the latest one day after it)
+
+### Y35-7 `[role="listbox"]` in the panel selector
+- Kind: removal
+- What: the selector that asks "is a panel open" also looks for a list box. No screen has one.
+- Places: `web/src/kit/panel-dom.ts:14` `PANEL_SELECTOR`
+- Proof: it is the only `listbox` in `web/`, and the only commit that ever touched the word is 5218ebc4, which added this line. The Base UI parts in use are Dialog, Menu, Tooltip and the CSP provider, which give `dialog`, `menu` and `tooltip`; no Select or Combobox is imported. `[role="menu"]` and `[role="dialog"]` stay (`frame/Menu.tsx`, `kit/Dialog.tsx`, `frame/FilterDialog.tsx`).
+- Needs a step first: none
+
+### Y35-8 Focus on the first link or button of a panel
+- Kind: removal
+- What: `FIRST_CONTROL` is the last fallback for the first focus in a panel without a checked radio button. Such panels existed before the Pages menu moved to Base UI.
+- Places: `web/src/kit/panel-dom.ts:22` and `:128`
+- Proof: `showPanel` is reached only through `usePanel`, and only `LookPanel` calls that. Its `.st-body` always holds `StyleTiles` and `LookChoices`, where each row has one checked radio (`choiceOf` in `web/src/look/look-row.ts:36` compares with the parsed setting), so `FIRST_CHOICE` always finds one. `FIRST_CONTROL` came with cdc7d942/45e12e09 for "the Instance menu" and the other popovers; 5218ebc4 brought the Base UI menu.
+- Needs a step first: none
+
+### Y35-9 "stored like a Reddit thread"
+- Kind: removal
+- What: the name of a test block compares with Reddit threads, which Threadsift no longer stores.
+- Places: `test/x-thread-storage.test.ts:20`
+- Proof: since 1a54df54 nothing reads the text or comments of a Reddit post, and migration 0002 deleted the stored ones. The tests in the block are about X alone and stay.
+- Needs a step first: none
+
+### Y35-10 Migration of the Daily copy
+- Kind: removal
+- What: one step of the chain that upgrades an older database; it belongs in the single baseline.
+- Places: `migrations/0001_daily_copy.sql:1-5` (drop and create of `exports_one_live`, three added columns)
+- Proof: a new database could create `exports` with these columns and this index at once, as `src/core/schema/export-tables.ts` describes them. The columns and the index themselves are in use (Daily copy).
+- Needs a step first: the change of roadmap item 1: the migration records of every real database are rewritten, and a fresh Export restores before the old one is thrown away.
+
+## Looked old but stays
+- `src/core/ai-tasks/ai-task-lifecycle.ts:148` `release-wake`: the way the Bot learns of its next release today. Roadmap item 3 replaces the sample Digest with a ping; the exception here then goes with it.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:221-228`: the second limit of one day ends Grok Bot tasks whose job is gone after a crash, and answered tasks that nobody finished.
+- `src/core/ai-tasks/ai-task-lifecycle.ts:126` `coalesce(sentAt, now)`: the Bot can report an error before the send is recorded.
+- `ai_tasks.status`: read by Verify (`bot-verify-wait.ts:96`).
+- `src/core/contract/digest-schema.ts:36` `language` turned into `""`: a model of today can leave it out; I found no link to an older build.
+- `src/core/contract/digest-schema.ts:53` `commentsRead` optional: a Digest that a caller supplied has no such count (`digest-publish.ts:112`).
+- `src/features/x/core/x-author-sources.ts:20` and the optional names in `x-replies-ranked.ts`: the Grok Bot sends no names and pictures, the X API does.
+- `src/features/x/core/x-replies-ranked.ts:149` `holdsHeld`: a refresh must not keep fewer replies than the Item holds now.
+- `src/targets/worker/handlers.ts:58`: a queue message of a wrong shape is refused and taken off the queue.
+- `test/kernel-reads.test.ts:204-211`: three ways to write a date in `Retry-After` are what web servers may send.
+- `test/extension-refusals.test.ts:56`: a `page` for a Reddit link. Today's Extension does not send it, but the server must refuse it from any caller.
+- `.github/workflows/check.yml:29` `cache: "false"`: the package that is published is built without reused modules.
+- `web/src/paste/paste.css` `.zero .lined`, `.btn-icon`, `.lined-x`: each has a current element (`EmptyLibrary`, `FileButton`, `SearchField`).
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/kit/panel-dom.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/revision-raised.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderMore.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/paste/paste.css
+- read: ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-lifecycle.ts
+- read: ~/.cache/threadsift-compat/src/src/core/digest-state/item-tags.ts
+- read: ~/.cache/threadsift-compat/src/test/waiting-links.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/schema/github-tables.ts
+- read: ~/.cache/threadsift-compat/src/src/http/policy-check.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-author-sources.ts
+- read: ~/.cache/threadsift-compat/src/src/features/related/core/related-write.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-task-lifecycle.ts
+- read: ~/.cache/threadsift-compat/src/src/http/sender.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/json-arrays.ts
+- read: ~/.cache/threadsift-compat/src/test/x-thread-storage.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/ItemArt.tsx
+- read: ~/.cache/threadsift-compat/src/.github/workflows/check.yml
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-chunk.ts
+- read: ~/.cache/threadsift-compat/src/test/token-revoke-orders.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/access-refusal.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/worker/handlers.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/http/waiting-routes.ts
+- read: ~/.cache/threadsift-compat/src/test/kernel-reads.test.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/shared/crypto.ts
+- read: ~/.cache/threadsift-compat/src/test/database-calls.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-replies-ranked.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/loading-filtering.ts
+- read: ~/.cache/threadsift-compat/src/web/src/library/ItemRowTitle.tsx
+- read: ~/.cache/threadsift-compat/src/migrations/0001_daily_copy.sql
+- read: ~/.cache/threadsift-compat/src/test/codex-outcome.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/Masthead.tsx
+- read: ~/.cache/threadsift-compat/src/extension/entrypoints/popup/main.ts
+- read: ~/.cache/threadsift-compat/src/test/search-marks.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-state.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/http/topic-list-route.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/x-post-contract.ts
+- read: ~/.cache/threadsift-compat/src/src/core/jobs/scheduled-run.ts
+- read: ~/.cache/threadsift-compat/src/web/src/look/LookNotes.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/contract/digest-schema.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/page-read-timeout.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-ticket.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/secret-input.ts
+- read: ~/.cache/threadsift-compat/src/test/extension-refusals.test.ts

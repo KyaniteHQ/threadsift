@@ -1,0 +1,101 @@
+# Y43
+
+### Y43-1 Test for a Bot task "of a kind that is gone"
+- Kind: removal
+- What / which older thing it serves: The test sets a closed task to kind `topic_proposals` and expects 409. That kind was removed on 2026-12-30; only a build before f83b25e0 could have created such a task.
+- Places: `test/bot-task-route.test.ts:128-140`: the title and `kind = 'topic_proposals'` at `:132`
+- Proof: Today's work kinds are `digest`, `related_pick` and `tidy` (`src/core/compose/bot-kinds.ts:10-14`), plus `x_intake` and the sample. Commit f83b25e0 added the test with the reason "A closed task of a kind that is gone answered 400".
+- What must stay: 409 for a closed task, which is the plain answer to a late call of any kind (`src/features/ai/core/ai-task-read.ts:30`, `src/features/ai/core/bot-answer.ts:42`). Lines 101-126 test it for the answer route. For the read route I found no other test in `test/ai-task-read.test.ts`, so keep the read and its 409 on a closed task of a current kind, for example in the test at `:101`.
+- Needs a step first: none for the test. An open Bot task of a removed kind in the owner's database would answer 400 `unsupported-task`, with or without the test.
+
+### Y43-2 A Tidying is sent to the Bot under the old name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames `tidy` to `proposals`, because the skill of the installed Bot knows only the kind names of removed features.
+- Places: `src/features/ai/core/bot-task-kinds.ts:25-27` (`kindForBot`), `src/features/ai/core/ai-task-read.ts:38`, `src/features/ai/core/bot-task-send.ts:62`, `test/bot-kinds-apply.test.ts:27,38`, `docs/architecture/ai-tasks-and-providers.md:36`, `bot/skills/threadsift/SKILL.md:61` (`topic_overview`, `proposals`, `topic_proposals`, `disagreement_proposals`). Found by following Y43-1; outside the share.
+- Proof: The doc states the reason: "because its installed skill refuses a kind it does not know". The skill treats all kinds in that list the same way, so the name has no other effect. With `tidy` in the skill, the real name can be sent. The three other names are never sent by today's build.
+- Needs a step first: publish a Bot release whose skill lists `digest`, `related_pick` and `tidy`, install it, and save its skill in the Bot. Otherwise the Bot answers `unsupported-kind` to every Tidying.
+
+### Y43-3 A new Daily copy at once after an update that changes the database
+- Kind: removal, my choice
+- What / which older thing it serves: Each Daily copy stores a hash of the newest migration, `EXPORT_FORMAT` and the exported columns. When a later build has another hash, the copies of the older build do not count and a new copy starts before the day is over.
+- Places: in the share, the words "and after an update that changes the database" in `web/src/settings/daily-copy-text.ts:14`. The mechanism: `src/features/backup/core/daily-copy-rules.ts:20-22,35` (`currentLayout`), `src/features/backup/core/daily-copy.ts` (`dueCondition`, `startDueCopy`), `src/core/schema/export-tables.ts:44` (`copyLayout`), `test/daily-copy.test.ts:97` and the title of that test, `test/daily-copy-races.test.ts:190-206`, `docs/architecture/export-backup-and-restore.md:26`.
+- Proof: Within one build the hash is constant, so the comparison is always true except for the value `''`. Commit 51d299ff gives the reason: "because a Restore refuses a zip of another build".
+- What he loses: after an update with a migration, up to a day passes before the bucket holds a copy that the new build can restore.
+- What must stay: `copiesNoLongerCurrent` (`src/core/export-runs/export-state.ts:112-117`) empties the field when a Restore starts, so that Settings does not show a copy of the replaced library (`daily-copy-status.ts:44`) and a new copy starts at once. That is current behaviour and needs a plain yes/no mark in place of the hash. The bucket comparison (`inBucket`) stays too. Restore itself still refuses a zip of another build.
+- Needs a step first: none beyond the new baseline, which changes the column.
+
+### Y43-4 `GET /share`
+- Kind: unsure
+- What / which older thing it serves: The share route also answers GET with the same fields, and never saves for it. No older build is known that sent GET; it looks like a second path without a sender.
+- Places: `c.req.method === "POST"` in `src/features/paste/http/share-trust.ts:9` (needed only because GET is registered), `src/features/paste/http/share-routes.ts:80`, `src/features/paste/http/share-fields.ts` (the query branch), `smoke/document-checks.ts:17`, `"GET /share"` in `test/openapi.test.ts:124`.
+- Proof: The only sender in the repository is the manifest, and it declares `POST` (`web/public/manifest.webmanifest:22-27`). It did so in the first version too (9bc35fc5), and GET was accepted from that same commit, whose message names GET only among the "other arrivals" that write nothing. `test/share.test.ts` sends only POST. What I could not settle: when a login in front of the Instance, such as Cloudflare Access (`docs/guides/self-hosting.md:54`), interrupts the POST, it may send the browser back with a GET to `/share`. Today that opens the library.
+- Needs a step first: none
+
+### Y43-5 `.st-pop h3`
+- Kind: removal
+- What / which older thing it serves: A margin rule for a level-3 heading inside the Look panel. The panel has no such heading today.
+- Places: the selector part `.st-pop h3` in `design/system/components.css:64`
+- Proof: `st-pop` is set only through `PANEL_CLASS` (`web/src/kit/panel-dom.ts:12`), which only `web/src/look/LookPanel.tsx:63` uses. Its content is `PanelHead` (an `h2`), `StyleTiles`, `LookChoices`, `LookNotes` and `ResetLook` (`span`, `p`, `label`, `button`). None renders an `h3`. The rule dates from the first panel (051d5294, 2026-11-05). `.st-pop h2` and `.st-pop p` match real elements and are not part of this entry.
+- Needs a step first: none
+
+### Y43-6 Clearing `grok_bot_settings` in the Provider test
+- Kind: removal
+- What / which older thing it serves: The test deletes the Bot settings before it saves them. This cleaned up after earlier tests of the same block that stored a key which could not be opened; those tests are gone.
+- Places: `test/grok-bot-provider-save.test.ts:23`
+- Proof: The block now holds one test on a fresh Instance, and its `beforeAll` runs only `setUp` and `saveProvider` (`:14-18`). No migration inserts a row into that table. In the first version (53b462e6) `unreadableBotKey(instance)` ran in the test before it.
+- Needs a step first: none
+
+### Y43-7 `unsupported` as an answer to a task read
+- Kind: unsure
+- What / which older thing it serves: `GET /api/ai-tasks/{id}` answers 400 `unsupported-task` for an open task whose kind is unknown or whose stored context does not parse.
+- Places: `src/features/ai/core/ai-task-read.ts:22,32-34`, `src/features/ai/http/ai-task-routes.ts:28,70-71`. Found by following Y43-1; outside the share.
+- Proof: Every kind that today's build stores has a describer (`src/features/ai/core/bot-task-kinds.ts:29-40`), and the context is written by the same build that reads it, so only a task of another build seems to reach it. It may also count as the refusal of corrupt data, and the code needs some result for a context that does not parse. Not the same as the 400 on the answer route: an `x_intake` task sent to `/result` reaches that one today.
+- Needs a step first: let open Bot tasks end before the update.
+
+## Looked old but stays
+- `bot/CHANGELOG.md`: all entries under a release are history; `## Unreleased` is the empty heading for the next one.
+- `src/http/openapi.ts:89` "or named none": a refusal of an owner's request without the library name, not support for an old client.
+- `src/features/item/core/highlights.ts:66`: `gone` and `ambiguous` both become `unattached`; the stored difference is used by `placeWithdrawn` (`highlight-places.ts:38`).
+- `src/features/catalog/core/tidyings.ts:60`: an Undo that was already done answers `undone` again, which serves a repeated press.
+- `src/features/catalog/core/tidyings.ts:66`: `old` means the names before the Tidying, a current feature.
+- `test/restore-search.test.ts:142-157`: the stale search parts stand for a step that runs again, not for an old index.
+- `test/restore-search.test.ts:228`: status `gone` is a current Highlight status.
+- `test/link-identity.test.ts:42-46`: `old.reddit.com`, `new.reddit.com` and `twitter.com` are addresses that people paste today.
+- `test/x-oembed/status-404.html`: a recorded answer of X, read by `test/x-oembed.test.ts:14`.
+- `src/targets/node/cli-process.ts:38-39`: `stdout` of an aborted or over-cap run is read by `codex-pictures.ts:34`.
+- `design/system/styles/stroke-5.svg`: used by `design/system/styles/marker.css:172`.
+- `tools/remove-folder.ts`: both exports are used (`migration-dry-run.ts`, `extension-crx-verify.ts`, `release-publish.ts`); `removeFolder` loses its outside caller if the dry run goes, but `withFolder` still calls it.
+
+## Files
+- `~/.cache/threadsift-compat/src/bot/CHANGELOG.md`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/HighlightNote.tsx`: read
+- `~/.cache/threadsift-compat/src/test/bot-task-route.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/openapi.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/Menu.tsx`: read
+- `~/.cache/threadsift-compat/src/test/zip-read.ts`: read
+- `~/.cache/threadsift-compat/src/.vscode/extensions.json`: read
+- `~/.cache/threadsift-compat/src/test/restore-file-cleanup.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/no-item-insert.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/highlights.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/http/share-trust.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-search.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidyings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/PageGhost.tsx`: read
+- `~/.cache/threadsift-compat/src/tools/remove-folder.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-5.svg`: read
+- `~/.cache/threadsift-compat/src/test/x-api-plan.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/daily-copy-text.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/components.css`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderUnread.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/picture-request.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/waiting-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-direction.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/Screen.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/ai-buttons.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/capture.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-save.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/link-identity.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-oembed/status-404.html`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/SettingParts.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/cli-process.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SharedItem.tsx`: read

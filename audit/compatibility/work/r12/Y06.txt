@@ -1,0 +1,106 @@
+# Share Y06
+
+### Y06-1 The Grok Bot state "refused" (a saved address that the address rule forbids)
+- Kind: removal
+- What / which older thing it serves: each use of the saved Grok Bot connection checks the stored address again. That only matters for an address saved by a build with a looser rule.
+- Places:
+  - `src/core/contract/grok-bot-contract.ts:154-161` (`"refused"` in `GROK_BOT_UNREADY`; the list then equals the codes of `GrokBotUnreadySchema`, `:163-166`, which can use it)
+  - `src/features/ai/core/grok-bot-ready.ts:26` (the check), `:43-47` (`unreadyAsSave`, which then returns its input unchanged; called at `src/features/ai/core/bot-provider.ts:39`, typed at `:20`)
+  - `src/core/contract/x-settings-contract.ts:12` (`X_BOT_STATES`)
+  - `src/features/x/core/x-reader.ts:43` (`refused: "bot-address-refused"`)
+  - `src/core/contract/x-read-note.ts:19,52` (the X read note `bot-address-refused`)
+  - `web/src/base/x-text.ts:30` ("address not allowed") and `:53` (text of the note)
+- Proof:
+  - The only writer of `webhook_url` is `saveGrokBot` (`src/features/ai/core/grok-bot-settings.ts:97-148`). Its input passed `GrokBotInputSchema`, which applies the same `allowedGrokBotUrl` (`grok-bot-contract.ts:42-48`). `grokBotAddressOf` only normalizes the URL, which cannot add a user name, a query, a fragment or another host.
+  - The rule is pure: it reads no setting, and `isRefusedHost` is called without the machine's own addresses. So it gives the same answer at save and at use.
+  - The table is not in an Export (`test/backup-tables.test.ts:45`, "secret"). An address edited by hand ends as `unreadable` one line earlier, because the key is sealed to its address (`grok-bot-settings.ts:44`).
+  - The note `bot-address-refused` has one producer, `x-reader.ts:43`. No test produces the state or the note.
+  - The rule did change between builds: d2419184 (2026-11-29) dropped the direct `[?#]` test, and 6a584e54 (2026-12-30) rewrote it.
+- Stays: `"refused"` in `GROK_BOT_RESULTS` and `GrokBotTaskResultSchema`. The network layer still refuses a public name that resolves to a private address, and `bot-task-send.ts:88` produces it too. That network check also rejects a private address afterwards.
+- Needs a step first: on each Instance, save the Grok Bot address and key once in Settings with today's build. Convert any `items.x_note = 'bot-address-refused'` (read those Items again, or set another note), because `item-wire.ts:56` refuses an unknown note.
+
+### Y06-2 The layout hash in `exports.copy_layout`
+- Kind: removal, my choice
+- What / which older thing it serves: each Daily copy stores a hash of the newest migration, `EXPORT_FORMAT` and the backup columns. It tells copies and running copy jobs of another build from today's.
+- Places:
+  - `src/core/export-runs/export-state.ts:43,70-76` (`openedCopy`, `layout`), `:112-117` (`copiesNoLongerCurrent` writes `""`)
+  - `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:30-41` (`copyIsCurrent`)
+  - `src/features/backup/core/daily-copy.ts:75,80`; `src/features/backup/core/export-job.ts:96`
+  - `src/features/backup/core/export-format.ts` (`buildLayout`, used only for this)
+  - `src/core/schema/export-tables.ts:22,44`; `docs/architecture/export-backup-and-restore.md:26`
+  - `test/daily-copy.test.ts:97` ("of the build before"), `test/daily-copy-races.test.ts:187-205` ("another build than the one that started it")
+- Proof: within one build `currentLayout` is a constant, so every row holds either that constant or `""`. The only difference today's build makes is the `""` that the start of a Restore writes.
+- Keep: that one fact, "this copy is of the library before the Restore", for example as a flag. `daily-copy-status.ts:44` needs it so Settings does not show such a copy as the last good one, and `dueCondition` needs it so a new copy starts at once. Keep the bucket half of `copyIsCurrent` too: the owner can change the bucket during a run.
+- What he loses: after an update with a new migration or new backup columns, the next Daily copy comes up to 24 hours later instead of at once. Until then no copy in the bucket fits the running build, because Restore refuses another migration. A copy job that an update interrupts is also continued by the new build instead of replaced, so he lets it end first.
+- Needs a step first: the column belongs to the next baseline. Let no Daily copy run during that update, and make a fresh Export or Daily copy after it.
+
+### Y06-3 The exception for `BOT_ADDRESSES` in AGENTS.md
+- Kind: removal
+- What / which older thing it serves: the sentence "One exception stands until the bot's redesign: `BOT_ADDRESSES`." exempts the three old API addresses kept for the installed bot script.
+- Places: `AGENTS.md:46` (third sentence). The same exception is in `docs/architecture/extension-and-threadsift-bot.md:3`. The code is `src/http/app.ts:15-23`.
+- Proof: the sentence only protects `BOT_ADDRESSES`, which maps `/api/items`, `/api/items/batch` and `/api/topics` to `/api/v1`. Roadmap item 3 already plans to move the script and drop the map. The rest of the rule (nothing serves an older build; convert once) stays.
+- Needs a step first: release a bot script that calls `/api/v1`, update the owner's Grok Bot to it, then remove the map and both sentences together.
+
+### Y06-4 `null` accepted in the optional fields of a Restore record
+- Kind: unsure
+- What / which older thing it serves: `lineVerdict` accepts `open_work`, `pending_page` and `pending_page_address` both when absent and when written as `null`. Today's Export only ever leaves them out.
+- Places: `src/features/backup/core/restore-registry.ts:223` (`isAbsent(row[name])`; `=== undefined` would be enough)
+- Proof: `recordOf` (`src/features/backup/core/export-record-line.ts:48-56`) writes an optional field only when its cell is not null, and Restore takes only Exports of the same format and migration. So no Export of today's build holds such a `null`. Unsure because I found no older Export format that wrote it: the line came with the fields in 49a5577f (2026-12-12). It may be plain tolerance.
+- Afterwards: such a line is refused as `format`. `isAbsent` itself stays, because the row rules use it for required columns that may be null.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/export-runs/export-state.ts:26-41` `retiredExports`, `retiredExportRuns`: "retired" means an Export withdrawn because X removed a post, which is a current behaviour.
+- `src/core/export-runs/export-state.ts:147-163` `copyRemoved` with `"open"` and `LATE_UPLOAD_MS`: a bucket can store an upload after it answered the DELETE.
+- `src/core/contract/grok-bot-contract.ts:8` `GROK_BOT_PING_KIND`: the connection test in Settings sends it today.
+- `bot/RELEASE.sha256` beside `bot/SHA256SUMS`: two current uses. The bot's `update` checks all seven files against the first; the bootstrap line checks three against the second and cannot list the skill.
+- `tools/extension-alone.ts`: uploading the Extension alone before v1.0.0 is a current way to release. It refuses by itself once a stable tag exists, so it is dead after v1.0.0.
+- `src/features/backup/core/restore-registry.ts:202-208` `unknown-column`, `missing-column`: they refuse a corrupt or edited record; they do not read an old form.
+- `src/features/backup/core/restore-registry.ts:27` `optional`: open work and captured pages exist only on some Items of today's build.
+- `src/features/backup/core/restore-file-window.ts:23-33` `pass`: an Export writes a file again when it changes while the Export runs.
+- `src/features/backup/core/export-slice.ts:49-64` `resumedCursor`, the empty `stream`: the start and continuation of a run of the same build.
+- `src/targets/node/fetcher-modules.ts:132-136`: a plug-in whose `matches` returns a Promise is refused, and its rejection must not end the process.
+- `src/features/x/core/x-api-request.ts:24-25` `DELETE`, `PUT`: the X compliance check uses both.
+- `web/src/reader/post-headings.ts:22-25` `:not([data-footnote-label])`: today's renderer sets that attribute on the footnote heading.
+- `AGENTS.md:46`, the rest of the rule: it forbids compatibility code and describes the owner's one-time conversion.
+- `AGENTS.md:88` `design/prototype/`: gitignored, so it is missing from a clone by design.
+
+## Files
+All under `~/.cache/threadsift-compat/src/`.
+- `~/.cache/threadsift-compat/src/src/core/export-runs/export-state.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/note-routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/list-counts.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/search-marks.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/FormField.tsx`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/fetcher-modules.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-request.ts`: read
+- `~/.cache/threadsift-compat/src/test/guarded-delete-session.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/PageFrame.tsx`: read
+- `~/.cache/threadsift-compat/src/bot/RELEASE.sha256`: read
+- `~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-settle.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/pasted-item.ts`: read
+- `~/.cache/threadsift-compat/src/test/run-objects-removal.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/SourceMark.tsx`: read
+- `~/.cache/threadsift-compat/src/test-worker/instance.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/TopicLink.tsx`: read
+- `~/.cache/threadsift-compat/src/src/core/compose/what-waits.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-headings.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-slice.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-alone.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-source.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-registry.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-api-form.ts`: read
+- `~/.cache/threadsift-compat/src/test/sign-out-menu.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/node-environment.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-kind.ts`: read
+- `~/.cache/threadsift-compat/src/test/planted-row.ts`: read
+- `~/.cache/threadsift-compat/src/test/file-store-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/HighlightsPage.tsx`: read
+- `~/.cache/threadsift-compat/src/test/short-link-alias.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/pasting-tab.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-file-window.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/text-projection.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/use-near-end.ts`: read
+- `~/.cache/threadsift-compat/src/AGENTS.md`: read
+- `~/.cache/threadsift-compat/src/test/related-items.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/grok-bot-contract.ts`: read

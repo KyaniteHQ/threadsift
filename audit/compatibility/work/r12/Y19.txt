@@ -1,0 +1,83 @@
+# Y19
+
+### Y19-1 `no-route`: the delete flow for a server of another build
+- Kind: removal
+- What / which older thing it serves: a tab whose server does not have `POST /api/items/{id}/delete`, or does not send `signIn` or the `threadsift-now` header. It then says "This page is from a different version of Threadsift."
+- Places: `web/src/store/delete-api.ts:51-52` (`case 404`); `web/src/store/deletion.ts:16` (`Refusal`), `:115` (case), `:72-73` (`?? this.calls.now()`); `web/src/store/deletions.ts:61-67` (check in `press`), `:146` (silence); `web/src/store/library-deletions.ts:5`, `:32-34` (`showOtherVersion`)
+- Proof: today's route never answers 404. An Item that is not there gets 200 `gone` (`src/features/item/http/guarded-delete-route.ts`, responses and handler), so a 404 can only mean that the route is absent. The second way in is `press`, when `signIn` or `instanceNow()` is null. `signIn` is a required string of a signed-in session (`src/core/contract/access-wire.ts:29`, `web/src/data/database-context.ts:58`), and only the owner gets the delete action (`web/src/reader/ReaderMore.tsx:65`, `OwnerMore`). Every API answer carries the clock header (`src/http/access.ts:173`, `src/http/response-headers.ts:30-32`), and the page reads it from each answer (`web/src/base/calls.ts:137`), the session answer included.
+- After the removal: a 404 falls to the `default` of `deleteItem` and becomes `refused`, so the Item stays and the page says that the delete failed. The types `string | null` and `number | null` still need one plain answer (for example `return false`). Of the two null paths for the clock, `press` and `deletion.ts:73`, the second is already dead behind the first. `showOtherVersion` keeps its other caller, `parsedBody` (`web/src/base/calls.ts:171`), which is not judged here.
+- Needs a step first: none. Reload open tabs after an update.
+
+### Y19-2 `isNotNull(callbackHash)` in the wait for a Verify answer
+- Kind: removal
+- What / which older thing it serves: a guard against an AI task that a Restore put under the id of the waiting Verify task. Exports of earlier builds carried `ai_tasks` rows; today's do not.
+- Places: `src/features/ai/core/bot-verify-wait.ts:81` (condition), `:1` (imports `and`, `isNotNull`)
+- Proof: a9a050a2 (#863) added it, because "the zip's task with the same id can take its place" and a restored task has no callback hash. `BACKUP_TABLES` (`src/features/backup/core/backup-tables.ts`) no longer holds `ai_tasks`, so no Restore inserts one. The id is `autoIncrement` (`src/core/schema/ai-task-tables.ts:12`), and an Export and a Restore handle only the sequences of `BACKUP_TABLES` (`export-format.ts`, `manifestFile`; `restore-sequences.ts`, `sequenceWrites`), so no id is used twice. The waited task always gets a hash when it starts (`src/features/ai/core/bot-task-start.ts:88`). The condition is always true.
+- Keep: `if (task === null)` in `waitStep` (`:120`). The start of a Restore deletes all AI tasks (`restore-start-clearing.ts:18`) while a Verify can wait.
+- Needs a step first: none
+
+### Y19-3 The task kind is renamed for the installed bot (`tidy` sent as `proposals`)
+- Kind: removal
+- What / which older thing it serves: an installed Grok Bot whose skill knows the kind of the removed Proposals but not `tidy`.
+- Places: `src/features/ai/core/ai-task-read.ts:7`, `:38` (`kindForBot(task.kind)`); source `src/features/ai/core/bot-task-kinds.ts:25-27`; other use `src/features/ai/core/bot-task-send.ts:10`, `:62`; test `test/bot-kinds-apply.test.ts:38`; doc `docs/architecture/ai-tasks-and-providers.md:36`; the bot's list `bot/skills/threadsift/SKILL.md:61`
+- Proof: d33f7b97 (#1448) added it, and the doc gives the only reason: "because its installed skill refuses a kind it does not know". Inside the Instance the kind is `tidy` everywhere. The mapping changes no instructions, input or schema. In the same line of the skill, `topic_overview`, `topic_proposals` and `disagreement_proposals` are kinds that no build of today sends (`src/core/compose/bot-kinds.ts` has `digest`, `related_pick`, `tidy` and the X intake).
+- Needs a step first: release a bot whose skill lists `tidy` instead of `proposals`, and update the owner's Grok Bot to it. Then remove the mapping. In the other order the bot answers `unsupported-kind` to each Tidying.
+
+### Y19-4 Answer `unsupported` when the bot reads a task
+- Kind: unsure
+- What / which older thing it serves: a task whose kind has no description, or whose stored context does not parse. With today's build alone, neither seems to exist; a task that an older build queued could be one.
+- Places: `src/features/ai/core/ai-task-read.ts:22`, `:32-34`; `src/features/ai/http/ai-task-routes.ts:26-29` (the 400 in the API document, "The task's kind has nothing to read"), `:70-71`
+- Proof so far: every kind of `BOT_TASK_KINDS` has `describe` (`src/core/compose/bot-kinds.ts`), and a task that is not `work` gets the sample. So the sentence "has nothing to read" describes no kind of today. `sendBotTask` already refuses a context that does not parse before the bot hears of the task (`bot-task-send.ts`, `webhookBodyOf`).
+- Why unsure: it refuses unreadable stored input and recognises no old form, so the brief may count it as a check that stays. Both lookups can return null by type, so some answer is needed (`closed` would do). The same word in `POST .../result` and in the X intake route stays: a bot can send an answer to the wrong route today (`test/x-intake-answer.test.ts:139`).
+- Needs a step first: if removed, let the open bot tasks end before the update
+
+### Y19-5 Limit of 45 outside requests, taken from Cloudflare's free plan
+- Kind: unsure (found through a doc of this share; the code is outside it)
+- What / which older thing it serves: an install on the free plan, which is not supported.
+- Places: `docs/architecture/one-codebase-two-install-targets.md:35-37` ("The Worker needs the paid plan", stays); `docs/architecture/speed.md:56` ("because a Worker on Cloudflare's free plan may make 50"); `src/core/contract/request-waits.ts:13` (`OPENING_REQUESTS.cloudflare`); `src/targets/worker/ports.ts:57`
+- Proof so far: the README, both install guides and the doc of this share require Workers Paid, so the stated reason applies to no supported install.
+- Why unsure: no link to an older build. The number came on 30 December 2026 (623d12bd or fc8e5564), after the paid plan was already required. Some limit is still useful, and I did not check what the paid plan allows.
+- Needs a step first: none
+
+## Looked old but stays
+- `test/served-reads.test.ts:102-147` and `digestOn("current")` in `src/features/related/core/related-input.ts:51,73`: a Digest ahead of its Item. 654bde46 gives the cause, an Export that reads the Item before a refresh and the Digest after it. An Export still runs beside writes and repairs the rows with change passes; I did not prove that those passes exclude the case, so it is no candidate.
+- `src/targets/node/claude-code.ts:48-57`, `:226-233` (`supportsSonnet56`), `DOCUMENTED_MODELS` and the defaults of `EnvelopeSchema`: the owner installs Claude Code separately, so its version and output vary today.
+- `web/src/settings/use-ai-fields.ts:26-27` (`fallsBack`) and `:103` (`offered`): a saved choice meets a CLI that is missing or too old for the recommendation.
+- `src/features/ai/core/bot-verify-wait.ts:94` (`unreachable` for an unknown refusal): a task ended as `abandoned` or `stale` has a reason outside the list.
+- `src/features/ai/core/bot-verify-wait.ts:102` (`no-json`): the answer was checked before it was stored, so this only refuses a corrupt row.
+- `src/features/ai/core/grok-bot-settings.ts:41-44`, `:70` (key `null`, `unreadable`): the sealing key is missing or was changed.
+- `src/features/x/core/x-passage-highlights.ts:137`, `:170` (`start === null`): a Highlight that is not attached, a current state.
+- `src/features/x/core/x-passage-highlights.ts:164-166` (`heldBySource`): a cut whose parts do not project to the same text as the whole, for example Markdown across a border.
+- `src/core/digest-state/supplied-digest.ts:94` (`keptComments = []`): an agent may leave the field out.
+- `src/http/routes.ts:61-62`: two delete routes, one for agents (`/api/v1`) and one for the owner's page with revision and deadline.
+- `web/src/reader/use-selection-draft.ts:93` (`revision === null`): an Item without comments has no comments revision.
+- `tools/checks/writes/write-findings.ts:64-68` (`IDENTITY`): a delete by id still checks the identity of the library in its own batch (`showsLibrary`, `src/core/library-hold/library-identity.ts:16-20`).
+- `docs/architecture/one-codebase-two-install-targets.md:31-32` (`release` branch, `.dev.vars.example`): the current way to install by button.
+
+## Files
+- `~/.cache/threadsift-compat/src/test/restore-generation-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/test/refresh-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify-wait.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/delete-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/Tooltip.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-input.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/ReaderTokenRefused.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/routes.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/access/SetupScreen.tsx`: read
+- `~/.cache/threadsift-compat/src/vite.config.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/use-form.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/NoteBox.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/settings-reads.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/one-codebase-two-install-targets.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-passage-highlights.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-ai-fields.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-task-read.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/supplied-digest.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/slots.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-settings.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-selection-draft.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/claude-code.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/write-findings.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/digest-state/digest-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/test/served-reads.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/thread-view-columns.ts`: read

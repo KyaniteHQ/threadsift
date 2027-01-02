@@ -1,0 +1,139 @@
+# Y21
+
+### Y21-1 Part size of a Restore as a value that travels
+- Kind: removal
+- What / which older thing it serves: `partBytes` in the answers of `POST /api/restore` and `GET /api/restore`, the second parameter of `partsOf`, and the web upload that cuts by the received value. They served a Restore whose part size was stored in its row and could differ from that of the running build.
+- Places: `web/src/settings/restore-upload.ts:31` (`Target`), `:42`, `:58`, `:79-85` (`partsOf(file.size, partBytes)`), `:111-113`; `src/core/contract/restore-contract.ts:245`, `:281`, `:283-285`; `src/features/backup/core/restore-state.ts:133`; `src/features/backup/core/restore-upload.ts:17`, `:45`; `src/features/backup/http/restore-routes.ts:63`, `:99`, `:108`, `:183`; `src/features/backup/http/restore-route-text.ts:93`; `test/restore-fixtures.ts:37-43`; `test/restore-upload.test.ts:66-77`
+- Proof: Both server places send the constant `RESTORE_PART_BYTES`. d912940c ("drop support for older builds") removed the column `part_bytes` and the `partBytes` argument of `partLength`, but left the client half. The web app shares the constant: `prepare` computes `partsOf(file.size)` with it at `restore-upload.ts:69`, and the server refuses any other count (`core/restore-upload.ts:26`), so line 85 always recomputes the number that line 69 sent. An API caller must also know the size before the first answer, because `parts` is a required input. After the removal the client uses `RESTORE_PART_BYTES`; a part of another length is still refused by `partLength` (400) and the body cap (413).
+- Caution: the texts of the routes explain the part size through the name `partBytes`. Put the number there instead (`restore-routes.ts:99` already prints it).
+- Needs a step first: none. (A tab of the earlier build needs a reload.)
+
+### Y21-2 `rule` parameter of `commentReadable` and `covered`
+- Kind: removal
+- What / which older thing it serves: a choice between "current" and "stored" Digest that nobody makes here. No older data; a dead branch.
+- Places: `src/features/item/core/thread-store.ts:21-22` (`covered(rule, ...)`), `:31`, `:36-40` (`commentReadable(rule = "current", ...)`); caller `src/features/item/core/thread-read.ts:51`
+- Proof: The callers of `commentReadable` are `search-comments.ts:23`, `shown-text.ts:56`, `thread-read.ts:37` (all without arguments) and `thread-read.ts:51` (`"current"`). `covered` is called only from `commentReadable` and from the branch of `keptByDigest` that runs when the rule is not "stored". So both always get "current". Keep the `itemId` parameter, and keep the rule of `keptByDigest`: `thread-read.ts:127` passes "stored".
+- Needs a step first: none
+
+### Y21-3 `source` of a stored thread: conditions that are always true, and the value `reddit`
+- Kind: removal
+- What / which older thing it serves: Reddit threads, which 71e9f1fc (#1441, migration `0002_one_digest.sql:153`) removed. Since then every row of `threads` and `thread_comments` is from X.
+- Places: CHECK `thread_comments_source_check` with `reddit` `src/core/schema/thread-tables.ts:63`; conditions `source = 'x'` on `thread_comments` at `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert into `thread_comments` is `commentInsert` (`thread-store.ts:103`). It runs only in `threadWrites`, in one batch with `headerInsert`, which writes the same source to `threads`, whose CHECK allows only `x`. So a `reddit` comment row cannot be made, and the three conditions filter nothing. An own CHECK on `= 'x'`, as on `threads`, refuses the value afterwards.
+- Needs a step first: the owner's databases must have run migration 0002 (it deletes the Reddit comment rows); the CHECK change belongs in the new baseline.
+
+### Y21-4 Columns `threads.source` and `thread_comments.source`
+- Kind: unsure
+- What / which older thing it serves: they told Reddit threads from X threads (4a79c3ab). Now each holds the one value `x`.
+- Places: `src/features/item/core/thread-store.ts:45`, `:52`, `:62` (`Owner.source`), `:90`, `:108`; `src/core/schema/thread-tables.ts:23`, `:29-33`, `:41`, `:59-63`; unique index `items_id_source` `src/core/schema/item-tables.ts:72`; `src/features/backup/core/backup-tables.ts:36`, `:41`; `THREAD_SOURCES` and `ThreadSource` `src/core/contract/item-contract.ts:14-16`
+- Proof: No query needs the value once Y21-3 is done. What remains is one effect: the foreign key `(item_id, source)` with the CHECK makes the database refuse a thread on an Item that is not from X, also in a Restore of an altered zip. I did not establish whether another check refuses that. If it is not wanted, a plain foreign key on `item_id` replaces the pair and `items_id_source` can go: only these two foreign keys name that pair (`thread-tables.ts:31`, `:61`).
+- Needs a step first: new baseline; an Export of today's layout does not fit afterwards, so convert the library or export again.
+
+### Y21-5 Negative half of `topicColor`
+- Kind: removal
+- What / which older thing it serves: a Topic id below zero. No build is known that made one.
+- Places: `src/core/contract/topic-color.ts:15` (`((id % 8) + 8) % 8`)
+- Proof: For an id of 1 or more the result equals `topicId % TOPIC_COLORS`. `topics.id` is an autoincrement key (`src/core/schema/catalog-tables.ts:7`), and a Restore accepts a primary key only from 1 (`src/features/backup/core/restore-cells.ts:41`). `items.topic_id` and `topics.id` are the only inputs (`digest-stored.ts:109-111`, `catalog-tables.ts:12`). The form is there since the function was added (5218ebc4).
+- Needs a step first: none
+
+### Y21-6 oxfmt ignores `.claude/skills/**`
+- Kind: removal
+- What / which older thing it serves: the script and JSON files of the vendored Impeccable skill, which 5a4f4fcb (#1430) deleted.
+- Places: `.oxfmtrc.json:5`
+- Proof: The tracked files below `.claude/skills` are Markdown, already ignored by `**/*.md`, and three files named `LICENSE`, which the formatter does not take. So the pattern ignores nothing. He loses only the protection of a code file in a skill that is added later.
+- Needs a step first: none
+
+### Y21-7 CSS selector `.reader .nt-field + .nt-text`
+- Kind: removal
+- What / which older thing it serves: a Note text directly after a Note field; no page draws that any more.
+- Places: `web/src/reader/reader.css:902` (keep line 903, `.rd-h + .nt-text`, for the public Note)
+- Proof: `nt-text` is drawn in three places: `ReaderMine.tsx:13` (after `.rd-h`), `NoteBox.tsx:40` (after `p.nt-msg` inside `.nt-newer`) and `HighlightAction.tsx:89` (never beside a field). The element after a `.nt-field` is `.nt-acts` (`NoteBox.tsx`, `PastedText.tsx:97`) or the refusals (`HighlightNote.tsx:104-105`), whose newer text sits inside `.nt-newer`.
+- Needs a step first: none
+
+### Y21-8 Hand-written `-webkit-mask-image`
+- Kind: removal
+- What / which older thing it serves: browsers without the plain `mask-image` (Chrome before 120).
+- Places: `web/src/reader/reader.css:568`; same pattern `web/src/reader/post-text.css:145`, and `-webkit-box-decoration-break` at `post-text.css:204`
+- Proof: The build writes these prefixes itself. I ran the repository's Lightning CSS 1.33.0 on the plain properties with targets Chrome and Edge 111, Firefox 114 and Safari 16.4, which are Vite's default (`baseline-widely-available`); `vite.web.config.ts` sets no other target. It returned `-webkit-mask-image` and `-webkit-box-decoration-break` beside the plain ones. I did not compare a full build. Keep `-webkit-box`, `-webkit-box-orient` and `-webkit-line-clamp`: they are the current way to clamp lines.
+- Needs a step first: none; compare the built CSS before and after.
+
+### Y21-9 `X-Frame-Options: DENY` beside `frame-ancestors 'none'`
+- Kind: removal
+- What / which older thing it serves: browsers that do not know CSP `frame-ancestors`.
+- Places: `src/http/response-headers.ts:18`; same pair `src/http/web-headers.ts:16` and `:36`
+- Proof: Both answers that carry the header also carry `frame-ancestors 'none'` (`response-headers.ts:17`, `web-headers.ts:16`). The CSP standard says that a browser which enforces `frame-ancestors` ignores `X-Frame-Options`, and the web app needs far newer browser features (`popover`, `Map.groupBy` in `web/src/library/age-groups.ts:26`). Framing stays refused by the CSP.
+- Caution: a security scanner may ask for the header; it has no effect in a browser that can run the app.
+- Needs a step first: none
+
+### Y21-10 A Restore that an update interrupts
+- Kind: removal, my choice
+- What / which older thing it serves: a Restore that one build started and another build continues. Places inside this share are its tests; the code is named so that the chain is complete.
+- Places: `test/restore-steps.test.ts:85` ("... and after an update") with `:90`, and `:99-108` ("fails as an Export of another release when an update runs in between"); `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`) and its use after the phase `check`; `src/features/backup/core/restore-check-unit.ts:106-120` (`verifiedRelease`); `web/src/settings/restore-text.ts` `OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD` and their cases in `heldRefusalLabel`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit") and `:38`
+- Proof: The phase `check` already compares the zip with the migration and the layout (`environment` calls `releaseFor`), and it comes before any written row. The zip and the migration cannot change after it while one build runs, so the refusals `other-release` and `other-build` with a written library need a second build. Keep the refusal in the phase `check`, `REFUSAL_TEXT`, `holdsLibrary` and the other cases of `heldRefusalLabel` (a damaged record can still end a Restore after rows were written), and keep that the later phases get the `release`. He loses: after an update during a Restore, the rest of the zip would be written by the new build instead of being refused. Instead he lets a Restore finish or cancels it before each update.
+- Needs a step first: no unfinished Restore, and no failed one that still holds the library, on any Instance.
+
+### Y21-11 The Grok Bot key in two headers
+- Kind: unsure
+- What / which older thing it serves: each post to the bot carries the key as `Authorization: Bearer` and as `X-Automation-Key`. One of them may be a spare.
+- Places: `src/features/ai/core/grok-bot-post.ts:65-66`; `test/bot-task-credential.test.ts:61`
+- Proof: Both are there since 11fba7c4 (#304), and neither the commit message nor the docs say which one the webhook reads. The receiver is an outside service, so the repository cannot decide it, and contacting it was not allowed. Nothing links the pair to an older version.
+- Needs a step first: the owner tests the ping in Settings with only one of the two headers.
+
+## Looked old but stays
+- `src/features/item/core/thread-store.ts:67-83` `supersededDeletes`, `digestGenerationBy(..., "stored")`: a refetch keeps the thread that the stored Digest covers until the new Digest is there.
+- `src/features/item/core/thread-store.ts:128-147` conflict updates: a second publish at the same generation.
+- `src/features/item/core/thread-store.ts:117` `score`: orders the replies in `thread-selection.ts:71`.
+- `src/features/x/core/x-api-publish.ts:61` `precondition?.holds ?? 1`: a thread always brings a precondition, but the shared type `SettledOutcome` leaves it optional; a matter of types, not of age.
+- `src/features/backup/core/export-zip.ts:65` `null` without generations: guards the type of an empty list; no older form of the tally is read.
+- `src/core/contract/ai-settings-contract.ts:43-45`, `:53-54`, `:65`, `:128` optional fields: Claude Code and Codex really report different things today (`claude-models.ts:60-61`, `codex-protocol.ts:96`, `claude-code.ts:137`).
+- `src/core/contract/ai-settings-contract.ts:18` `cliField` optional: an API caller may send only a model or only an effort (`smoke/live.spec.ts:96`).
+- `web/src/data/ai-api.ts:41-52` the tolerated 400: today's answer when Grok Bot is not ready.
+- `src/http/task-answer.ts` `unsupported-task`: today's answer to a task kind on the wrong route.
+- `web/src/look/use-settings.ts:30`, `:82` `parseStored`: needed for an empty or blocked browser storage and for another tab.
+- `web/src/settings/restore-upload.ts:44`, `:50` database and fingerprint checks: another library behind the same address, and another browser that continues an upload.
+- `src/features/source/core/comment-filter.ts`: made for Reddit, but decides today which X replies are eligible (`thread-parse.ts:50`).
+- `web/src/reader/reader.css:605` `.rd-comments .fl-link`: `PlaceLink` draws it in the comment note without a Provider (`ReaderNote.tsx:127`).
+- `web/src/reader/reader.css:308` `font-style: normal`: overrides the italic `.rd-note` of `design/system/components.css:110`, which other pages use.
+- `web/src/reader/reader.css:853` `@supports (field-sizing: content)`: browsers differ here, and the fallback is a field that the reader can resize.
+- `test/grok-bot-provider-runner.test.ts:93` 409 for a late answer: a real race of today's bot.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/data/ai-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/in-order.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/LibraryMasthead.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-store.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/restore-upload.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-color.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Command.tsx: read
+- ~/.cache/threadsift-compat/src/test/highlight-note-box.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/supplied-digest-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/panel-place.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/arabic.json: read
+- ~/.cache/threadsift-compat/src/tools/extension-chrome-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/http/response-headers.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-walk.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-manifest.ts: read
+- ~/.cache/threadsift-compat/src/test/stepped-clock.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/comment-filter.ts: read
+- ~/.cache/threadsift-compat/src/.oxfmtrc.json: read
+- ~/.cache/threadsift-compat/src/src/core/contract/ai-settings-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-kind-types.ts: read
+- ~/.cache/threadsift-compat/src/test/pasted-text-tabs.test.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-steps.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/bot-kinds.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/seeded.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/library.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/writes/stored-state-rules.ts: read
+- ~/.cache/threadsift-compat/src/src/http/task-answer.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-zip.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/caught-refusal.case.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/use-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-api-publish.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-post.ts: read
+- ~/.cache/threadsift-compat/src/test/grok-bot-provider-runner.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/backup-table-types.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-kinds-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/reader.css: read
+- ~/.cache/threadsift-compat/src/src/features/related/core/related-links-dropped.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/highlight-restored.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/official-box.ts: read

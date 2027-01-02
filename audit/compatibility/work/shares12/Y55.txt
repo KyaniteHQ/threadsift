@@ -1,0 +1,3 @@
+test/request-rights.test.ts
+web/src/reader/ReaderContent.tsx
+test/bot-task-credential.test.ts

@@ -1,0 +1,104 @@
+# Y34
+
+### Y34-1 Lookup of Items stored under older YouTube spellings
+- Kind: removal
+- What / which older thing it serves: Before commit 72853412 (1 Dec 2026), and for some queries before 8e9fe1cb (29 Dec 2026), a YouTube link was stored with another `normalized_url` than today (`m.youtube.com/watch?v=…`, extra query pairs). This code searches for such rows beside the exact key and picks the best one.
+- Places: `src/core/kernel/link-naming.ts:20` (`held`), `:22-34` (`storedAddressesRead`), `:47-92` (`matchingAddresses`, `addressesOf`: the `candidates` range query, the second `parseLink(key)`, the order by id), `:94-99` (`storedLink` becomes `parseLink`), `:106-112` (`addresses` list of `Naming`), `:130-132` and `:135` (`firstStored` becomes one equality); `src/core/contract/share-addresses.ts:63-78` (`storedAddressPaths`). Callers that get simpler: `src/features/paste/core/links-held.ts:21-41`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:164`, `src/features/item/core/item-filters.ts:63`. Kept alive by `docs/architecture/speed.md:35`, `test/kernel-reads.test.ts:238-275` and `test/item-list-order.test.ts:122-145`.
+- Proof: The message of 72853412 says: "When only older spellings exist, reuse the lowest matching Item id … Keep stored keys and aliases intact so Restore preserves Item ids". d912940c dropped the GitHub, Spotify and youtu.be part of it, and the YouTube part stayed. Today new Items get `parseLink(...).normalizedUrl`, and `youtubeAddress` (`share-addresses.ts:43-61`) turns every mobile video address into `youtube.com/watch?v=`. I ran `parseLink` on 2 million random YouTube-like addresses: none gave `m.youtube.com/watch?v=<id>`. A second `parseLink` changed the result only for malformed queries that hold an extra `?` (`…/playlist??t=1`). There the same pasted link still finds its Item by the exact key. Only pasting the stored form of such an address would make a second Item, and a `youtubeAddress` that repeats its filter would close that too. Keep the alias half (`aliasedItemsRead`, kind `alias`) and the exact match: short links and every save need them.
+- Needs a step first: set `normalized_url` of every stored YouTube Item to what today's `parseLink` gives, and merge or delete an Item whose new address another Item already holds. Then make a fresh Export, because an older one brings the old spellings back.
+
+### Y34-2 Second `parseLink` of a stored key
+- Kind: removal
+- What / which older thing it serves: Two comparisons normalize the stored `normalized_url` once more, so that a key in an older spelling still counts as the same link. Same cause as Y34-1.
+- Places: `src/features/item/core/captured-page.ts:43` (`|| identity === parseLink(key).normalizedUrl`, used by `src/features/backup/core/restore-rules.ts:36`); `src/core/contract/link-place.ts:14` (`parseLink(normalizedUrl).normalizedUrl` becomes `normalizedUrl`). Both are outside my share and were found from `src/core/contract/links.ts:198` (`parseLink`).
+- Proof: The `link-place.ts` form came with 72853412, the commit that introduced the older-spelling support. A key that today's build stores is itself a result of `parseLink`, so the plain comparison with `parseLink(address)` already holds, also for the malformed queries of Y34-1, because both sides pass through `parseLink` once. A wrong key is still refused by the first comparison.
+- Needs a step first: the same conversion and fresh Export as Y34-1. Otherwise a Restore drops captured pages of Items with an old key.
+
+### Y34-3 Optional `authors` of a stored X thread
+- Kind: removal
+- What / which older thing it serves: `authors` may be missing, and two readers then take an empty list. Proven dead. It fits the time when Reddit threads, which have no such list, used the same type (Reddit reading went with 1a54df54, #1438).
+- Places: `src/features/item/core/store-media.ts:62` (`thread.authors ?? []`); `src/features/source/core/stored-thread.ts:20` (`authors?`); `src/features/item/core/x-author-rows.ts:13` (`authors = []`).
+- Proof: The only builder of a `StoredThread` is `parseJoinedXThread` (`src/features/x/core/x-thread.ts:171-188`), which always sets `authors`. `parseXThread` ends in it (`:237`), and so do `x-api-stored.ts:40` and `x-verify-thread.ts:20`. The value is never stored as JSON and read back.
+- Needs a step first: none
+
+### Y34-4 Check that a fetched thread belongs to an X address
+- Kind: removal
+- What / which older thing it serves: `storeThreadMedia` stores no media when the job's address has no X status id. That separated X threads from Reddit threads, which this build no longer reads (1a54df54, #1438).
+- Places: `src/features/item/core/store-media.ts:56` (`|| statusIdOf(job.address) === null`) and its import `:1`. Keep `postText === null`: an X post with no text gives null (`x-thread.ts`, `post.text === "" ? null`).
+- Proof: Content of kind `thread` comes only from `fetchedThread` (`src/features/item/core/settle.ts:97-105`), called by `settledThread` from `x-api-publish.ts:55` and `x-verify-publish.ts:85`. The first runs on a `fetch` job that `readerOf(job.address)` gave to `xReader`, whose `takes` is `statusIdOf(address) !== null` (`src/features/x/core/x-source-reader.ts:58`). The second runs on an `x_verify` job, queued with the address of an X Item (`src/features/x/core/x-intake-answer.ts:82`, `spellingOf(item)`), and `publishableThread` gives no thread when the Item has no status id (`x-verify-thread.ts:19-22`). So the condition is always false. It is in the function since cc91bdfd (16 Nov 2026).
+- Needs a step first: none
+
+### Y34-5 Delete answer 404 read as "the Instance has no such route"
+- Kind: removal
+- What / which older thing it serves: The web app takes a 404 from `POST /api/items/{id}/delete` as an Instance of another build without this route, and shows the message about another version.
+- Places: the route is in my share (`src/features/item/http/guarded-delete-route.ts:48-66`), the burden outside it: `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:65,146`, `web/src/store/library-deletions.ts:5,32-34`.
+- Proof: Today's route declares and gives 200, 409 and 412 beside the access refusals. A missing Item is 200 `gone` (`guarded-delete-route.ts:81-83`, `src/core/compose/guarded-delete.ts:49,64`), so this build never answers 404 here. Without the case, a 404 falls to `default` and becomes `refused`. `deletions.ts:65` uses the same word for a press with no sign-in name or no Instance time: every API answer of this build carries the time (`src/http/response-headers.ts:31`) and every signed-in session carries `signIn` (`src/features/access/http/access-routes.ts:63`), so there too the "other version" message fits only an older Instance. Keep the null guard itself (signed out meanwhile) and let it return `false` or give another refusal. `showOtherVersion` has a second caller, `web/src/base/calls.ts:171`, which I did not judge.
+- Needs a step first: none. In the minutes of an update, an open tab shows a plain failed delete; the owner reloads it.
+
+### Y34-6 Fallback text "Request refused"
+- Kind: removal
+- What / which older thing it serves: The text for an `HTTPException` with an empty message. Dead fallback, no link to an older version shown.
+- Places: `src/http/refusals.ts:54` (`|| "Request refused"`).
+- Proof: The string stands nowhere else in the repository, tests included. This build throws `HTTPException` with a fixed message (`src/features/ai/http/bot-install-routes.ts:99`, `src/http/token-scopes.ts:24`) or a JSON response, which returns earlier (`token-scopes.ts:39`, `refusals.ts:50-52`). The library code these routes run always gives a message (`hono/dist/validator/validator.js:13,18,41`, `@hono/zod-openapi/dist/index.mjs:126-127`, `hono/dist/request.js:102`), and `bodyLimit` has its own `onError` (`src/http/access.ts:54-57`). What he loses: a text if a later Hono version throws without a message.
+- Needs a step first: none
+
+### Y34-7 Creation time of an agent token
+- Kind: unsure
+- What / which older thing it serves: `agent_tokens.created_at` is stored, but no answer and no screen shows it. d912940c removed other "creation times that no code reads".
+- Places: `src/core/schema/access-tables.ts:75`; written at `src/features/access/core/tokens.ts` (`createToken`, `createdAt: Date.now()`), left out of `SummaryRow` at `:41`, read only by the sort at `:117`.
+- Proof: The only reader sorts by `created_at` and then by `id`. `id` is autoincrement, so `id` alone gives the same order unless the clock of the Instance went back between two tokens. Unsure, because the sort is a current use, though a redundant one.
+- Needs a step first: none for the data; the column goes with the next baseline of the migrations.
+
+## Looked old but stays
+- `src/core/kernel/link-naming.ts:116-128,137`: aliases of short links, a current feature.
+- `src/core/contract/links.ts:33-37,67-87`: `twitter.com`, `mobile.`, repeated `www.` and `redd.it` are addresses people paste today.
+- `src/features/item/core/content-withdraw.ts:49,59` `olderThreads`: the older thread is the one a current Digest still shows after a refresh.
+- `src/features/x/core/x-api-usage.ts:41`: a saved token that cannot be opened is a current state, although `tokenSaved()` was true.
+- `src/features/x/core/x-api-usage.ts:20`: `nullish` usage is outside input from X.
+- `src/core/stored-files/file-pages.ts:61-63`: an empty page with a cursor depends on the file store, not on an older build.
+- `src/features/catalog/core/tidy-kind.ts:183-187` `tidying-stale`: came with the feature itself (d33f7b97) and ends a job whose earlier attempt already started a task.
+- `src/features/item-note/core/note-markdown.ts:71`: the title of a reference-style picture stands only in its definition, so the second lookup is needed.
+- `src/features/item/http/guarded-delete-route.ts` code `too-early`: refuses a deadline beyond the bound, a check of input.
+- `src/core/schema/access-tables.ts:28` `RENAMED_TALLY`: read by the Restore that runs now (`restore-records.ts:101`, `restore-state.ts:80`).
+- `src/core/schema/access-tables.ts:35` `spent_reset_codes`: stops a second use of a configured reset code.
+- `.git-blame-ignore-revs`: names an existing style commit for `git blame`, serves no older build.
+- `docs/architecture/fetchers.md`: I found no sentence about a removed feature; "older" and "earlier attempt" there mean current behaviour.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/core/kernel/link-naming.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/LoadComments.tsx`: read
+- `~/.cache/threadsift-compat/src/src/http/refusals.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/host-reach.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/guarded-delete-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item-note/core/note-markdown.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/seed-tidying.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-verify.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/fetchers.md`: read
+- `~/.cache/threadsift-compat/src/src/features/reddit/core/reddit-reader.ts`: read
+- `~/.cache/threadsift-compat/src/.git-blame-ignore-revs`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/AiFields.tsx`: read
+- `~/.cache/threadsift-compat/src/test/declared-answers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/content-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/quote-text.css`: read
+- `~/.cache/threadsift-compat/src/test/x-passage-marks.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/tidying-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/stored-files/file-pages.ts`: read
+- `~/.cache/threadsift-compat/src/test/tidy-rules.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/x-api-room.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/own-answers.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-usage.ts`: read
+- `~/.cache/threadsift-compat/src/tools/readme-images/shrink.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/store-media.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/links.ts`: read
+- `~/.cache/threadsift-compat/src/test/worker-page-tags.test.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/lint/state-owner.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-title.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/catalog/core/tidy-kind.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/comment-fold.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/pasted-text-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/settings-frame.ts`: read
+- `~/.cache/threadsift-compat/src/test/import-list.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/schema/access-tables.ts`: read
+- `~/.cache/threadsift-compat/src/test/token-budget.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-rows.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/frame/head-label.ts`: read

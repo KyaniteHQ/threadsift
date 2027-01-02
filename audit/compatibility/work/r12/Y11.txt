@@ -1,0 +1,129 @@
+# Y11
+
+### Y11-1 CHECK exemptions for `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: `NOT_COMPARED` exempts two CHECKs of a column that the removed Reading progress feature filled. The column is always NULL today.
+- Places: `test/restore-row-rules.test.ts:27-30` (`NOT_COMPARED`) and its use in the filter at `:160`. Chain: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67`, `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8`, `tools/checks/writes/derived-rows.ts:320`, `docs/architecture/database-and-search.md:38`.
+- Proof: The entries themselves say "no code writes the column and no Export holds it". A search of `src` finds only the definition, the left-out list and the trigger exclusion. Commit 0bc2eac0 (#1440) removed the feature, and the doc keeps the column only because a migration may not rebuild `items`; a new baseline has no such limit. With both entries gone, `NOT_COMPARED` is empty and the filter goes too.
+- Needs a step first: the new single baseline without the column and both CHECKs, with his databases converted to it.
+
+### Y11-2 Test rows that leave out the Reddit thread source
+- Kind: removal
+- What / which older thing it serves: The CHECK of `thread_comments` still takes `reddit`, from the time when Reddit threads were stored. The test steps around that by not trying `reddit` for this table.
+- Places: `test/restore-row-rules.test.ts:40` (`thread_comments: [{ source: ["x", UNKNOWN] }]`, beside `threads` at `:39`, which does try `"reddit"`); cause: `src/core/schema/thread-tables.ts`, `thread_comments_source_check` with `listed(["reddit", "x"])`, and the last half sentence of `docs/architecture/database-and-search.md:38`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), so no code can write a Reddit comment; commit 1a54df54 (#1438) ended it. The doc says the CHECK "still names Reddit" only because the migration could not rebuild `items`. In the baseline, make the CHECK take `x` only; the test can then try `"reddit"` in both tables.
+- Needs a step first: the new single baseline; no `thread_comments` row with source `reddit` may be left (migration 0002 deletes them).
+
+### Y11-3 Second error form in the "one live Export" pattern
+- Kind: removal
+- What / which older thing it serves: The alternative `exports\.` waits for a UNIQUE error that names columns. No index of today can give that error for this insert.
+- Places: `src/features/backup/core/export-start.ts:10` (`ONE_LIVE_EXPORT`). Same form outside this share: `src/features/backup/core/restore-upload.ts:14` (`ONE_OPEN_RESTORE`, alternative `restores\.`).
+- Proof: `exports_one_live` is an index on an expression (`src/core/schema/export-tables.ts:49-51`), and SQLite names such an index in the error: a local run gave `UNIQUE constraint failed: index 'exports_one_live'`, the text that `test/daily-copy-races.test.ts:251` also expects. The only other unique key is the AUTOINCREMENT id, which the insert does not set. `restores_one_open` is on the expression `1`, so the same holds there. Dead code; no older build is proven as its origin.
+- Needs a step first: none
+
+### Y11-4 Message "This page is from a different version of Threadsift"
+- Kind: removal
+- What / which older thing it serves: A tab that an older build loaded and that now talks to the updated Instance. The message tells its user to reload.
+- Places: `web/src/base/version-message.ts:1-9` (whole file). Chain: `web/src/base/text.ts` (`OTHER_VERSION`), `web/src/base/calls.ts:171` (`parsedBody`), `web/src/store/library-deletions.ts:5,32-34`, and the refusal `no-route` in `web/src/store/delete-api.ts:51-52`, `web/src/store/deletion.ts:16,115`, `web/src/store/deletions.ts:64-65,146`.
+- Proof: `parsedBody` shows it when an OK answer does not fit the schema, and page and server of one build share the schemas. The delete shows it on a 404, but today's `POST /api/items/{id}/delete` answers 200 `gone` for a missing Item and declares no 404 (`src/features/item/http/guarded-delete-route.ts:50-68`). Its other use needs a missing `signIn` or a missing time header; a signed-in session always carries `signIn` (`src/core/contract/access-wire.ts:29`) and the server sets the header in `src/http/response-headers.ts:31`. Afterwards `parsedBody` still throws the schema error, and a 404 on delete can fall to the existing `refused` branch.
+- Needs a step first: none for data; he reloads every open tab after each update.
+
+### Y11-5 Release check repeated in every later Restore unit
+- Kind: removal, my choice
+- What / which older thing it serves: A Restore that one build started and another build, with a newer migration or other stored fields, continues.
+- Places: `src/features/backup/core/restore-check-unit.ts:102-120` (`VerifiedRelease`, `verifiedRelease`); `src/features/backup/core/restore-phase.ts:14-24` (`afterRelease`) and its five calls; `web/src/settings/restore-text.ts` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`); `test/restore-steps.test.ts:99` ("when an update runs in between"); `test/restore-object-recovery.test.ts:72`; `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit").
+- Proof: The `check` phase already refuses a zip of another migration or layout (`checkUnit`, `:122-155`), and the uploaded parts are fixed by then. In one build neither the migration nor the layout can change, so the later check cannot refuse. For `search` and `highlights` it is the only reason to open the zip: both calls ignore the release (`() => searchUnit(...)`, `() => highlightsUnit(...)`). `tables`, `files` and `finish` still need the opened `Release`, so keep `zip.releaseFor` there. He loses: an update in the middle of a Restore is no longer stopped by this check, so he must finish or cancel a Restore before each update.
+- Needs a step first: no Restore may be unfinished, or failed after it wrote rows, when he updates.
+
+### Y11-6 Opened zip remembered per migration
+- Kind: removal
+- What / which older thing it serves: `releaseFor` opens the zip again when the newest migration differs from the one it was opened with. That happens only when an update migrates the database while a Restore job of the old build runs.
+- Places: `src/features/backup/core/restore-check-unit.ts:49-68` (`held.migration`, the comparison at `:55`); what feeds it: the migration read with every saved unit in `src/features/backup/core/restore-job.ts` (`standingReads`, `Standing.migration`).
+- Proof: `openedZip` is made once per job attempt (`zip ??= openedZip(ports, run)` in `restore-job.ts`), and an attempt lasts about 5 seconds. Inside it the migration changes only in a deploy overlap. Keep the remembered promise and its reset after a failed read, and read the migration once per attempt, because the first check still compares it. In the overlap an old job could go on writing after the migration; the owner stops the Instance or waits for the Restore instead.
+- Needs a step first: no running Restore during an update (as in Y11-5).
+
+### Y11-7 Refusal `other-build`
+- Kind: unsure
+- What / which older thing it serves: A zip whose newest migration is the same but whose manifest lists other fields, which only another build writes.
+- Places: `src/features/backup/core/restore-check-unit.ts:32-39` (and `"other-build"` at `:116`); `src/features/backup/core/export-format.ts:143-159` (`sameNames`, `tableOfOtherBuild`) with `columns` and `optional` of `TableEntrySchema`; `src/core/contract/restore-contract.ts:131`; `web/src/settings/restore-text.ts` (two texts); `test/restore-check-variants.ts:138`.
+- Proof: Introduced in b18827cf to "refuse a zip of another build". For removal: every record line is checked again, and `lineVerdict` refuses an unknown or missing column (`src/features/backup/core/restore-registry.ts`, `columnsVerdict`), so a zip with wrong rows still fails as `unknown-column` or `missing-column`. Against it: it refuses incompatible input, which the brief keeps, and it also catches a changed list of optional fields, which the line check lets through when the field is absent.
+- Needs a step first: none
+
+### Y11-8 Bot state `ahead`
+- Kind: removal
+- What / which older thing it serves: A bot of a newer release beside an Instance of an older build. Settings then says that the bot is on a newer release than this Instance expects.
+- Places: `src/features/ai/core/bot-install.ts:40-42`; `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/http/bot-install-routes.ts:36` (the `ahead` part of `VIEW_TEXT`); `web/src/settings/bot-update-text.ts` (`stateAhead` and its case); `test/bot-install.test.ts:42,57`.
+- Proof: The expected release is a constant of the Instance's build (`src/features/ai/core/expected-bot-release.ts`), and the bot updates itself only to the release that the Instance expects (`bot/README.md:19`). So with the current build of both, the reported number is never higher. It can be higher only when the bot was installed from a newer release than the Instance, or when the Instance was rolled back. Without the branch such a bot shows as `waits`. `releaseNumber` stays, because `bot-release-wake.ts:48` uses it.
+- Needs a step first: he updates the Instance to the build that expects the release his bot runs.
+
+### Y11-9 Runtime schemas of an article reading that nothing parses
+- Kind: removal
+- What / which older thing it serves: `ArticleReadingSchema` checked the answer that the page-reading worker sent back. That check is gone and the schema stayed; no older build or data is involved.
+- Places: `src/core/kernel/article.ts:19-28` (`ArticleReadingSchema`) and the import at `:16`; `src/core/kernel/markdown-images.ts:33-43` (`MarkdownImageSchema`).
+- Proof: Commit dab4b3f3 (#524) removed the last `ArticleReadingSchema.parse` and the export. Today the constant is named only in `z.infer` on `:28`, and `MarkdownImageSchema` only inside it and in its own `z.infer`. Plain interfaces `ArticleReading` and `MarkdownImage` do the same. Keep `PublishedSchema`, which parses page dates.
+- Needs a step first: none
+
+### Y11-10 "More comments" mark under a parent comment
+- Kind: removal
+- What / which older thing it serves: Stored Reddit threads had such a mark below any comment. Today's only mark is one row at the end of an X thread.
+- Places: `src/core/contract/comment-node.ts:25` (the `more` node with all of `Place`); the condition `row.parentId === null || shown.has(row.parentId)` in `src/core/contract/comment-view.ts:115`.
+- Proof: The only producer is `moreNode` (`src/features/source/core/thread-rows.ts:16-30`), which always writes `parentId: null` and `depth: 0`; its only caller puts one at the end (`src/features/source/core/thread-parse.ts:82`). So the second half of the condition never decides. The kind `more` itself stays, since an X read with missing replies shows it. In the wire schema `parentId` and `depth` of this node are constants; they can go only if the web app's tree code stops reading them from every node.
+- Needs a step first: no stored `more` row with a parent may be left (migration 0002 deletes the Reddit rows).
+
+## Looked old but stays
+- `src/features/backup/core/restore-check.ts:51` and the code `other-release`: refuses a zip of another migration once, in the `check` phase; a check that only refuses a mismatch.
+- `src/features/paste/http/share-routes.ts:80` `GET /share`: the manifest sends only POST, but a GET of this address (typed, or after a sign-in page in front of the Instance) has to land in the library; part of the route since #84, and `smoke/document-checks.ts:17` checks it.
+- `src/features/ai/core/bot-install.ts` states `waits`, `skill-waits`, `refused`: the normal way the bot updates after a new Instance release.
+- `web/src/reader/official-box.ts:48` `xNote === null` with `not-requested`: today's X reader writes this when reader choice is Auto and no reader is set up (`NO_READER` in `x-reader.ts:37`).
+- `web/src/reader/official-box.ts:52-58` Reddit path and community: a Reddit link still gets its community from Reddit's embed service.
+- `src/core/contract/comment-node.ts:23` `dropped`, `not-kept`, `not-saved`: all three are made by `comment-view.ts` from X replies.
+- `items.post_text` beside `post_text_key` (`test/restore-row-rules.test.ts:35`): short and long texts of today (`src/features/item/core/post-text-files.ts`).
+- `src/core/stored-files/file-removal.ts:39` `absent`: a file that an Export lists as missing, reserved by today's Restore.
+- `src/core/contract/image-type.ts:22` `image/jpg`: a wrong type that outside servers send.
+- `src/features/github/core/github-fetch.ts:31,33` defaults for `topics` and `private`: tolerance for GitHub's answer, not for an older build.
+- `web/src/library/age-groups.ts:4` "Older", `test/provider-change-reopens.test.ts` "old login" and `web/src/app/use-arrival.ts` `previous`: current behaviour.
+
+## Files
+- ~/.cache/threadsift-compat/src/design/system/fonts/LICENSE: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-undo.ts: read
+- ~/.cache/threadsift-compat/src/docs/related-items.md: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-prepare.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-arrival.ts: read
+- ~/.cache/threadsift-compat/src/test/delete-answers.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-api-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/item-image.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-pressed.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/item-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/tag-hue.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-start.ts: read
+- ~/.cache/threadsift-compat/src/src/features/github/core/github-fetch.ts: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-task.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-reader-controls.ts: read
+- ~/.cache/threadsift-compat/src/test/ai-task-read-http.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/image-type.ts: read
+- ~/.cache/threadsift-compat/src/test/plan-guard.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/age-groups.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/unavailable.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/RetryRegions.tsx: read
+- ~/.cache/threadsift-compat/src/test/provider-change-reopens.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-check-unit.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-post-text-root.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/Announcement.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/paste/http/share-routes.ts: read
+- ~/.cache/threadsift-compat/src/docs/guides/x-api-token.md: read
+- ~/.cache/threadsift-compat/src/test/export-refused-records.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/official-box.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/use-card-actions.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/comment-node.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/article.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-row-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/design/system/settings-table.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/reset-messages.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-tasks.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/settings-load-types.ts: read
+- ~/.cache/threadsift-compat/src/src/core/stored-files/file-removal.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/use-library-paste.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/version-message.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/ItemPicture.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-install.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/RadioChoice.tsx: read

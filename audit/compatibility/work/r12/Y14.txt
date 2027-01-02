@@ -1,0 +1,127 @@
+# Share Y14
+
+### Y14-1 Release re-check of a Restore after its check phase
+- Kind: removal
+- What: each Restore unit re-reads the newest migration and verifies the zip's release again. It serves a Restore that an older build started and a newer build continues.
+- Places: `src/features/backup/core/restore-job.ts:34` (`Standing.migration`), `:45-59` (`standingReads`, `StandingRows`, `standingOf`), `:115-119`; `src/features/backup/core/restore-check-unit.ts` (`VerifiedRelease`, `verifiedRelease`, the `migration` key of `releaseFor`); `src/features/backup/core/restore-phase.ts` (`afterRelease`); `docs/architecture/export-backup-and-restore.md:36` ("and checks this again before each unit"), `:37` ("and the migration"); tests `test/restore-steps.test.ts:90,101`, `test/restore-object-recovery.test.ts:70-79`, which fake the case with an inserted `9999_newer.sql` row.
+- Proof: `checkUnit` already refuses another migration or record layout before anything is written. Afterwards the zip parts, the applied migration and `BACKUP_TABLES` cannot change under one build, so the later refusal needs an update in the middle of a run or while it is `paused`. The test at `test/restore-steps.test.ts:99` is called "fails as an Export of another release when an update runs in between", and commit 5de583c0 names the same case ("a Restore that a newer migration ended with `other-release` past the check").
+- Keep: the migration and layout refusal in the check phase, and the reading of directory and manifest in later units, which the copy needs. The check phase still has to read the migration once.
+- Needs a step first: finish or cancel every open or paused Restore before the Instance is updated. Without the re-check, a new build would write the rest of an old zip into its own tables.
+
+### Y14-2 State "failed after it wrote records" of a Restore
+- Kind: removal (together with Y14-1)
+- What: the texts and the branch for a refused Restore that still holds the library. Only Y14-1 creates that state.
+- Places: `web/src/settings/restore-text.ts:132-159` (`OTHER_RELEASE_HELD`, `OTHER_BUILD_HELD`, `heldRefusalLabel`), `:183` (`view.holdsLibrary ? ...`); beyond the share `src/core/contract/restore-contract.ts:269` (`holdsLibrary`), `src/features/backup/core/restore-state.ts:176`, `web/src/settings/RestoreBlock.tsx:184`, `src/core/library-hold/restore-hold.ts:20` (the `failed` and `wrote = 1` half of `HOLDS_LIBRARY`), `"failed"` as a start of `undo` in `src/features/backup/core/restore-lifecycle.ts` (`STOPPABLE`), the sentences in `src/features/backup/http/restore-route-text.ts:71,73` and `src/http/openapi.ts:96`, and `test/restore-holding.test.ts`.
+- Proof: the move `refuse` is made only by `refusedUnit`, called by `checkUnit` and `verifiedRelease`. `wrote` becomes true only in `libraryWritten`, called by the tables phase, which follows the check. So without Y14-1 a `failed` run never has `wrote = 1`. A step that throws for another reason ends as `paused`, not `failed`. Commits 5de583c0 and 861bee23 added hold and texts for the newer-migration case.
+- Keep: the column `wrote` (cancel chooses between `unwrittenCancelled` and `undoStarted` by it) and `failed` as a start of `cancelUnwritten`, if a refused run may still be cancelled.
+- Needs a step first: on each Instance, cancel a Restore that shows one of these texts. Otherwise its rows stay and the library opens half restored.
+
+### Y14-3 Advice to restore an old zip with its own release and then update
+- Kind: removal
+- What: one sentence that leads the owner from a zip of an older build through the migration chain to today's build.
+- Places: `web/src/settings/restore-text.ts:106` ("Restore it with the release that made it, then update that instance."); the same advice in `:133` goes with Y14-2; `docs/architecture/export-backup-and-restore.md:36` ("The build that made it still restores it, and an update then converts that library").
+- Proof: the sentence has no effect on a zip of today's build. It is true only while migrations convert an older library; with one baseline an older database is refused (d912940c), so it becomes false.
+- Keep: the code `other-release`, its check, and the text "This zip was made by another release of Threadsift. Nothing was restored." They reject the zip.
+- Needs a step first: convert the library once and take a new Export (and a new Daily copy) with the final build, before the older zips lose their way back.
+
+### Y14-4 Import cursor of a batch
+- Kind: unsure
+- What: a named text that `POST /api/v1/items/batch` stores and `GET /api/imports/{name}` reads. It served the web Import screen and the first bookmark sync of the bot.
+- Places: `src/core/contract/import-contract.ts:5-38` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema`, `StoredCursorSchema`, `GuardedImportSchema`, `UnguardedImportSchema`, `ImportWriteSchema`), `:64-72` (`ImportStateSchema` and types); `test/batch-new-links.test.ts` does not use it. Beyond the share: `src/core/contract/batch-wire.ts:17,33`, `src/features/paste/core/import-cursor.ts`, `src/features/paste/http/import-route.ts`, table `imports` in `src/core/schema/import-tables.ts:7`, its entry in `src/features/backup/core/backup-tables.ts:151`.
+- Proof: no part of today's build sends or reads it. Commit 623d12bd (30 December) removed the Import page and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot". That reason does not hold: `bot/scripts/threadsift.sh` sends only `{"links": ...}` in `bookmarks-send` and keeps its place in the bookmark window (`:35-36`, `:203`), which has had its own table since b18827cf.
+- Why unsure: the batch route describes `import` in its public text (`src/features/paste/http/batch-routes.ts:41`), so an agent of the owner can use it today. No guide mentions it.
+- Needs a step first: check that no agent or script of his sends `import`, and that the table `imports` holds nothing he needs.
+
+### Y14-5 `previous` beside `previousUpdatedAt` in an import cursor write
+- Kind: removal (only when Y14-4 stays)
+- What: the text comparison is the first form of the guard. #869 (681bacbc) added `previousUpdatedAt` beside it because the text alone was not enough, and kept the text form for callers that sent only that.
+- Places: `src/core/contract/import-contract.ts:28`; `src/features/paste/core/import-cursor.ts` (`eq(imports.cursor, write.previous)`); the description in `src/features/paste/http/batch-routes.ts:41`; `test/batch.test.ts:170-176`.
+- Proof: `previousUpdatedAt` is now required in this form, and every write raises `updated_at` (`max(now, updated_at + 1)`). So an equal `updatedAt` already means an equal cursor, and the second comparison cannot fail alone for a caller that read the row. `BookmarkWindowWrite` (`:54-57`) guards the same way with `previousUpdatedAt` only.
+- Keep: a way to say "only while the name is new" (`previous: null` today, `previousUpdatedAt: null` in the bookmark window).
+- Needs a step first: none, unless an agent of his sends `previous` (the object is strict and would answer 400).
+
+### Y14-6 Reserved import name `x-bookmarks-marker`
+- Kind: removal, together with Y14-4 or with the move of the bookmark window to an address of its own
+- What: the refusal of one name. It dates from the time when the bookmark marker was a row of `imports` that a batch could overwrite.
+- Places: `src/core/contract/import-contract.ts:9` (`BOOKMARK_IMPORT`), `:17-19` (`.refine`); the address `src/features/paste/http/bookmark-window-route.ts:22`; `bot/scripts/threadsift.sh:35-36`; `test/bot-bookmark-sync-harness.ts:28`.
+- Proof: a6bbff8a added the rule while both shared the table. b18827cf gave the window the table `bookmark_window`, so a batch can no longer touch it. What is left is a clash of addresses: `GET /api/imports/x-bookmarks-marker` answers the window, so a cursor of that name could not be read back. The window has that address only because the older bot used it.
+- Needs a step first: when the address changes, release a bot with the new address and update his Grok Bot together with the Instance. While `/api/imports/{name}` and this address both exist, the rule stays.
+
+### Y14-7 Unreadable context of a Grok Bot task
+- Kind: removal
+- What: handled outcomes for a stored task context that no longer fits its schema. It serves a task that an older build opened with another context.
+- Places: `src/features/ai/core/bot-task-answering.ts:25` (`| null`), `:59` ("context: unreadable"), `:84-86`; beyond the share `src/features/ai/core/bot-task-kind.ts` (`currentOf`: `parsed === null ? sql\`0\``; `botOnlyFace.describe`), the `described === null` branch in `src/features/ai/core/ai-task-read.ts:34`.
+- Proof: the only writer is `startOf` in `bot-task-kind.ts` (`JSON.stringify(context)` of the typed context that the same schema reads). The context is cleared only when a task ends (`moved` in `src/core/ai-tasks/ai-task-lifecycle.ts`), and an ended task is refused as `closed` before its context is read (`guardHolds(acceptsAnswer)` in `ai-task-read.ts`, `awaitsAnswer` in `bot-answer.ts`). So within one build the parse cannot fail.
+- Keep: the parse itself, as one that throws, so a corrupt row still fails its job or request. Keep `invalid` for the bot's answer (`:45-49`), which is outside input. Also keep `unsupported` for a task of another kind or executor.
+- Needs a step first: let open Grok Bot tasks end, or switch the Provider off and on, before the update. An open task of an older build would then end in an error instead of `unsupported-task`.
+
+### Y14-8 Token state "unreadable scopes"
+- Kind: unsure
+- What: a separate answer and screen text for an agent token whose stored scopes are not a list of today's scope names, such as a name that another build used (`digest` before migration 0007).
+- Places: `src/features/access/core/tokens.ts:13`, `:43-49` (`scopesOf` returning null), `:54`; beyond the share `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`), `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `test/token-scopes.test.ts:255-286`.
+- Proof: the only writer of the column is `createToken` (`:89`), which stores a validated `ScopeListSchema` list; `agent_tokens` is not in an Export or a Restore. So no row of today's build reaches the state.
+- Why unsure: 84605e5b added it so that one corrupt row does not turn the whole token list into a 500. That is a guard against corrupt data. If the separate state goes, `scopesOf` can answer `[]` in both places: the token is still refused with 403 and can still be revoked.
+- Needs a step first: start the build with migration 0007 once, so stored `digest` scopes are converted, or revoke and recreate the tokens.
+
+### Y14-9 CSS rule for the picture overlay of the removed Style Ink
+- Kind: removal
+- What: `.app .bones .it-pic::after { content: none; }` switched off an overlay that no Style draws any more.
+- Places: `web/src/highlights/highlights-page.css:162-164`
+- Proof: the overlay was `[data-style="ink"] :is(.it-pic, .rd-pic)::after`, removed with the Styles Ink and Reading room in f2110d1e. In today's `web/src` and `design` no other rule gives `.it-pic` an `::after`, and without `content` the pseudo-element does not exist.
+- Needs a step first: none
+
+### Y14-10 Import cursor write without a guard (`previous` left out)
+- Kind: removal (only when Y14-4 stays)
+- What: `{name, cursor}` without `previous` overwrites whatever is stored. It is the form of the older bot's bookmark sync.
+- Places: `src/core/contract/import-contract.ts:35` (the `.optional()` of `previous: z.null().optional()`); `src/features/paste/core/import-cursor.ts` (the `onConflictDoUpdate` branch of `cursorWrite`, and `if (previous === undefined) return { cursor }` in `saveImport`); "`{name, cursor}` stores a text of yours" in `src/features/paste/http/batch-routes.ts:41`.
+- Proof: 418af93a says that this form can move a cursor back and that "the X bookmark sync of the Threadsift bot sends that form as the only writer of its cursors". Today's bot writes the bookmark window with `previousUpdatedAt` (`bot/scripts/threadsift.sh:203`) and sends no `import`. The two guarded forms cover a new and a held name.
+- Needs a step first: update the Grok Bot, and check that no agent of his sends `import` without `previous`, which would then answer 400.
+
+## Looked old but stays
+- `web/src/settings/restore-text.ts:107-113` `other-build`, `unknown-table`, `unknown-column`, `missing-column`: refusals of a zip that does not fit, also a damaged or hostile one.
+- `web/src/settings/restore-text.ts:36` `cancelledKept`, and `resumable: false` (`:126`, `:130`): links can be saved while an upload is open, and parts of a paused Restore are released after a time.
+- `src/features/backup/core/restore-lines.ts:11-21` `__proto__`: guards against hostile input.
+- `src/core/contract/comment-view.ts:8,89` cause `older`: a Digest of an earlier read of the same Item, with a newer Thread stored; not an older build.
+- `src/core/contract/comment-view.ts:155` stub `not-saved`: a reply whose parent X or Reddit did not deliver.
+- `src/features/item/core/thread-generation.ts:10,21,30` `rule`: `thread-read.ts:116,119,148` passes `"stored"`, other callers use the default.
+- `src/features/backup/core/library-change-triggers.ts:106` `tables`: only the tool passes it, to write the triggers of a new table.
+- `src/core/compose/owed-reads.ts:63` `coalesce(..., 0)`: the first run of a new Instance has no release row.
+- `src/core/compose/owed-reads.ts:43` `isNotNull(commentsRead)`: null marks a Digest that an agent sent (`digest-publish.ts:112`), so it does not count as served by the Provider.
+- `src/features/digest/core/fitted-digest.ts:23` `BEYOND_THE_ROW`: a long post text lives in a file, so its size is not in the row.
+- `src/features/paste/http/save-route.ts:81` `only-without-content`: the rule for a token without the `delete` scope.
+- `src/core/kernel/article-extractor.ts:3,10` `refuseRequests`: Defuddle also hands `fetch` to its synchronous extractors, so it is a guard beside `useAsync: false`.
+- `bot/SHA256SUMS`: the install line in both skills pins and checks it today (`bot/skills/threadsift-setup/SKILL.md:17`, `bot/skills/threadsift/SKILL.md:188`).
+- `test/bot-script-commands.ts:71,92` `bot-v15`: any tag does; `skill-saved` and `update` are current commands.
+- `tools/checks/lint/bound-encryption.ts:8` `createCipheriv`: nothing calls it in `src`, but the rule exists to refuse it.
+- `web/src/highlights/highlights-page.css:113` `.fl-bones`: used by `web/src/frame/LoadingFilters.tsx:9`.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/library-frame.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/core/tokens.ts
+- read: ~/.cache/threadsift-compat/src/web/src/highlights/highlights-page.css
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-job.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/restore-text.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/http/save-route.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-answering.ts
+- read: ~/.cache/threadsift-compat/src/web/src/app/MessageStack.tsx
+- read: ~/.cache/threadsift-compat/src/test/sign-out-all.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/library-change-triggers.ts
+- read: ~/.cache/threadsift-compat/src/src/features/digest/core/fitted-digest.ts
+- read: ~/.cache/threadsift-compat/src/tools/screenshots/shoot.ts
+- read: ~/.cache/threadsift-compat/src/test/batch-new-links.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/check-screens.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/x-quote-lines.ts
+- read: ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupSteps.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/backup/core/restore-lines.ts
+- read: ~/.cache/threadsift-compat/src/bot/SHA256SUMS
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/article-extractor.ts
+- read: ~/.cache/threadsift-compat/src/tools/image-build.sh
+- read: ~/.cache/threadsift-compat/src/test/bot-script-commands.ts
+- read: ~/.cache/threadsift-compat/src/src/core/compose/owed-reads.ts
+- read: ~/.cache/threadsift-compat/src/tools/checks/lint/bound-encryption.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/import-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/style-parts.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/comment-view.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-bookmark-sync-harness.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/daily-copy-api.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/thread-generation.ts

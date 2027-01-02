@@ -1,0 +1,104 @@
+# Y08: findings
+
+Paths are relative to `~/.cache/threadsift-compat/src` (d87f10a4).
+
+### Y08-1 The `reddit` branch of the Source CHECK on `thread_comments`, and the Source conditions beside it
+- Kind: removal
+- What / which older thing it serves: stored comments of Reddit threads, which builds before #1438 and #1441 (30 December 2026) saved. The CHECK still allows `reddit`, and readers still filter for `x`.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`, beside the one-value `THREAD_SOURCES` of `src/core/contract/item-contract.ts:14`); `migrations/0000_library.sql:744`; always-true conditions `src/features/item/core/thread-removal.ts:40` (`xRepliesOf`), `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; the end of the sentence in `docs/architecture/database-and-search.md:38` ("and the CHECK of `thread_comments` still names Reddit").
+- Proof: only `threadWrites` (`src/features/item/core/thread-store.ts:149`) inserts comments. It copies the Source of the Item and also writes the `threads` row, whose own CHECK allows only `x` (`thread-tables.ts:33`), so no Reddit comment can be stored. `migrations/0002_one_digest.sql:153` deletes the old rows. Commit 71e9f1fc replaced `listed(THREAD_SOURCES)` by the literal list, and the doc gives the reason: the migration did not rebuild the table. With an `x`-only CHECK the three conditions can never be false, and the CHECK then refuses a `reddit` row.
+- Needs a step first: every library must have passed migration 0002. The CHECK changes with the new baseline (roadmap item 1).
+
+### Y08-2 `items.source = 'x'` in `markedXReplies`
+- Kind: removal
+- What / which older thing it serves: Highlights on comments of old Reddit threads, which keep a Reddit `comment_id`. The condition keeps those ids out of the Daily check that asks X.
+- Places: `src/features/item/core/withdrawal-read.ts:222`, with the join to `items` in line 221 (outside the share; found through the thread Sources). Read by `src/features/x/core/x-check-ids.ts:13` and `src/features/x/core/x-check-locate.ts:101`.
+- Proof: a Highlight gets a `comment_id` only on a stored comment, and today only X Items have comments (see Y08-1). Migration 0002 sets the Highlights of Reddit Items to `gone` but leaves their `comment_id`, so the condition has an effect only on converted old rows.
+- Needs a step first: yes. Set `comment_id` to null on the Highlights of Reddit Items (or delete them) in the one conversion. Otherwise the Daily check sends Reddit comment ids to X.
+
+### Y08-3 The `source` column of `threads` and `thread_comments`
+- Kind: unsure
+- What / which older thing it serves: it told Reddit threads from X threads (#685, 4a79c3ab). Since #1441 it can hold one value.
+- Places: `src/core/contract/item-contract.ts:14` (`THREAD_SOURCES`) and `:16` (`ThreadSource`); `src/core/schema/thread-tables.ts:23,30-33,41,60-63`; the unique index `items_id_source` at `src/core/schema/item-tables.ts:72`, which exists only as the parent key of these two foreign keys; `Owner.source` and its copies in `src/features/item/core/thread-store.ts:45,52,62,90,108`; `src/features/backup/core/backup-tables.ts:36` and the `thread_comments` entry after it; `test/restore-row-rules.test.ts:39-40`; the inserts in `test/item-withdraw-neighbour.test.ts:35-37`.
+- Proof: no answer shows the column, and its only readers are the always-true conditions of Y08-1. What is left is a refusal: the foreign key `(item_id, source)` with the CHECK keeps a thread from being stored under an Item that is not from X, for example from a forged Export. #685 names that as a purpose of its own. If the owner does not need that refusal, the column, both CHECKs, `items_id_source`, `THREAD_SOURCES`, `ThreadSource` and `Owner.source` go together, and a plain foreign key on `item_id` keeps the cascade.
+- Needs a step first: Y08-1. It changes the schema and the Export, so it belongs in the new baseline.
+
+### Y08-4 The single-address answer of the DNS lookup
+- Kind: removal
+- What / which older thing it serves: the form of Node's `lookup` callback without `all`. Nothing calls it that way on the supported Node (dead fallback, from c66a93c9).
+- Places: `src/targets/node/network.ts:65` (`const [first]`) and `:67-71` (the condition and its `else`); `callback(null, verdict.addresses)` stays.
+- Proof: `globalAddressesOnly` is passed only to the `request` at `network.ts:101-110`, which sets no `family`, `localAddress` or `autoSelectFamily`. Node then selects the address family itself and asks with `all: true`. I ran `http.request` with the same kind of options on Node 26.15.1: the lookup got `{"hints":32,"all":true}`. `package.json` requires Node 26 or later and the image is `node:26-slim`. Nothing in the repository sets `NODE_OPTIONS` or turns the selection off. Only an operator who starts Node with `--no-network-family-autoselection` would reach the branch, and no doc offers that.
+- Needs a step first: none
+
+### Y08-5 The deleted design prototype in the deny lists, the rules and the test
+- Kind: removal
+- What / which older thing it serves: the folder `design/prototype/` with its private sample data. Its tracked files were deleted in d320395e (24 December 2026).
+- Places: `test/dev-server-files.test.ts:18`; `vite.web.config.ts:21-22`; `.gitignore:1-2`; `.dockerignore:3`; `AGENTS.md:88` (the part about the prototype's files; "all fetched content stays out of git" stays); `docs/architecture/development-environment.md:65` ("the prototype's data").
+- Proof: `design/` holds only `system/`, and no code, tool or script reads or writes `design/prototype`. The entries only protect files that the old prototype left in the owner's checkout. The other names in the test's list protect current files and stay.
+- Needs a step first: yes. Delete `design/prototype/` from every checkout or move it out of the repository. Until then these entries keep real saves out of git, the image and the dev server.
+
+### Y08-6 `apply` of a kind that only the bot answers
+- Kind: removal
+- What / which older thing it serves: no older build is proven. It is a dead path that the shared interface asks for (since df303f8c).
+- Places: `src/features/ai/core/bot-task-kind.ts:94`; the member `apply` of `KindFace` in `src/features/ai/core/ai-kind-types.ts`; its caller is the case `"apply"` of `botStep` in `src/features/ai/core/bot-step.ts:164`.
+- Proof: the only such kind is the X intake (`src/features/x/core/x-intake.ts:19`). `stepOf` gives `apply` only for a task that is `running` with `answeredAt` set. An intake task never rests in that state: `storedIntake` and `unavailableIntake` (`src/features/x/core/x-intake-writes.ts:54,64`) answer and complete it in one batch. The general answer route cannot do it either, because `botKindOf` (`src/features/ai/core/bot-task-kinds.ts:29`) gives null for the kind, so `acceptBotAnswer` answers `unsupported`. `botStep` is shared, so its `apply` case must then belong to the kinds with a result, or throw for the intake.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/digest/core/digest-model-input.ts:22` `item.source === "x"`: without it the result is the same today, but it saves a query for every Digest of another Source.
+- `src/features/ai/core/bot-task-kind.ts:26,92` `parsed === null`: refuses a stored context that does not parse. It recognises no particular old form.
+- `src/core/contract/item-contract.ts:18` `more`: written today when an X read leaves replies out (`moreNode`).
+- `src/core/contract/item-contract.ts:34` `timeout`, `network`: written by `src/features/item/core/settle.ts:90`, although `fetch-result.ts` names only the other two.
+- `src/core/contract/item-contract.ts:28` `DEFAULT_VIEW` "all": the API's default for agents. The web app has its own default.
+- `src/http/served-document.ts:122-128`, the removal of regex flags: the installed `@hono/zod-openapi` still writes `"^b$/iu"` (ran it).
+- `src/features/item/core/content-withdraw.ts` `olderThreads` and generation -1 in `test/item-withdraw-neighbour.test.ts`: an Item holds the thread of its published Digest beside a newer one.
+- `made:codex` at position 1000 in the same test: the picture that Codex makes today (`MADE_PICTURE`).
+- `src/features/x/core/x-check-manual.ts:41-45`, the cursor of the previous run: a check that stopped at the spend limit goes on from there.
+- `test/record-lines.test.ts:36`, the optional column `open_work`: today's Export writes it only for Items with open work.
+- `tools/image-digest.sh:14`, several "not found" texts: registries word a missing image differently today.
+- `web/src/base/address.ts:104`, slashes at the end: typed addresses, not an old link form.
+- `src/features/digest/core/digest-publish.ts:114` `?? []`: the stored value is never missing, but the field is optional in the type that callers of the API share. That is code quality, not an old form.
+- `test/popup-page.ts:75-76` `attachEvent`, `detachEvent`: stand-ins for the small test DOM, not browser support of the app. I did not run the test without them.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-publish.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-temporary-parts.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/encoding.ts`: read
+- `~/.cache/threadsift-compat/src/test/popup-page.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/use-contents.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/network.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/node/page-reader.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsColumns.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-kind.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/paste/use-paste.ts`: read
+- `~/.cache/threadsift-compat/src/tools/image-digest.sh`: read
+- `~/.cache/threadsift-compat/src/test/dev-server-files.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/x-api.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/http/file-routes.ts`: read
+- `~/.cache/threadsift-compat/src/test/item-withdraw-neighbour.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/token-kinds.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-api.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/early-reads.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-model-input.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/store/item-polling.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/ports.ts`: read
+- `~/.cache/threadsift-compat/src/test/loopback-server.ts`: read
+- `~/.cache/threadsift-compat/src/test/export-restore-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-check-manual.ts`: read
+- `~/.cache/threadsift-compat/src/tools/test-scratch.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-3-sepia.svg`: read
+- `~/.cache/threadsift-compat/src/test/node-file-cut.test.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/change.ts`: read
+- `~/.cache/threadsift-compat/src/tools/sample-instance/instance.ts`: read
+- `~/.cache/threadsift-compat/src/test/record-lines.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/item-contract.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/highlights/highlight-groups.ts`: read
+- `~/.cache/threadsift-compat/src/test/network-guard-cases/local-answers.case.ts`: read
+- `~/.cache/threadsift-compat/src/extension/lib/instance-origin.ts`: read
+- `~/.cache/threadsift-compat/src/tools/extension-store-status.ts`: read
+- `~/.cache/threadsift-compat/src/test/sign-out-forgets.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/address.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/served-document.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/http/digest-retry-route.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reply-withdraw.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-refusal.ts`: read

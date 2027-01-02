@@ -1,0 +1,133 @@
+# Share Y31
+
+### Y31-1 The passkey rule for an older build and a rollback
+- Kind: removal
+- What / which older thing it serves: One bullet tells the owner what a build from before passkeys does with the passkey rows, and what to do after a rollback to it.
+- Places: `docs/architecture/access-owner-login-agent-tokens.md:24` (the whole bullet)
+- Proof: The sentence is only about running a build older than 94d0bedd (30 December 2026, #1442) on today's database. In today's build a key change or reset removes every passkey, which line 22 of the same doc already says. No code belongs to the bullet.
+- Needs a step first: none
+
+### Y31-2 `POST /api/settings/look/initialize` and the upload of a look that only the browser holds
+- Kind: removal
+- What / which older thing it serves: On the first read after sign-in, the web app sends the cached look of this browser for each setting that the Instance has no row for. It carries over looks chosen under builds that kept the look only in the browser.
+- Places: `src/features/access/http/look-routes.ts:24-32` (route); `src/features/access/core/instance-look.ts` `initializedLook`; `web/src/look/look-api.ts:21` `initializeLook`; `web/src/look/look-queue.ts:43` `initialized` and in `firstRead` the parts `missing` and `filled`; `test/look-routes.test.ts:43-53` (the whole test). `guardFirstRead` with its `start` stays, because `unchanged()` uses it.
+- Proof: The commit that added it (2c719f20, #940) explains it in the doc section it wrote: "The previous build keeps appearance in the browser ... Once the new build serves requests, a signed-in browser can supply choices for missing rows." Today `useSettings.commit` first gives a choice to `queue`, which stores it as a pending choice (`storeChoice`), and only then caches it. `sendWaiting` sends pending choices with PATCH at every start, before `firstRead`. The other writer of the cache, `adopt`, writes only what the Instance answered. The look controls (`LookPanel`, `LookSection`) exist only on library screens, where the queue is open. So with empty storage a cached value without a pending choice is already a row of the Instance.
+- Limits of the proof: two rare cases reach it today. (a) The browser refuses to store the pending choice but still stores the cache, the PATCH fails, and the page is reloaded; the upload then works only if the Instance has no row for that setting. (b) The database was replaced by an empty or older file at the same address. In both, the owner would pick the setting again.
+- Needs a step first: open the current build once, signed in, in the browser whose look he wants to keep, or pick the look again afterwards.
+
+### Y31-3 Second filter `knownLook` around values that a strict schema has already checked
+- Kind: removal
+- What / which older thing it serves: `knownLook` drops unknown keys and values. Around these three calls nothing unknown can arrive, so the filter does nothing.
+- Places: `src/features/access/http/look-routes.ts:31` and `:41` (`knownLook(c.req.valid("json"))`); `web/src/look/look-queue.ts:45` (`knownLook(await initializeLook(...))`, which goes with Y31-2)
+- Proof: `LookValuesSchema` is `z.strictObject(sharedChoices).partial()` (`src/core/contract/look-contract.ts`), and `jsonRequest(LookValuesSchema)` and `parsedFrom(..., LookValuesSchema)` have already applied it. An unknown key or value is answered with 400 before the handler runs, as `test/look-routes.test.ts:27-41` shows. `knownLook` itself stays for its other callers, which read text from localStorage.
+- Needs a step first: none
+
+### Y31-4 A stored look value that this build does not know reads as the default
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a row of `instance_look` whose value is no longer an option into the default of its setting. That serves rows of another build, such as the removed Styles `library`, `broadsheet` and `workbench`.
+- Places: `src/core/contract/look-contract.ts` `storedLook` (`parsed.success ? parsed.data : LOOK_SETTINGS[key].default`); reached from the share through `test/look-routes.test.ts`
+- Proof: The only writers of the table are `writeLook` and `initializedLook`, both behind the strict `LookValuesSchema`, so today's build stores only values it knows. The Export leaves the table out and a Restore keeps it, so no zip brings other values. The same function already leaves out rows with an unknown key, because it walks `sharedKeys`. Afterwards parse the value strictly, or leave an unknown one out with `knownLook`, which needs no second function.
+- Needs a step first: pick Style and the other shared look settings once in the current build, or delete rows of `instance_look` whose key or value is not in `LOOK_SETTINGS`.
+
+### Y31-5 The look test uses names of removed settings
+- Kind: removal
+- What / which older thing it serves: The test that refuses unknown look values sends the removed Style `library` and the removed keys `font` and `density`, and its title says "that this release does not have".
+- Places: `test/look-routes.test.ts:27-32`
+- Proof: `CHANGELOG.md:10` lists these names as removed. The refusal comes from the strict schema and knows none of them, so an invented Style and key prove the same. Only the names and the words "this release" go; the test of the refusal stays.
+- Needs a step first: none
+
+### Y31-6 The Extension cleans up its site access when it is installed or updated
+- Kind: removal
+- What / which older thing it serves: The `runtime.onInstalled` listener runs `reconcileAccess`, which gives back access to hosts that are not the saved Instance. With only today's build, its one distinct moment is an update from another version of the Extension.
+- Places: `extension/entrypoints/background.ts:14-16`
+- Proof: A fresh install holds no optional host access and no saved address, so there is nothing to give back. Within one build, access can be left over only when the worker dies between the grant and the end of a Save. The next Save (`extension/lib/change.ts:48`) and the next browser start (`onStartup`, `background.ts:11-13`) both clean that up. Commit 1a54df54 (#1438) names the use for an update: the Extension "gives back what it holds when it updates", meaning the access to reddit.com that older versions asked for.
+- Needs a step first: update the installed Extension to the current version and start the browser once, so that the old access to reddit.com is gone.
+
+### Y31-7 `requiredOrigins` reads manifest keys that the Extension no longer has
+- Kind: removal
+- What / which older thing it serves: `reconcile` spares origins that the manifest requires through `host_permissions` or `content_scripts`. Today's manifest has neither.
+- Places: `extension/lib/access.ts:12-23` (`ManifestSchema`, `requiredOrigins`), and `required` in `reconcile` (`:48`, `:51`); reached from `extension/entrypoints/background.ts:12`
+- Proof: `extension/wxt.config.ts` sets only `permissions` and `optional_host_permissions`. The one page script, `extension/entrypoints/capture.ts`, is a `defineUnlistedScript`, and no `defineContentScript` exists. So the set is always empty in both builds (`wxt build`, and `-b firefox --mv3`), and `!required.has(origin)` is always true. The package has no `wxt dev` script; that mode could add a host of its own.
+- Needs a step first: none
+
+### Y31-8 The second Chrome Web Store sign-in, with a service account key
+- Kind: unsure
+- What / which older thing it serves: The store workflows pass a client email and a private key as a second way to sign in, beside the short-lived token of the Google sign-in step.
+- Places: `.github/workflows/extension-stores.yml:69-70` and the condition `:53`; the same in `.github/workflows/release.yml:357-358` and its `google` step; `tools/extension-store-access.ts` (`chromeEmail`, `chromeKey`, the second branch of `ChromeSignInSchema`, the `key` branch of `chromeAuthorization`, `GoogleTokenSchema`); `tools/extension-stores.ts` `unusedChrome`; `docs/architecture/ci-releases-and-rollback.md:168` ("The key secrets are only a fallback")
+- Proof: `ChromeSignInSchema` tries the token first, so the key is never used when the token exists. When `GCP_WORKLOAD_IDENTITY_PROVIDER` is set and the Google step fails, the job stops, because the step has no `continue-on-error`; the key does not take over. The key path therefore runs only when that variable is unset, or in a hand run of `status` with the key in the environment. The doc says the submission of 2026-12-27 used the token, so the variable was set then. Today's setting is not visible in the repository.
+- Needs a step first: check that `GCP_WORKLOAD_IDENTITY_PROVIDER` is set in the environment `extension-stores`, then delete the two key secrets there.
+
+### Y31-9 `created_at` in the fields asked of X for a compliance job
+- Kind: removal
+- What / which older thing it serves: `JOB_FIELDS` asks X for the creation time of a compliance job, and nothing reads it.
+- Places: `src/core/contract/x-compliance-contract.ts:15` (`created_at` in `JOB_FIELDS`)
+- Proof: `ComplianceJobSchema` (`:19-27`) has no `created_at`, and `z.object` drops it from the answer. No code under `src/features/x` reads it from a job; the other uses of the name are about posts. It was unread from the first version (337c131f), so this is a dead request field and not an old form.
+- Needs a step first: none
+
+### Y31-10 The version tag `v2` in front of each sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: Every sealed secret starts with `v2.`, and `partsOf` refuses any other tag. The tag tells sealed forms apart, and only one form exists since `v1` support was removed.
+- Places: `src/core/kernel/sealed-secret.ts:7` `SEAL_TAG`, its check in `partsOf` and its use in `seal`; `test/grok-bot.test.ts:34` (`startsWith("v2.")`); `test/github-answers.test.ts:335` (`'v2.not-sealed-here'`)
+- Proof: All sealed columns are written by `seal` with this one tag. Without it, AES-GCM with the bound purpose still refuses a changed, foreign or older value, and `open` still answers null, which shows as `unreadable`. What he loses: a later change of the sealed form could not be recognised by its first characters.
+- Needs a step first: enter the Grok Bot key, the GitHub token and the X API token again after the change, or cut `v2.` from the three sealed columns once.
+
+## Looked old but stays
+- `src/features/x/core/x-api-posts.ts:137-143` `posts`, `topics`, `calls` and the like in `CountedSchema`: they count what X may bill for. X, not an older build, decides which names arrive, and the strict object makes an unknown name count as the worst case.
+- `src/features/x/core/x-api-posts.ts:9` `twitter.com` in `STATUS_LINK`: links in X's own answers can carry the old host.
+- `src/core/contract/x-compliance-contract.ts:19-39` optional and loose fields: outside input from X.
+- `src/features/x/core/x-reader.ts:98` an open intake task always goes to the Grok Bot: the reader can change while the Bot works on a link.
+- `web/src/reader/StoredPicture.tsx:83-86` a picture without size or source: `imageSize` can fail on an image that is stored today, and a made picture has the source `made:codex`, which `readerUrl` turns into an empty text.
+- `src/targets/worker/file-store.ts:61` the filter on `parseStoredKey`: it leaves out objects in the bucket that are not Threadsift files. It refuses a foreign name and recognises no old one.
+- `src/core/contract/save-wire.ts:17` optional `code`: a URL that fails the schema is refused with no code today.
+- `src/core/contract/save-wire.ts:13` `replaces`: the Waiting links list sends it when the owner corrects a link.
+- `src/features/digest/core/digest-job.ts:16` a missing Item: it can be deleted while its job runs.
+- `src/features/backup/core/export-changes.ts:76` `Math.max(changes.from, slice.floor)`: `from` is 0 until the first pass of every Export.
+- `extension/entrypoints/background.ts:10-13` `restrictStorage` and the `onStartup` listener: the first protects the token, the second cleans up after a Save that was cut off.
+- `web/src/settings/SettingsSections.tsx:21` `BotUpdateSection`: the normal way to update the Bot, not support for one older release.
+- `docs/architecture/web-app.md:11` the `vendor` chunk that keeps its address across releases: it saves download time after any update and supports no old build.
+- `docs/architecture/web-app.md:13` the reload after a chunk that failed to load: a lost connection causes it within one build.
+- `docs/architecture/jobs-leases-and-the-schedule.md:6` dropping a picture row that lies more than a day ahead: it guards against a wrong clock.
+- `docs/architecture/access-owner-login-agent-tokens.md:22` an old copy of the database file brings back its passkeys: that is a warning about security today.
+
+## Files
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-changes.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/save-wire.ts`: read
+- `~/.cache/threadsift-compat/src/test/declared-answers.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/kit/panel-dismissal.ts`: read
+- `~/.cache/threadsift-compat/src/test/look-routes.test.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/access-owner-login-agent-tokens.md`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-files.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/StoredPicture.tsx`: read
+- `~/.cache/threadsift-compat/src/test/export-run-states.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/restore-cancel-traces.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/field-voice-context.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/Related.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/library/EmptyLibrary.tsx`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/jobs-leases-and-the-schedule.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-verify.ts`: read
+- `~/.cache/threadsift-compat/src/tools/answer-json.ts`: read
+- `~/.cache/threadsift-compat/src/docs/architecture/web-app.md`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-reader.ts`: read
+- `~/.cache/threadsift-compat/src/src/http/session-cookie.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-compliance-contract.ts`: read
+- `~/.cache/threadsift-compat/src/design/system/styles/stroke-none.svg`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-change-slice.ts`: read
+- `~/.cache/threadsift-compat/src/.github/workflows/extension-stores.yml`: read
+- `~/.cache/threadsift-compat/src/bot/profile.md`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/SelectionActions.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-input.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/reader/post-text-module.tsx`: read
+- `~/.cache/threadsift-compat/src/test/fetch-job-fixture.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-post-text.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/writes/check-writes.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/core/x-api-posts.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-opened.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/x/http/x-api-routes.ts`: read
+- `~/.cache/threadsift-compat/src/tools/test-passed-per-file.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/digest/core/digest-job.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/SettingsSections.tsx`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot-provider-verify.test.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/file-store.ts`: read
+- `~/.cache/threadsift-compat/src/extension/entrypoints/background.ts`: read
+- `~/.cache/threadsift-compat/src/test/owner-key-lost-answer.test.ts`: read
+- `~/.cache/threadsift-compat/src/test/grok-bot.test.ts`: read

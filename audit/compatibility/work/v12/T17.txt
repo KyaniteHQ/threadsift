@@ -1,0 +1,16 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+Checked at commit d87f10a4 by reading the code and searching the whole repository for `ahead`, `stateAhead`, `older`, `told-*`, `notice-*`, `told_once` and `stale_notices_dropped`. Nothing was run.
+
+## Covered
+- H09-6 -> T17-2 (`test/bot-script-events.test.ts:143-158` is the test "never moves back to an older release". It stays, because the comparison at `bot/scripts/threadsift.sh:853` stays; only the word expected at line 156 changes, to `current bot-v16`, as the entry says. The find would also accept `failed` as the answer; the entry says why it must be `current`)
+- H10-15 -> T17-2 (the same test. Its case of two Instances on different builds that share one Bot computer again needs an Instance of another build, so it gives no reason to keep the word. Its step, a bot release before the Instance drops the state, is not needed: the Instance never reads the word `older`, and the script never reads the state)
+- Q2-15 -> R1-T19-3 (stays: naming, comparing and installing the expected release is the normal way to update the bot), with the parts that go in T17-1 (`bot-release-wake.ts`, `bot-release-ready.ts`) and T17-2 (`ahead`, `older`). The notices `refused` and `routines` belong to the normal update: a file that fails its check, and routines that changed with an installed release. They stay
+- Y47-2 -> T17-2 (`web/src/settings/BotUpdateSection.tsx:53-55` needs no change: it shows the text of every state except `current`, and `botStateText` takes its states from the contract type. The neutral wording of `waits` that the find asks for is in the entry, and so is its step)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

@@ -1,0 +1,127 @@
+# Y51
+
+### Y51-1 Cleanup filter that spares files of another release (`isSweptKey`)
+- Kind: removal
+- What / which older thing it serves: `cleanFiles` looks only at names `post-…` and `img-…` under `items/` and leaves every other name alone. It was added so that an older release does not delete files of a kind that only a newer release stores.
+- Places: `src/core/contract/file-keys.ts:145` (`isSweptKey`); `src/core/compose/file-cleanup.ts:73` (only caller, `owned = page.keys.filter(...)`).
+- Proof: Commit eaf28d96 gives exactly this reason ("a file of any other kind that a newer release stores there was lost when an older release ran a pass"). Today only three writers put files under `items/`: `post-text-files.ts:25`, `article-images.ts:163` and `made-picture.ts:75`, all with `post-` or `img-` names (`job-rows.ts:35`, `made-picture.ts:72`). Restored files go to `objects/`. So the filter passes every key that today's build writes. Files in use stay protected by `protectedKeys` and `deleteUnreferenced`. Names that are not file keys at all are still dropped by `parseStoredKey` in both stores' `list`. `itemFileOf` itself stays (Export, Restore and image routes use it).
+- Needs a step first: list `items/` of each Instance once for names other than `post-*` and `img-*`. After the removal the cleanup deletes such a file when no row names it.
+
+### Y51-2 `source = 'x'` condition on stored replies
+- Kind: removal
+- What / which older thing it serves: `xRepliesOf` picks the X rows out of `thread_comments`. The other rows were Reddit comments, which no build stores since #1438.
+- Places: `src/features/item/core/thread-removal.ts:40`. The same condition stands in `src/features/x/core/x-check-ids.ts:12` and `src/features/x/core/x-check-locate.ts:86`. The root is the CHECK that still allows `reddit`, `src/core/schema/thread-tables.ts:63`.
+- Proof: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`). The only insert of comments (`thread-store.ts:103`) goes with a `threads` row of the same Item, whose CHECK allows only `'x'` (`thread-tables.ts:33`). `migrations/0002_one_digest.sql:153` deleted the Reddit rows. So the condition is always true. The condition `kind = 'comment'` beside it stays, because `moreNode` still writes `more` rows.
+- Needs a step first: every real database has run migration 0002 (no `thread_comments` row with `source = 'reddit'`). Narrow the CHECK with the next baseline.
+
+### Y51-3 Order of `ITEM_JOB_KINDS` kept for the CHECK of migration 0000
+- Kind: removal
+- What / which older thing it serves: `INTAKE_JOB_KINDS` is taken apart into `FETCH_JOB_KIND` and `X_VERIFY_JOB_KIND` only to put `digest` between the two, as the first migration lists them.
+- Places: `src/core/contract/job-contract.ts:3` and `:5`.
+- Proof: Commit 974e42de says: "`ITEM_JOB_KINDS` keeps its order, which the `jobs_values_check` constraint of migration 0000 lists". No code reads the order: the users are `in (...)` lists, `case when` branches, a `z.enum` and filters (`job-engine.ts:28,47,65`, `job-rows.ts:51,69`, `open-work.ts:26`). `[...INTAKE_JOB_KINDS, "digest"]` does the same, and the two constants go.
+- Needs a step first: do it together with the new single baseline, because it changes the text of the CHECKs in `src/core/schema/job-tables.ts:70`.
+
+### Y51-4 The word `connected` in the credential test
+- Kind: removal
+- What / which older thing it serves: `SAVED_WORDS` accepts `connected` beside `saved`. It was the state word of the connected Reddit account, which is gone.
+- Places: `test/credential-states.test.ts:22`.
+- Proof: No string `"connected"` is left in `src`; the last changes that removed it include #1438 (Reddit account) and #1439 (Providers). The three saved credentials of today (`test/saved-credentials.ts`: GitHub, Grok Bot, X API) say `saved`. The set can become a plain comparison with `"saved"`.
+- Needs a step first: none
+
+### Y51-5 `mkdir -p` of the release files folder
+- Kind: removal
+- What / which older thing it serves: The publish step creates `release-files` in case it is missing. That was needed while a release had no Extension files.
+- Places: `.github/workflows/release.yml:268`.
+- Proof: The line came with #825, when nothing downloaded files into that folder and the messages still said `${RELEASE_FILES:-none}`. #867 added the download of `extension-files` into the same folder (`release.yml:198-201`) and removed `:-none`, but left this line. The `extension` job fails without files (`if-no-files-found: error`, `:88`), `publish` needs that job, and the plan always names three files (`tools/release-plan.ts:117`). So the folder always exists here.
+- Needs a step first: none
+
+### Y51-6 Chrome sign-in with a stored service account key
+- Kind: removal
+- What / which older thing it serves: The store steps hand over an e-mail and a private key as a second way to sign in to the Chrome Web Store. It is a fallback from before the short-lived token was proven.
+- Places: `.github/workflows/release.yml:357-358`, and the condition `vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''` in `:339`. Same in `.github/workflows/extension-stores.yml:53,69-70`. Code: `tools/extension-store-access.ts` (kind `key` in `ChromeSignIn` and `ChromeSignInSchema`, the JWT part of `chromeAuthorization`, `CHROME_SCOPES`, `GOOGLE_TOKEN_URL`), `tools/extension-stores.ts` (`unusedChrome`). Doc: `docs/architecture/ci-releases-and-rollback.md:168`.
+- Proof: The doc says "The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token." When the Google step runs and fails, the job stops, so the key never takes over after a failure. It is reached only when the repository variable is unset. Firefox signs its own JWT, so `encodedJwt` stays.
+- Needs a step first: confirm that `GCP_WORKLOAD_IDENTITY_PROVIDER` and `CHROME_SERVICE_ACCOUNT_EMAIL` are set for the environment `extension-stores`. Afterwards delete the two key secrets and the key in Google Cloud.
+
+### Y51-7 `session` parameter of the smoke helper `libraryHeader`
+- Kind: removal
+- What / which older thing it serves: An optional address for the session call. Only the deleted `tools/layout-shift` scripts passed one.
+- Places: `smoke/library-header.ts:11` (and its uses in `:13` and `:15`).
+- Proof: The one caller left is `smoke/saved-item.ts:71`, which passes only the request. In commit c93c3c4e the callers with a second argument were `tools/layout-shift/library-counts.ts` and `library-flows.ts`; that folder no longer exists.
+- Needs a step first: none
+
+### Y51-8 Check that a migration runs after the build (`earlyMigrations`)
+- Kind: removal, my choice
+- What / which older thing it serves: A check of all scripts and workflows refuses a real migration before the build, so that a failed build does not leave the older, running Worker on a newer schema.
+- Places: `tools/checks/automation.ts:12-18` (`RUNS_COMMANDS`), `:23-26` (`PLACED_BUILD`, `MIGRATION`), `:99-131` (`commandsOf`, `withoutRemarks`, `unitsOf`, `earlyMigrations`), `:226`. Tests: the block "a migration of a real database" in `test/check-automation.test.ts`.
+- Proof: Its own message names the only effect: "leaves the running Worker on a schema it does not know". That matters only to an older build. The Worker applies its own migrations before its first request (`docs/architecture/decisions-and-evidence.md:104`). The only script with such a command is `tools/live-deploy.sh:54`, which already builds first. The other two checks of the file (secrets in pull requests, private files in the image) stay.
+- What he loses: nothing stops a later edit that migrates the live demo before a build that then fails.
+- Needs a step first: none
+
+### Y51-9 Waking an older bot after an update of the Instance
+- Kind: removal, my choice
+- What / which older thing it serves: Each tick looks whether the installed bot reports an older release than this build expects, and sends it a sample Digest task so that it updates itself.
+- Places: `src/core/compose/tick.ts:3` and `:42-48` (`wakeBotForRelease(ports, BOT_TASK_KINDS.sample)`; without it `tick` is only `sweepWhenDue`). Chain: `src/features/ai/core/bot-release-wake.ts`, the purpose `release-wake` and the column `release` in `src/core/schema/ai-task-tables.ts:7,38`, `src/core/ai-tasks/ai-task-lifecycle.ts:148`.
+- Proof: The condition is `REPORTED_RELEASE < RELEASE` (`bot-release-wake.ts:59`). With today's bot and today's Instance it is never true. `BOT_TASK_KINDS.sample` may still be needed by the verification of the bot settings, so check it apart. Roadmap item 3 plans to replace the sample task with a ping.
+- What he loses: an idle bot no longer updates by itself soon after an Instance update. The bot also runs `update auto` after a task (#847), so it would update with its next task, or when he says "update threadsift".
+- Needs a step first: update the Grok Bot to the expected release.
+
+### Y51-10 A failed Restore that holds the library
+- Kind: removal
+- What / which older thing it serves: The library stays closed while the newest Restore is `failed` and has written rows. Only a change of the build or the migration in the middle of a Restore can produce that state.
+- Places: `src/core/library-hold/restore-hold.ts:20` (the part `or (state = 'failed' and wrote = 1)`). Chain: `src/features/backup/core/restore-check-unit.ts:102-120` (`verifiedRelease`, the kind `refused`), `src/features/backup/core/restore-phase.ts:14-23` (`afterRelease`), `failed` as a start of the move `undo` in `restore-lifecycle.ts:16,28`, the words "or it failed after it wrote records" in `src/features/backup/http/restore-route-text.ts:49` and `src/http/openapi.ts:96`, `test/restore-holding.test.ts`, and the rule about `guards` in `docs/architecture/export-backup-and-restore.md` (Restore, third point).
+- Proof: Two moves lead to `failed`. `refuseStart` starts from `uploading`, before any write. `refuse` has one source, `refusedUnit`, with two callers: `checkUnit`, which runs in the phase `check` before the first record is written (`libraryWritten` is called only in the phase `tables`, `restore-records.ts:117`), and `verifiedRelease`, which refuses only with `other-release` or `other-build`. The phase `check` has already compared both for the same zip, so they can differ later only when another build or migration took over. Every other error is thrown, and the run ends as `paused`, which holds the library by itself.
+- What rejects it afterwards: `checkUnit` still refuses a zip of another build before anything is written. If the later phases keep `releaseFor` and let its error pass, such a run ends as `paused`, holds the library and can be cancelled. Keep `failed` as a start of `cancelUnwritten`, for a Restore refused in `check`.
+- Needs a step first: finish or cancel every Restore on each Instance, then update. From then on, update only while no Restore is open.
+
+## Looked old but stays
+- `.github/workflows/release.yml:12-15,353,366` (`extension_version`, the Extension alone below 1.0.0): serves no older build, it is how 0.9.x reaches the stores today. It is dead once `v1.0.0` exists, because `tools/extension-alone.ts` then refuses every version.
+- `.github/workflows/release.yml:140-144` (artifact `release-pushed-*`): no step reads it, but #557 keeps it so that a person can find and delete an image whose start check failed.
+- `.github/workflows/release.yml:189` (the branch `release` may be missing): true at the first stable release.
+- `.github/workflows/release.yml:218-228,277-290` (version tag or GitHub Release already exists): a rerun of a failed `publish` job.
+- `src/core/contract/file-keys.ts:19` (`items` has no name rule): looser than what is written, but it only decides what is refused, and it recognises no old form.
+- `src/core/contract/file-keys.ts:60,100` and `src/targets/node/file-store.ts:235` (`.tmp-` names): a crash during a write leaves such a file, and the cleanup removes it.
+- `src/core/kernel/retry-after.ts:13-17` (RFC 850 and asctime dates): old HTTP date forms that an outside server may still send.
+- `src/features/backup/core/restore-start-clearing.ts:20` (`copiesNoLongerCurrent`): marks daily copies of the library that a Restore replaces; `daily-copy-status.ts:44` reads the mark.
+- `src/features/item/core/thread-removal.ts:17` (deletes other generations): a refreshed thread and the published one exist side by side until a Digest publishes.
+- `src/core/kernel/fetch-guard.ts:267` (`whenStopped` and its default): the Reddit title read passes `unreadable`, GitHub uses the default.
+- `src/http/task-credential.ts:60` ("an earlier send of this task"): the same build sends a task again with a new credential.
+- `src/features/item/http/delete-item-route.ts:33` and `test/request-limits.test.ts:86` (412 without the library header): refuses an owner call that does not name the library it saw; it recognises no old client.
+- `web/src/access/ResetInstructions.tsx:25` (class `gh-steps`): named after the GitHub token guide, but the reset steps use its style today. Only the name is old.
+- `.gitattributes:1`: one baseline still has a snapshot in `migrations/meta`.
+
+## Files
+- ~/.cache/threadsift-compat/src/tools/checks/automation.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/file-store.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/job-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/PagesMenu.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/base/listeners.ts: read
+- ~/.cache/threadsift-compat/src/src/core/library-hold/restore-hold.ts: read
+- ~/.cache/threadsift-compat/src/test/item-planner.test.ts: read
+- ~/.cache/threadsift-compat/src/test/bot-script-contract.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/retry-after.ts: read
+- ~/.cache/threadsift-compat/src/test/request-limits.test.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/library-x.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/fetch-guard.ts: read
+- ~/.cache/threadsift-compat/src/test/fetchers/first.mts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/InternalLink.tsx: read
+- ~/.cache/threadsift-compat/src/test/credential-states.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/options/main.ts: read
+- ~/.cache/threadsift-compat/src/.gitattributes: read
+- ~/.cache/threadsift-compat/src/src/core/compose/tick.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetInstructions.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/export-cleanup.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/nothing.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/file-keys.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/XTokenForm.tsx: read
+- ~/.cache/threadsift-compat/src/src/http/task-credential.ts: read
+- ~/.cache/threadsift-compat/src/.github/workflows/release.yml: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/thread-removal.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-filters.ts: read
+- ~/.cache/threadsift-compat/src/smoke/library-header.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/delete-item-route.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-start-clearing.ts: read
+- ~/.cache/threadsift-compat/src/tools/readme-images/views.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/use-masthead-fit.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/library-change-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/note-writes.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-highlights.test.ts: read

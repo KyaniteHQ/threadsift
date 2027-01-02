@@ -1,0 +1,115 @@
+# Y52
+
+### Y52-1 Lookup of Items stored under another spelling of a YouTube address
+- Kind: removal
+- What / which older thing it serves: Before commit 72853412 (2026-12-01), and for some queries before 8e9fe1cb (2026-12-29), YouTube links were stored as typed, for example `m.youtube.com/watch?v=…&z=1`. Every save, budget check and `url` filter still searches for such rows and picks the "best" one.
+- Places:
+  - In this share: `docs/architecture/speed.md:35` ("The filter by web address passes every stored spelling of the address, best first …").
+  - The code it describes:
+    - `src/core/contract/share-addresses.ts:63` `storedAddressPaths`
+    - `src/core/kernel/link-naming.ts:12-14` (`Naming.addresses`), `:22-113` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`, `namingOf`) and `:130-135` (`firstStored`, `namedItem`)
+  - Callers: `src/features/paste/core/links-held.ts:21,31-39`, `src/features/paste/core/save-link.ts:98,242`, `src/features/paste/core/page-save.ts:68`, `src/features/access/core/agent-token-budget.ts:163`, `src/features/item/core/item-filters.ts:63`.
+  - Tests: `test/kernel-reads.test.ts:248-285`.
+- Proof:
+  - `storedAddressPaths` returns `[]` for every host except YouTube, so all other addresses are already matched exactly.
+  - `items` has one insert (`src/features/item/core/item-insert.ts:26`). Its address comes from `parseLink`, or from `storedLink`, which returns `parseLink`'s form unless a row with another spelling already exists. I found no update of `normalized_url`.
+  - `parseLink` ends in `youtubeAddress`, which gives one form for each address. I ran `parseLink` twice on 400,000 random YouTube addresses (7 hosts, 12 paths, 17 query parts) and the second run never changed the result. So today's build never stores a second spelling, and an exact match on `normalized_url` finds the same Item.
+  - The two tests insert the other spellings straight into the table.
+  - What stays: `parseLink`, `youtubeAddress`, exact lookup of several addresses in one read, the alias branch of `Naming` for short links, and the unique index on `normalized_url`. The point of the speed.md sentence (the filter resolves the Item inside the list statements) still holds for short links; only "every stored spelling … best first" goes.
+- Needs a step first: convert the stored YouTube rows once. Set `items.normalized_url` to `parseLink(normalized_url).normalizedUrl`, and decide by hand where two Items become the same address (the column is unique). Otherwise saving such a video again adds a second Item. Make a new Export afterwards: Restore does not rewrite `normalized_url`, so an Export from before the conversion brings the old spellings back.
+
+### Y52-2 Setup skill: path for a computer that holds another bot release
+- Kind: removal, my choice
+- What / which older thing it serves: A new Bot whose template pins one release meets files of another release on the shared computer. The skill then runs the installed script's own update, with an answer for each result word.
+- Places: all in `bot/skills/threadsift-setup/SKILL.md`:
+  - `:14`, from "and for another release it installs nothing …"
+  - `:19-26`, the paragraph "When it prints "threadsift is already installed here" …" and its whole list (`installed`, `current`, `waits`, `older`, `forbidden`, `refused`, nothing staged)
+- Proof:
+  - The line at `:17` prints "threadsift is already installed here" only when `VERSION` differs from its own `TAG`. With one release of every part, `VERSION` is missing or equal, and the line then installs or fetches the skill again. So nothing of today's build reaches `:19-26`.
+  - It arrived with the setup skill in 1fe0492b (2026-12-07). d912940c already removed its wording for releases before bot-v21.
+  - The refusal in the line stays: it exits with status 1 and changes no file, and the first sentence of `:27` ("prints an error or ends with a non-zero status, tell the owner … and stop") covers it.
+  - What he loses: adding a second Bot from a template older or newer than the installed files no longer finishes by itself. He updates the installed bot or exports the template again first. This is a likely situation after the next bot release, so it is a real choice.
+- Needs a step first: none for the data. A changed skill text needs a new bot release, and the template must be exported again.
+
+### Y52-3 Setup skill: warning about the wording of an older update guide
+- Kind: removal
+- What / which older thing it serves: The clause "and never follow the installed `~/threadsift/update.md`, whose wording of the save may be older than this skill" protects against the `update.md` of an earlier bot release.
+- Places: `bot/skills/threadsift-setup/SKILL.md:19` (second sentence).
+- Proof: With one release, the installed `update.md` is the one this skill was released with, and step 7 (`:30`) itself tells the bot to follow it. The clause can only matter on the path of Y52-2. It is listed apart because its stated reason is an older text, so it can go even if the owner keeps Y52-2.
+- Needs a step first: if Y52-2 stays, update the installed bot to the current release. Otherwise none.
+
+### Y52-4 Impeccable exception for a blockquote rule that is gone
+- Kind: removal
+- What / which older thing it serves: The `side-tab` exception for `design/system/components.css` covers the `.md blockquote` rule of the look before 5218ebc4 (2026-12-24, "replace the look with six Styles").
+- Places: `.impeccable/config.json:14-20`.
+- Proof: `design/system/components.css` has no `blockquote` rule and no left, right or inline border. The last commit that touched `blockquote` in that file is 5218ebc4. The rule now lives in `web/src/reader/post-text.css:70` and has only padding and a font size, so there is no stripe to report, and the exception names another file. I did not run the detector itself. `ignoreValues` keeps the `cream-palette` entry, whose Sepia Theme still exists.
+- Needs a step first: none
+
+### Y52-5 `OWNER_PRESENT` in the activation of an owner key
+- Kind: unsure
+- What / which older thing it serves: The guard `exists (select 1 from owner)` for the flows `reset` and `change`. It came with the change from password to owner key (db6831d1, 2026-12-10). I could not link it to an older form.
+- Places: `src/features/access/core/owner-keys.ts:36`, `:196`, `:219`.
+- Proof: The condition looks always true. A pending `reset` row is written only after `ownerKeyDigest` found an owner (`:148-150`, `:171`), a `change` row only after `confirmOwner` (`:99-109`), and no code in `src` deletes from `owner`. Unsure because it may be a deliberate safety check: without an owner row, the `update owner` at `:232` would change nothing and the batch would still start a session. It may also be plain code quality and not compatibility.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/features/access/core/owner-keys.ts:52,235` spent reset codes: a configured reset code stays in the settings after use and must not work twice.
+- `src/features/access/core/owner-keys.ts:43-47,114-129` two answers for a reset: a code from the log has a time limit, a configured one has none; both are current.
+- `src/core/x-verifications/x-verification-rows.ts:47,51` `revision: number | null` with `is`: an exhausted `x_verify` job can have no attempt version (`x-verify-job.ts:77`).
+- `src/features/ai/core/bot-task-rows.ts:60` `jobId === null`: connection tests and release wakes are tasks without a job (`bot-task-start.ts:40`).
+- `src/features/ai/core/bot-task-rows.ts:30` filter on the executor: the same job can have `cli` tasks when the owner changes the Provider.
+- `src/features/ai/core/bot-task-rows.ts:40,46` filter on the task kind: the only callers pass `x_intake`. I did not prove that an intake job can never hold another kind.
+- `src/features/x/core/x-check-locate.ts:115-116,130-131` join on `items.source = 'x'`: today's readers give posts only to X Items, but a Restore does not check the source of an `x_posts` or `digest_x_posts` row.
+- `src/features/x/core/x-check-locate.ts:100-109` marked replies: a Highlight can outlive its comment row in today's build.
+- `src/features/x/core/x-paragraph.ts:11` `pic.twitter.com`: outside input from X's embed answer.
+- `src/features/backup/core/library-changes.ts:43-50` key from a unique index: `item_tags` has no primary key and needs it (checked for all 20 backup tables).
+- `web/src/data/entered-library.ts:11` time in the future becomes 0: a clock that was set back, not an old form.
+- `web/src/data/entered-library.ts:41` no `navigator.locks`: browsers offer locks only in a secure context, and the app also handles pages without one (`PasskeyPart.tsx:89`).
+- `src/http/route-input.ts:22` `?? ""` for a missing library header: it makes the request fail the library check, so it refuses and does not support.
+- `src/http/access-steps.ts:37-42` `text/ping`: mirrors the content types that Hono's `csrf` checks today.
+- `src/targets/node/http-server.ts:22` `closeAllConnections` check: narrows the server type of `@hono/node-server`, not an older Node.
+- `web/src/paste/PasteCard.tsx:116` empty `url`: notices and runs of many links pass `""` (`PasteBox.tsx:114`).
+- `extension/lib/text.ts`: every text is used by today's Extension; `unsupportedLink` already went in d912940c.
+- `bot/skills/threadsift-setup/SKILL.md:13,14,17` same release already installed: a second Bot on the shared computer, or a skill that was never saved.
+- `bot/skills/threadsift-setup/SKILL.md:17` `SHA256SUMS` beside `RELEASE.sha256`: the bootstrap line checks exactly the three files it installs.
+- `pnpm-workspace.yaml:7-15` overrides: each named parent version is still in `pnpm-lock.yaml`.
+- `.agents/setup:32-37` new install when the source changes: the normal update of the Amp environment, which `development-environment.md:74` still names.
+- `docs/architecture/speed.md`, other lines: the files it names all exist, and so do the functions I looked up; I did not repeat its timings.
+
+## Files
+- ~/.cache/threadsift-compat/src/extension/lib/text.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/http-server.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-verify-thread.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/StartStep.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-locate.ts: read
+- ~/.cache/threadsift-compat/src/test/deleting-page.ts: read
+- ~/.cache/threadsift-compat/src/docs/architecture/speed.md: read
+- ~/.cache/threadsift-compat/src/src/core/x-verifications/x-verification-rows.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/owner-keys.ts: read
+- ~/.cache/threadsift-compat/src/.agents/setup: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/scratch.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/PasteCard.tsx: read
+- ~/.cache/threadsift-compat/src/.impeccable/config.json: read
+- ~/.cache/threadsift-compat/src/extension/lib/log.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-paragraph.ts: read
+- ~/.cache/threadsift-compat/src/src/features/fetch/core/fetch-read.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/PasteAnnouncements.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding-table.ts: read
+- ~/.cache/threadsift-compat/src/src/http/access-steps.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/case-folding.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/ListParts.tsx: read
+- ~/.cache/threadsift-compat/src/test/restore-check.test.ts: read
+- ~/.cache/threadsift-compat/src/extension/lib/save-request.ts: read
+- ~/.cache/threadsift-compat/src/bot/skills/threadsift-setup/SKILL.md: read
+- ~/.cache/threadsift-compat/src/src/features/digest/core/digest-writes.ts: read
+- ~/.cache/threadsift-compat/src/test/job-endings.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-rows.ts: read
+- ~/.cache/threadsift-compat/src/web/src/data/entered-library.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-search.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/library-changes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/ResetScreen.tsx: read
+- ~/.cache/threadsift-compat/src/pnpm-workspace.yaml: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-early.ts: read
+- ~/.cache/threadsift-compat/src/test/reader-text.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/route-input.ts: read
+- ~/.cache/threadsift-compat/src/src/features/catalog/core/correction.ts: read

@@ -1,0 +1,41 @@
+New removals: 1, new places or corrections: 0, new unsure: 0, new stays: 2
+
+## Covered
+- H07-13 -> T06-1 (`verifiedRelease`, `afterRelease`, the held texts, all named tests, the sentence in the doc), T06-2 (`releaseFor` per migration, `migrationRead` with each saved step). It calls this "my choice" with no step for the data; T06-1 is right with "delete after a step", because a `failed` row with `wrote = 1` has to be cancelled in the old build
+- Q12-19 -> T06-1 (the repeated check, both held texts, the tests), T07-6 (the refusal at the first check stays)
+- Q2-6 -> T07-3 (`ReleaseSchema` and the first parse), T07-1 (`tableOfOtherBuild`, `other-build`, its text and variant), T07-6 (the comparison and the code `other-release` stay). Its "step: none" is wrong: the stored-row step of T07-1 stays
+- U5-13 -> T06-1 (also lists `test/restore-steps.test.ts:85`, `:90` and `:99-108`, `test/restore-object-recovery.test.ts:70-81`, `test/restore-fixtures.ts:211`, `test/library-hold.test.ts:26-45`). Keeping `test/restore-holding.test.ts` with another failure is not possible: after T06-1 no `failed` Restore holds the library, so the file goes
+- Y28-6 -> T06-1 (the repeated check), T07-1 (`tableOfOtherBuild`, as "my choice")
+- Y39-2 -> T07-3 (the first parse and the variant with `format: 3`), T07-1 (`other-build`), T05-5 (the advice in the text), T07-6. Its idea that the comparison of the migration answers `format` contradicts T07-6, which stays right: a good zip of another migration would be called damaged
+- Y47-8 -> in no known entry; split into R11-T07-1, R11-T07-2 and R11-T07-3 below
+
+## Changes to known entries
+None.
+
+## New entries
+
+### R11-T07-1 The write check understands constructor parameters that declare a field, which the repository cannot use
+- Class: B
+- Verdict: delete now
+- Merged from: Y47-8 (the part `TSParameterProperty`)
+- What it is, and which older thing it serves: `namesBound` lists the names that a parameter or pattern binds. Its last branch handles `constructor(private x: T)`. No file in `src` has that form, and none can: the compiler refuses it and Node cannot start such a file. No older version is behind it.
+- Places:
+  - `tools/checks/writes/source-model.ts:110-112` (`namesBound`): replace the three lines by `return pattern.type === "RestElement" ? namesBound(pattern.argument) : [];`
+- Proof: `check:writes` reads only `src/**/*.ts` (`tools/checks/writes/check-writes.ts:6`). `tsconfig.json:7` sets `erasableSyntaxOnly`, which refuses the form, and has done so since the first tooling commit fd7ca2b5 (2026-11-04). The container starts the sources directly (`Containerfile:29`), and Node stops at such a file with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` (tried). `git grep TSParameterProperty` finds only line 112, and `git log -G` finds no commit with such a constructor on one line in `src`. The branch came with 4f09c6d6 (#1391, 2026-12-28). In a copy without it, type check, lint of the file, format and `check:writes` passed, and so did `test/check-writes.test.ts` and `test/check-writes-guards.test.ts` (116 tests).
+- What you tried to save it:
+  - The check parses a file before the type check has passed, so a draft can reach the branch. Tried: without the branch, `constructor(private looks, db, id)` with a table of the same name gives one finding more, and none was lost in the three forms tried. Such a file fails the type check anyway.
+  - `@ts-expect-error` could silence the compiler. `src` has no such comment, and Node would still refuse a file that the container loads.
+  - The other callers of `namesBound` (`tested-findings.ts`, `claim-findings.ts`, `comparison-findings.ts`, `source-writes.ts`) read the same sources.
+- Must keep working, and how to check it: names from plain, object, array, default and rest parameters. Run `pnpm run check:writes` and `node_modules/.bin/vitest run test/check-writes.test.ts test/check-writes-guards.test.ts`.
+- Step first: none
+- Goes before or with: none
+- Rough lines that go: 2
+
+### R11-T07-2 The write check looks through `!` after an expression
+- Class: B was claimed. Verdict: stays. Merged from: Y47-8 (the part `TSNonNullExpression`)
+- `tools/checks/writes/source-model.ts:67` (`unwrapped`). The lint rule (`oxlint.config.ts:88`) can be switched off for one line with a reason, as `src` does for other rules, and the code then compiles and runs. Tried without the line: `plainBatch(db, [db.delete(looks).where(...)!])` and four similar forms passed `check:writes` without a finding, so an unguarded write would go unseen.
+
+### R11-T07-3 The write check follows `export * from`
+- Class: B was claimed. Verdict: stays. Merged from: Y47-8 (the part `ExportAllDeclaration`)
+- `tools/checks/writes/source-model.ts:186-189`, and `as === EVERY_NAME` in `:269-270`. No file in `src` uses the form today, but the form is valid and I found no rule against it. Tried without the branch: an unguarded delete whose table and batch function come through such a file is no longer reported.
+

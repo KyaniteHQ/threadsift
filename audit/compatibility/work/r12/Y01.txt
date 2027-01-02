@@ -1,0 +1,103 @@
+# Share Y01
+
+Paths are relative to `~/.cache/threadsift-compat/src`.
+
+### Y01-1 The browser fills the Instance's missing look settings (`/api/settings/look/initialize`)
+- Kind: removal
+- What / which older thing it serves: On load, a browser whose cache holds a shared look value that the Instance has no row for posts it to `/initialize`, which inserts only missing rows. This moved each browser's own look to the Instance when the look became shared (#940).
+- Places: in my share `web/src/look/look-storage.ts:34-40` (`knownCache`, `readCache`, which feed `start`; both stay, see Proof). The chain: `web/src/look/look-queue.ts:42-48` (`initialized`), `:193-206` (`missing`, `filled` in `firstRead`); `web/src/look/look-api.ts` (`initializeLook`); `src/features/access/http/look-routes.ts:24-32`; `src/features/access/core/instance-look.ts` (`initializedLook`); `test/look-routes.test.ts` ("takes from a browser that opens it for the first time only what the Instance does not hold"); `CHANGELOG.md:10` names the route.
+- Proof: Commit 2c719f20 gives the reason: "The previous build keeps appearance in the browser ... a signed-in browser can supply choices for missing rows." Today a shared value enters the cache in two ways. `use-settings.ts` `commit` caches a pick and also queues it as a `threadsift.look-pending.*` entry, which is sent again until the Instance takes it. `use-instance-look.ts` `adopt` caches what the Instance answered. So with today's build the Instance gets every cached value without this route. `start` and `unchanged()` stay, because they stop a slow first read from overwriting a newer pick.
+- What would be lost (two corner cases, for the checker): (a) a new, empty database at the same address no longer takes the look from a browser that used the old one; that browser still shows its cached look, other browsers show the default. (b) A pick that the browser could not store as pending, but did store in the cache, and that the Instance also refused, is no longer repaired at the next load.
+- Needs a step first: open each Instance once, signed in, with the browser whose look should win, or choose the look again afterwards.
+
+### Y01-2 An obsolete look value in the database reads as the default (outside my share, found on the way)
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value that is no longer an option into the setting's default. That serves rows of Styles that were removed, such as `library`, `broadsheet`, `workbench`.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, the `parsed.success ? ... : default` branch); caller `src/features/access/core/instance-look.ts:12`. `knownLook` (`:44-53`) can take its place.
+- Proof: Both writers (`writeLook`, `initializedLook`) get values that `LookValuesSchema` has checked, and no Export carries `instance_look` (`test/backup-tables.test.ts:34`, `destination-owns`). So today's build never stores another value. #940 documented it as "An obsolete option reads as the default", and 5218ebc4 says "The stored rows of removed values stay in the database, so an earlier release shows its own look again after a rollback." With `knownLook`, an unknown value is left out, and the browser keeps its cached or default value.
+- Needs a step first: on each Instance delete the `instance_look` rows whose `key` or `value` is not in `LOOK_SETTINGS` (`look-contract.ts:15-22`), which also removes the rows of the dropped keys `font`, `accent`, `density`, `hyphenation`, `justify`.
+
+### Y01-3 Test cases that name removed look values
+- Kind: removal
+- What / which older thing it serves: The refusal test sends the removed Style `library` and the removed keys `font` and `density`, so it checks the break with the older release. Outside my share; same chain as Y01-2.
+- Places: `test/look-routes.test.ts:27-41`, with the title words "that this release does not have".
+- Proof: The schema is a strict object of enums and refuses every unknown value alike; it has no branch for these names. Keep one case with any invented value, because the refusal itself is current behaviour. Only the old names go.
+- Needs a step first: none
+
+### Y01-4 "Before you update" of the unreleased changelog
+- Kind: removal, my choice
+- What / which older thing it serves: `CHANGELOG.md:5-44` tells users of an earlier build how to update, and lists what old scripts, tokens, the old Extension and the old bot lose. v1 is not released, so the only reader is the owner, and a stable release would publish this as its notes.
+- Places: `CHANGELOG.md:5-44`. Only for old builds or callers: `:7` (GitHub copy made before this release), `:9` (database of an earlier build), `:10`, `:11`, `:14` (conversion at the first start), `:15` (`guards_restore`), `:16-22`, `:24-37`, `:38` (save Notes first), `:39` (rename `PASSWORD_RESET_CODE`), `:40` (bot-v24), `:41`. The same kind of text stands in other sections as "**Breaking:**" and "Update a script that ..." (`:99`, `:105`, `:107`, `:109`, `:114`).
+- Proof: `tools/release-changelog.ts:34-43` takes everything under `## Unreleased` for the release, so this is not yet the history of a release. Some sentences describe setup of today's build and belong in the guides if they are not there: `:8` (the Worker migrates itself), `:12` (WAL companion files), `:13` (Restore takes only the same build), `:42` (`THREADSIFT_PUBLIC_ORIGIN`), `:44` (Codex pictures). The brief says that past entries stay; whether the unreleased section counts as past is the owner's decision, so this is "my choice". He loses the written list of what changed for his own scripts.
+- Needs a step first: update every Instance, the Extension and the bot, and convert the data, because `:9`, `:14` and `:15` are the instructions for that.
+
+### Y01-5 Changelog sentences that the coming removals make untrue
+- Kind: removal
+- What / which older thing it serves: Three sentences describe support that other removals take away: the conversion, the guard for an open Restore, and the three old bot addresses.
+- Places: `CHANGELOG.md:14` ("The update converts the library at the first start ..."), `:15` (whole entry), `:27` ("`/api/items`, `/api/items/batch` and `/api/topics` answer only until the next Threadsift bot").
+- Proof: `:14` and `:15` describe `migrations/0002_one_digest.sql` (its first statement is the `guards_restore` insert), which disappears in the single baseline. `:27` describes `BOT_ADDRESSES` (`src/http/app.ts:15-23`). Relevant only if the owner keeps the section in Y01-4. `:9` says that nothing of an earlier build can move to this release and `:14` says that the update converts the library: they mean two different earlier builds, and one baseline leaves only one of them true.
+- Needs a step first: do it together with the baseline and with the removal of `BOT_ADDRESSES`.
+
+### Y01-6 Changelog fixes for features that the same unreleased section removes
+- Kind: removal
+- What / which older thing it serves: Entries under Changed and Fixed describe parts that no longer exist, so they speak only about builds between two unreleased states.
+- Places: `CHANGELOG.md:176` (the place you reached in an Item is sent again; reading progress is gone by `:30`), `:164` (lease of a removed GitHub destination; the copy to a GitHub repository is gone by `:21`), `:156` only the words "and the `search` tool" (the MCP connection is gone by `:20`).
+- Proof: `readingProgress` has no reader or writer in `src` or `web` (only the unused column `src/core/schema/item-tables.ts:54` and its checks). The GitHub settings hold only a token (`src/features/github/core/github-credential.ts`), no destination. `git grep "/mcp"` finds nothing in `src` or `docs`. The brief keeps past changelog entries; this is the unreleased section, which becomes the v1.0.0 notes.
+- Needs a step first: none
+
+### Y01-7 The "not built" exemption of the doc reference check
+- Kind: removal, my choice
+- What / which older thing it serves: The check skips every path on a doc line that says "not built". It was made for docs that described planned parts.
+- Places: `tools/checks/doc-refs.ts:13` (`PLANNED`), `:152` (`PLANNED.test(text) ? [] : refs`).
+- Proof: `git grep -i "not built"` finds only line 13 of this file, so no tracked doc uses the exemption today. It came with 6b807cb8 for planned deploy paths in docs that were since cut. He loses the option to name a file that does not exist yet on such a line.
+- Needs a step first: none
+
+### Y01-8 Breakpoints are read a second time at the window's `load` event
+- Kind: unsure
+- What / which older thing it serves: `useBands` reads the `--bp-*` tokens again at `load`, for the case that the stylesheet was not there at the first read. No older version is named as the reason; it is a possible dead fallback.
+- Places: `web/src/app/bands.ts:11-13` (`null` when a width is missing), `:17` (`limits === null`), `:39-48` (`remeasure` and its listener); it came with 78ff27b3.
+- Proof so far: The tokens reach the page through the static import of `./app.css` in `web/src/main.tsx`, so the built page should link the stylesheet in its head, and a module script waits for such a stylesheet. The tokens are fixed pixel values (`design/system/tokens.css:122`), so a second read gives the same numbers. If the stylesheet fails to load, the second read fails too. Not tested: the built page in each browser, and the development server.
+- Needs a step first: none
+
+## Looked old but stays
+- `CHANGELOG.md:3` `## Unreleased`: `tools/release-changelog.ts` needs exactly one such heading.
+- `tools/checks/doc-refs.ts:8` `UPSTREAM`: three skills under `.claude/skills/` have an `UPSTREAM.md`, which names paths of other projects.
+- `tools/checks/doc-refs.ts:10` file extensions with no tracked file (`edn`, `csv`, `ico`, `jsonl`): they only help the check recognise a path; no link to an older build.
+- `.claude/skills/codebase-design/LICENSE`: licence of a vendored skill that is in the tree.
+- `web/src/look/look-storage.ts:24-32` `cachedValues` and `:88-93` `choiceNamed`: they refuse unknown text from browser storage; no old name is recognised. `cachedValues` also keeps `sort` and `size`, which only the browser holds.
+- `web/src/look/look-storage.ts:16` pending look choices: a pick made while the Instance does not answer, and a second tab, use them today.
+- `src/features/paste/core/item-held.ts:22-28` `holdsShortAddress`: the stored `originalUrl` of an Item can be longer than the link just pasted with a page (`page-save.ts:30`, "or a saved link of the Item").
+- `src/features/backup/core/export-items.ts:187-208` `storedRead` with `left-out`: it refuses a file name or size that Restore would refuse too.
+- `src/features/backup/core/export-items.ts:161,176` `readAgainOnce`: an Item can change between the plan and the read of its files during an Export.
+- `src/features/backup/core/export-items.ts:31-39` `resume` and `written`: an Item larger than one slice continues in the next one.
+- `src/features/backup/core/restore-row-size.ts:20` 8 bytes for a number that is not an integer: part of a size rule for untrusted zips.
+- `src/features/github/core/github-credential.ts:16` `unreadable`: a changed or missing secret key causes it today.
+- `src/core/kernel/fetch-policies.ts:4-7` `follow-refresh`: short links answer with a refresh page today.
+- `src/targets/worker/index.ts:4` the lazy import: it keeps the Worker's startup time under Cloudflare's limit (77519df1).
+- `web/src/base/list-paging.ts` `kept` and `reload-failed`, and `web/src/store/reading-order.ts:103` `order?.ids ?? rows`: reload, failed page and delete in the open list use them.
+- `web/src/look/LookPanel.tsx:45,63` optional `masthead`: the Masthead passes it, the Reader does not.
+- `docs/guides/github-token.md:16-22`: replace, remove and unreadable token are states of today's build.
+
+## Files
+- `~/.cache/threadsift-compat/src/.envrc`: read
+- `~/.cache/threadsift-compat/src/.claude/skills/codebase-design/LICENSE`: read
+- `~/.cache/threadsift-compat/src/src/features/github/core/github-credential.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/base/list-paging.ts`: read
+- `~/.cache/threadsift-compat/src/CHANGELOG.md`: read
+- `~/.cache/threadsift-compat/src/web/src/store/reading-order.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/restore-row-size.ts`: read
+- `~/.cache/threadsift-compat/src/src/core/kernel/fetch-policies.ts`: read
+- `~/.cache/threadsift-compat/src/test/reading-fixtures.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-settings-load.ts`: read
+- `~/.cache/threadsift-compat/src/docs/guides/github-token.md`: read
+- `~/.cache/threadsift-compat/src/test/filter-counts.test.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/look-storage.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/look/LookPanel.tsx`: read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/export-items.ts`: read
+- `~/.cache/threadsift-compat/src/src/targets/worker/index.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/settings/use-token-create.ts`: read
+- `~/.cache/threadsift-compat/src/tools/checks/doc-refs.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/app/bands.ts`: read
+- `~/.cache/threadsift-compat/src/web/src/library/LibraryFilters.tsx`: read
+- `~/.cache/threadsift-compat/src/web/src/store/use-navigation.ts`: read
+- `~/.cache/threadsift-compat/src/src/features/paste/core/item-held.ts`: read

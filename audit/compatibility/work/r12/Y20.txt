@@ -1,0 +1,98 @@
+# Y20
+
+### Y20-1 The format tag `v2` of a sealed secret
+- Kind: removal, my choice
+- What / which older thing it serves: every sealed value starts with `v2.`. The number exists only because commit 5edeb461 replaced an unbound `v1` form; the code that recognised and re-sealed `v1` went in d912940c (#1400), and the tag stayed.
+- Places: `src/core/kernel/sealed-secret.ts:7` (`SEAL_TAG`), `:38-42` (`partsOf`), `:64` (`seal`). Tests: `test/sealed-secret.test.ts:54-70` (the `v0` case), `test/grok-bot.test.ts:34` (`startsWith("v2.")`), `test/github-answers.test.ts:335` (literal `v2.not-sealed-here`, which still works as an unreadable value).
+- Proof: `seal` writes one tag and `partsOf` accepts one tag, so it tells nothing apart. Any other value, a `v1` one included, is still refused without it: AES-GCM checks the key, nonce, text and the purpose in `boundTo`, and `open` turns the failure into `null`. Keep the count of parts (`iv`, `encrypted`, no `extra`). What he loses: a later format cannot be recognised by its tag.
+- Needs a step first: yes. The saved Grok Bot key, GitHub token and X API token hold the tag. Either strip the leading `v2.` from these columns once (`grok_bot_settings.sealed_key`, `github_settings.sealed_token`, `x_api_settings.sealed_token`) or enter the three again; otherwise they read as `unreadable`.
+
+### Y20-2 Highlight status `ambiguous`, and with it the column `status`
+- Kind: removal
+- What / which older thing it serves: a stored reason why a Highlight lost its place. The reason was once part of the answer (`HIGHLIGHT_REASONS`, 15075039); today a reader only needs to know whether the Highlight is attached.
+- Places: `src/features/item/core/highlight-save.ts:39` (`eq(highlights.status, "attached")`) and `:56` (`status: "attached"`). Outside the share: `src/core/contract/highlight-contract.ts:11`, `src/core/contract/highlight-anchor.ts:18,89`, `src/core/schema/highlight-tables.ts:20` and its CHECK `highlights_start_when_attached`, `src/features/item/core/highlight-places.ts:38-39,70-78,87,140-147`, `src/features/item/core/highlight-anchoring.ts:76-79`, `src/features/backup/core/restore-rules.ts:64`.
+- Proof: no code in `src` or `web` compares with `ambiguous`. All but one reader compare with `attached` only (`highlights.ts:66`, which answers `unattached` for both others, `highlights-page.ts:87`, `item-note/core/item-files.ts:86`, `highlight-save.ts:39`, `restore-rules.ts:64`), and `highlight-anchoring.ts:76-79` compares whole rows to see a change. The one reader of `gone` is `placeWithdrawn` (`highlight-places.ts:38`): it knows a withdrawn place by `gone` with an empty `prefix` and `suffix` and a `hint` above 0. An ambiguous row never has that form, because a save checks the context at the `hint` (`selectorHolds`, `highlights.ts:168`), and a place above 0 has text before it. So `ambiguous` can become `gone`.
+  The CHECK makes `status = 'attached'` the same as `start is not null`, so after that the whole column repeats `start`; `placeWithdrawn` can then ask `start === null`. Keep three behaviours: an ambiguous quote gets no place (`anchorIn`), a withdrawn place is never found again (`placeWithdrawn`), and the answer says `attached` or `unattached`.
+- Needs a step first: a schema change, so do it with the new baseline and convert the owner's rows once (set `ambiguous` to `gone`, or drop the column). An Export taken before it does not restore afterwards.
+
+### Y20-3 Executor `"http"` in the AI task test
+- Kind: removal
+- What / which older thing it serves: the executor name of a Provider reached over HTTP. Those Providers were removed in 6a584e54 (#1439).
+- Places: `test/ai-task-lifecycle.test.ts:54` (`const MODEL = "http"`), used at `:151`, `:199`, `:273`, `:285`.
+- Proof: today's executors are `grok-bot` and `cli` (`src/features/ai/core/ai-task-writes.ts:20-22`, `ai-tasks.ts:58`). 6a584e54 narrowed the type from `AiConnection["kind"]` to `"cli"`; the test kept the old value because the column is plain text. Use `"cli"`. The cases themselves stay, because they cover the model path.
+- Needs a step first: none
+
+### Y20-4 Theme names `--container-pop` and `--container-help`
+- Kind: removal
+- What / which older thing it serves: they made the classes `max-w-pop` and `max-w-help`, whose only users (`Tooltip.tsx`) went in 819a82df (#1415).
+- Places: `design/system/theme.css:69` and `:71`
+- Proof: no `*-pop` or `*-help` width class is left in `web`. `web/src/kit/Tooltip.tsx:9-10` and the stylesheets read `var(--pop-w)` and `var(--help-w)` directly, so those two tokens in `design/system/tokens.css:41,47` stay. The block is `@theme inline reference`, which emits no CSS of its own.
+- Needs a step first: none
+
+### Y20-5 Theme names that no class ever used
+- Kind: unsure
+- What / which older thing it serves: nothing older that I could find. They name design tokens for Tailwind classes that do not occur.
+- Places: `design/system/theme.css`: `--color-ok` (12), `--color-highlight` (15), `--color-topic` (16), `--font-brand`, `--font-read`, `--font-quote`, `--font-day`, `--font-points` (18, 21, 23-25), `--text-title`, `--text-display`, `--text-brand`, `--text-page`, `--text-day`, `--text-quote`, `--text-points` (33, 36-38, 40-42), `--leading-display`, `--leading-title`, `--leading-read`, `--leading-code` (44, 46, 50-51), `--tracking-brand`, `--tracking-display`, `--tracking-title`, `--tracking-day`, `--tracking-quote` (52-53, 55-57), `--radius-card` (76), `--shadow-card`, `--shadow-pic` (79-80)
+- Proof: a search of `web` and `extension` finds no matching class. I searched the Git history for the usual class of each name (for a colour `bg-`, `text-` or `border-`) and found none either. The stylesheets use the `--t-*`, `--f-*`, `--lh-*` tokens directly. Unsure because `docs/architecture/web-app.md:17` presents this file as the list of names that work, so it can be meant as a full vocabulary; b3a62fcb already removed other unused names from it.
+- Needs a step first: none
+
+### Y20-6 Token scopes of the kind `unreadable`
+- Kind: unsure
+- What / which older thing it serves: a token whose stored scopes are not a list of today's scope names. Apart from a damaged database, only a build with other scope names writes one, as when `digest` became `change` (`migrations/0007_agent_change.sql:13`).
+- Places: `src/core/contract/agent-token-contract.ts:11-18` (`TokenScopesSchema`, `UNREADABLE_SCOPES`). Outside the share: `src/core/contract/access-wire.ts:102`, `src/features/access/core/tokens.ts:43-54`, `src/features/access/http/access-contract.ts:204`, `web/src/settings/TokenRow.tsx:248`, `web/src/settings/token-marks.ts:11`, `web/src/base/access-text.ts:199`, `test/token-scopes.test.ts:241` onwards (its case `["read","admin"]` is an unknown name).
+- Proof: the only writer, `createToken`, stores `JSON.stringify` of scopes the request schema has checked, and tokens are in no Export (84605e5b), so today's build cannot reach the state. What must stay in any case is the refusal: `verifyToken` gives no scopes, so each call gets 403, and one bad row must not break the token list. In doubt is only the separate kind on the wire with its sentence; without it the list would show such a token with no scopes, as it did before b18827cf. Unsure because it also explains a damaged row to the owner.
+- Needs a step first: if removed, look at Settings once: no token may show "can't be read". Revoke one that does.
+
+## Looked old but stays
+- `src/core/contract/item-cursor.ts:31-33`: the cursor of Newest saved has no name in front because it is older than the other two orders, but today's build writes and reads exactly this form.
+- `src/core/contract/item-cursor.ts:26` takes dates of 0 and below: a page can carry a date before 1970, and Newest posted pages by it.
+- `src/core/contract/agent-token-contract.ts:66` (`lacksScope`): the Extension reads `scope`, but today's bot script compares the sentence (`bot/scripts/threadsift.sh:47-60`).
+- `src/core/contract/agent-token-contract.ts:54` takes `string` scopes: a loose parameter type, not a second form; the answer is parsed with today's scope list.
+- `test/bot-release-wake.test.ts` and `wakeOwner` (`src/features/ai/core/bot-task-start.ts:44`): the normal way to update an installed bot. Roadmap item 3 plans to send a ping instead of the sample Digest task.
+- `src/features/ai/core/bot-task-start.ts:22` (`deadlineMs`): Verify passes its own short deadline.
+- `src/features/paste/core/paste.ts:43,54` (`existing: "refresh"`): batches and the waiting links pass `"keep"`.
+- `src/core/contract/search-contract.ts:45-47` (`text` can be null): `placeText` in `item-search.ts` returns null today.
+- `test/source-rules.test.ts:47` (authors compared by name without an account id): threads from the Grok Bot and from agents carry no id.
+- `web/src/reader/use-item-detail.ts:21` (`itemRevision` null): a Note on a Highlight that changed elsewhere passes it (`Highlights.tsx:157`).
+- `test/clock-set-back.test.ts:18-41`: I followed the slice, bound, job name, balance, download time and count columns of `x_checks`; each is read by the Daily check, its charge or its status line.
+- `test/restore-lifecycle.test.ts:40-49`: all eight states are entered by an event in `restore-lifecycle.ts`.
+- `test/passkeys.test.ts:199` (`https://old.example`) and `:294` (no Sec-Fetch-Site): refusals of a wrong address or page.
+- `smoke/x-live-thread.json`: read by `smoke/x-live-flow.ts:23`.
+- `docs/testing.md:7,25` (tests for migrations): about the migration runner and the owner's one conversion, which stay.
+- `docs/testing.md:90` (the bot script's update path): the current way to update the bot.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/restore-lifecycle.test.ts
+- read: ~/.cache/threadsift-compat/src/smoke/x-live-thread.json
+- read: ~/.cache/threadsift-compat/src/src/core/contract/item-cursor.ts
+- read: ~/.cache/threadsift-compat/src/design/system/theme.css
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/catalog.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/seed-types.ts
+- read: ~/.cache/threadsift-compat/src/test/age-groups.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/shortened.ts
+- read: ~/.cache/threadsift-compat/src/test/related-candidates.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/reader/use-item-detail.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/item-revision-read.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/search-contract.ts
+- read: ~/.cache/threadsift-compat/src/extension/wxt.config.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/highlight-save.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/agent-token-contract.ts
+- read: ~/.cache/threadsift-compat/src/test/x-verify-stored-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/test/clock-set-back.test.ts
+- read: ~/.cache/threadsift-compat/src/docs/testing.md
+- read: ~/.cache/threadsift-compat/src/test/source-rules.test.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/long-cut-media.json
+- read: ~/.cache/threadsift-compat/src/tools/ui-notes/dev-server.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/use-latest.ts
+- read: ~/.cache/threadsift-compat/src/src/core/kernel/sealed-secret.ts
+- read: ~/.cache/threadsift-compat/src/.claude/skills/typescript-best-practices/UPSTREAM.md
+- read: ~/.cache/threadsift-compat/src/web/src/settings/running-upload.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-release-wake.test.ts
+- read: ~/.cache/threadsift-compat/src/test/passkeys.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/ai/core/bot-task-start.ts
+- read: ~/.cache/threadsift-compat/src/test/job-queue-calls.test.ts
+- read: ~/.cache/threadsift-compat/src/test/ai-task-lifecycle.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/paste/core/paste.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/credential-reasons.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/XCheckPanel.tsx
+- read: ~/.cache/threadsift-compat/src/test/related-dropped.test.ts

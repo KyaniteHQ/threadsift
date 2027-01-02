@@ -1,0 +1,35 @@
+## Kept
+### R11-T31-1 Fifteen extra seconds for saving the X reader
+- Class: A (the X reader that ran the Grok CLI; c8dedb30, 2026-12-10, #1002, removed it)
+- Verdict: delete now
+- Merged from: Y10-2
+- What it is, and which older thing it serves: the web app waits 35 seconds instead of 20 for the save of "Read X links with". The extra 15 seconds were for the status read of the Grok CLI, which the route once did before it answered.
+- Places:
+  - `web/src/base/write-deadlines.ts:23` (`PROBED_WRITE_DEADLINE`): delete the line and one blank line next to it. The import of `PROBE_MS` (`:7`) stays for `AI_SAVE_DEADLINE` (`:25`)
+  - `web/src/settings/x-api.ts:12-16` (import): delete `PROBED_WRITE_DEADLINE` (`:15`); the formatter then puts the import on one line
+  - `web/src/settings/x-api.ts:38` (`saveXReader`): use `DATABASE_WRITE_DEADLINE`
+- Proof: `git grep PROBED_WRITE_DEADLINE` finds only these three places. The route (`src/features/x/http/x-routes.ts`, `saveRoute`) calls `chooseXReader` (`src/features/x/core/x-settings.ts:77-84`), which writes to the database and then calls `readXSettings` (`:65-75`). That reads rows and opens sealed keys; `grokBotConnection` (`src/features/ai/core/grok-bot-ready.ts:31-33`) and `xApiTokenState` (`src/features/x/core/x-api-token.ts:93-95`) call no CLI and no network. c59c543c (2026-11-15, #380) brought the constant, and its text in `docs/architecture/web-app.md` gave the reason: "the X reader save, 35 s (... one `PROBE_MS`, the status read of the grok CLI)" (text removed by 049fb885, 2026-11-16, #441).
+- What was tried to save it:
+  - Work after the write: `writeStartingXFetches` also wakes waiting fetches. The save and the removal of the X token use the same function (`src/features/x/core/x-api-token.ts:131`, `:148`) and have only `DATABASE_WRITE_DEADLINE` in the web app (`web/src/data/setting-save.ts:12`, `web/src/settings/x-api.ts:48`).
+  - A slow database, on the container or D1: every other database write has the same 20 seconds.
+  - The AI save still probes CLIs, but has its own constant.
+- Must keep working, and how to check it: change the X reader in Settings and reload. Checked in a copy with the change: type check of the whole project (web included), lint and format of the two files, and `test/x-settings.test.ts`, `test/x-reader-waits.test.ts`, `test/lost-answers.test.ts`, `test/token-controls.test.ts` passed.
+- Step first: none
+- Goes before or with: none needed. R10-T31-1 edits `web/src/settings/x-api.ts:20`.
+- Rough lines that go: 6
+
+## Changes kept
+None; the file has no changes to known entries.
+
+## Tidying only
+- R11-T31-2 The hand-written `-webkit-box-decoration-break` (`web/src/reader/post-text.css:204`): a repeated CSS declaration without effect. The facts hold: a full web build with and without the line gave the same CSS (same SHA-256, prefix twice in both). But the class A reason is wrong. The prefix is not only for old browsers: the Lightning CSS of this repository still adds it for Safari 18.4 and Safari 26 (and for Chrome 111, not for Chrome 130 or Firefox 140), and the build goes on serving it after the deletion. So no support for anything old goes away. It is safe to delete as tidying. T31-13, named in the entry as the same kind of line for `mask-image`, may deserve the same look; it was not judged here.
+
+## Wrong
+None.
+
+## Changes dropped
+None.
+
+## Covered
+R11-T31-1, R11-T31-2
+

@@ -1,0 +1,120 @@
+# Y29
+
+### Y29-1 Default for a stored Look value that no longer exists
+- Kind: removal
+- What / which older thing it serves: `storedLook` turns a stored value it does not know into the setting's default, and skips stored keys it does not know. It serves `instance_look` rows of earlier builds: the Styles `ink` and `reading-room`, and before them `library`, `broadsheet`, `workbench` and the setting `font`.
+- Places: `src/core/contract/look-contract.ts:55-64` (`storedLook`, above all `parsed.success ? parsed.data : LOOK_SETTINGS[key].default` at :61); `src/features/access/core/instance-look.ts:11-13` (`lookOf`, the only caller)
+- Proof: Every write of `instance_look` is in `instance-look.ts:27` and `:38`, and both routes check the body with the strict `LookValuesSchema` first (`src/features/access/http/look-routes.ts:29`, `:38`; the test at `test/look-routes.test.ts:27` shows the 400). The table is in no Export or Restore (no hit in `src/features/backup`). Commit f2110d1e gives the reason: "An Instance ... that saved one of them shows Marker until the owner chooses another Style. The stored row stays, so an earlier build shows the old Style again after a rollback." The test that covered it, "shows the default for a Style that an earlier release stored and leaves its row, so that release shows it again", went in 28bc8046; the code stayed. Afterwards the rows can be read with `LookValuesSchema`, which refuses any other key or value. `LOOK_SETTINGS[...].default` itself stays, other code uses it.
+- Needs a step first: on every Instance, delete the rows of `instance_look` whose key is not theme, style, images or width, or whose value is not one of today's options. Choosing the setting again repairs a value, but not an unknown key. Without this step a strict read fails for the whole Look.
+
+### Y29-2 `bodyUsed` check on a fetched response
+- Kind: removal
+- What / which older thing it serves: `wireResponseOf` gives an empty body when the response was already read. It served the first form of the Worker's check for a Cloudflare error page, which read the response itself.
+- Places: `src/core/kernel/network.ts:56` (`response.bodyUsed ? null : response.body`)
+- Proof: 993635ce added it together with `firstChunk(response.body)`, which consumed the body. Since a155b0fb the check reads `response.clone().body` (`src/targets/shared/origin-fetch.ts:27`) and either throws (:34) or leaves the original unread. The only product caller passes the fresh answer of `originFetch` (`src/targets/worker/network.ts:13`), and the tests pass new `Response` objects. `chunksOf(response.body)` is enough; its `null` branch (:47) stays for answers without a body.
+- Needs a step first: none
+
+### Y29-3 `dailyBudget` may be left out when a token is created
+- Kind: removal
+- What / which older thing it serves: The field is optional and the route then uses 200. That form let a caller from before the token budget (c7e750ab) go on creating tokens.
+- Places: `src/core/contract/access-wire.ts:86` (`.optional()`); the sentence "it defaults to ..." in `src/features/access/http/access-contract.ts:191`
+- Proof: The route takes the owner's session only. Its one client is the Settings page, which always sends the field (`web/src/data/access-api.ts:146`, typed `number | null`); `tools/extension-save-target.ts:142` sends it too. Only test helpers leave it out (`test/agent-token.ts:14`, `test/ai-task-read-http.ts:21`, `test/bot-script-world.ts:39` and `:71`, `test/x-intake-answer.test.ts:23`). d912940c removed the same kind of default from `scopes` in this schema. Keep the default in `createToken` (`src/features/access/core/tokens.ts`): the Bot setup page's token uses it (`src/features/ai/core/bot-install.ts:83`).
+- Needs a step first: none (the test helpers must send the field)
+
+### Y29-4 `revokeTokens` may be left out of a key reset
+- Kind: removal
+- What / which older thing it serves: The field is optional and counts as false when missing. 15e9d695 added it in this form to a reset route that already existed, so a page without the checkbox still worked.
+- Places: `src/core/contract/access-wire.ts:43-48` (`.optional()` and "Defaults to false."); `src/features/access/http/access-routes.ts:145` (`revokeTokens ?? false`)
+- Proof: The one client is the reset page, and it always sends a boolean (`web/src/data/access-api.ts:99-100`, `web/src/access/use-log-reset.ts:82`, `web/src/access/use-configured-reset.ts:59`). No guide, tool or script calls `/api/owner-key/reset`. Only tests leave it out (`test/owner-key-reset.test.ts:22`, `test/passkeys.test.ts:276`).
+- Needs a step first: none (a command of the owner's own that calls this route would have to send the field)
+
+### Y29-5 The Extension picks single fields out of the Instance's answers
+- Kind: removal
+- What / which older thing it serves: `.pick(...)` let an Extension read the answer of an Instance of another build.
+- Places: `extension/lib/address-check.ts:11` (`HeldScopesSchema = CallerScopesResponseSchema.pick({ scopes: true })`), whose schema is `src/core/contract/access-wire.ts:115`; same pattern in `extension/lib/save-request.ts:10` (`SavedSchema`)
+- Proof: The lint rule `picked-answer-fields` demanded it, because "an Instance older than the Extension leaves out newer fields". d912940c deleted the rule: "The Extension and its Instance are updated together, so the Extension may check the answer against the full schema." The two picks stayed. The first does nothing at all, because `scopes` is the only field of `CallerScopesResponseSchema`; use that schema directly. The second can use `SavedItemResponseSchema`.
+- Needs a step first: none for the first; for the second, update the Extension and the Instance together
+
+### Y29-6 Photo filter when a stored X thread is read
+- Kind: unsure
+- What / which older thing it serves: `StoredPhotoUrls` runs `onlyXImages` (host, path, duplicates, at most the image limit) again on the thread in `x_verifications`. It can only change a row that was written without that filter.
+- Places: `src/core/contract/x-wire.ts:42` (`StoredPhotoUrls`), used at :65, :82 and :95; the reader is `src/core/x-verifications/x-verification-read.ts:36`
+- Proof: Every stored thread comes from a value that was already filtered: a bot answer through `XBotThreadSchema` (`WirePhotoUrls`, x-wire.ts:44) or the X API through `photosOf` (`src/features/x/core/x-api-map.ts`). Progress writes the same value back (`src/features/x/core/x-verify-job.ts:47`). The filter gives the same result the second time, and the table is in no Export or Restore. So `z.array(z.string()).readonly()` would read the same. Unsure, because I found no older build that stored unfiltered photos; it may only be a shared definition. `WirePhotoUrls` and `NoPhotoUrls` stay.
+- Needs a step first: none, or let open X checks finish
+
+### Y29-7 `quoted` may be missing in the bot's X thread
+- Kind: unsure
+- What / which older thing it serves: The default `[]` lets a bot answer leave out `post.quoted`, as a bot from before the quote chain (bot-v8, 9b0f384e) did.
+- Places: `src/core/contract/x-wire.ts:125` (`quotedOf(WireQuoted).default([])` in `XBotThreadSchema`)
+- Proof: 80193886 gives the reason: "it defaults to empty, so a Paste, a bot answer or a check stored before it reads as before". Today's skill orders the field always: "Send `"quoted": []` when the post quotes nothing" (`bot/skills/threadsift/SKILL.md:73`). Unsure, because a model writes the answer and may forget the field; without the default the Instance would refuse that answer and the bot would have to correct it. The default at :134 (`XThreadSchema`) is needed: the API description for agents does not name `quoted` (`src/features/paste/http/save-route-text.ts:9`). The `images` defaults are needed too: the skill leaves `images` out for a post without a photo.
+- Needs a step first: update the Grok Bot to today's skill
+
+### Y29-8 State "refused" for a saved Grok Bot address
+- Kind: unsure
+- What / which older thing it serves: `connectionOf` checks the saved webhook address against the address rule again. Only an address saved under a looser rule can fail.
+- Places: `src/features/ai/core/grok-bot-ready.ts:26` and the mappings of `refused` at :38-40 and :46; `src/core/contract/grok-bot-contract.ts:158` (`GROK_BOT_UNREADY`), which also feeds `X_BOT_STATES` (`src/core/contract/x-settings-contract.ts:12`)
+- Proof: The one writer is `saveGrokBot` (`src/features/ai/core/grok-bot-settings.ts:116`), behind `GrokBotInputSchema` with the same rule (`grok-bot-contract.ts:46`), and it stores the normalized form of that address. The table is in no Export or Restore. The send checks the host once more by itself (`src/targets/shared/network-transport.ts:37`). Unsure, because it is a check that refuses a bad address before the key is sent, and the rule also covers https, credentials and query, which the send does not check. The result `refused` of a send (`GROK_BOT_RESULTS`) stays in any case: the network can refuse a name that leads to a private address.
+- Needs a step first: save the Grok Bot address again if Settings shows it as refused
+
+### Y29-9 Token scopes "unreadable"
+- Kind: unsure
+- What / which older thing it serves: The token list has a second form of `scopes`, `{"kind":"unreadable"}`, for a stored list that holds an unknown scope name or is no list.
+- Places: `src/core/contract/access-wire.ts:102` (`TokenSchema` with `TokenScopesSchema`, the only reason it differs from `CreatedTokenSchema` at :104); `src/core/contract/agent-token-contract.ts:11-18`; `src/features/access/core/tokens.ts` (`scopesOf`, `summaryOf`); `web/src/settings/TokenRow.tsx:248`; `web/src/base/access-text.ts:200`; `src/features/access/http/access-contract.ts:204`; `test/token-scopes.test.ts:255`
+- Proof: The one writer stores `JSON.stringify` of scopes that `ScopeListSchema` checked (`createToken`), and tokens are in no Export or Restore, so today's build cannot create such a row; the test writes it with raw SQL. Unsure, because 84605e5b added it so that one damaged row does not break the whole list, and the owner can still revoke that token. That a token with unreadable scopes gets no rights must stay either way.
+- Needs a step first: revoke every token that Settings shows without readable scopes
+
+## Looked old but stays
+- `src/core/schema/guard-tables.ts:8-13`: the numbers 0, 2, 3, 4 skip 1 because 1 is the value of a guard that holds (`src/core/kernel/guards.ts:33`), not because a refusal was removed.
+- `src/core/contract/look-contract.ts:44-53` (`knownLook`): the browser uses it to drop damaged or foreign `localStorage` values (`web/src/look/look-storage.ts:35`, `:92`) and to leave out settings without a choice.
+- `src/core/contract/x-wire.ts:101-103`, `:119` (`z.never().optional()`): they refuse fields that only the X API reader may set; the stored schema they extend allows those fields.
+- `src/core/contract/x-wire.ts:77`, `:86`, `:90` (`authorId`, `leftOut` optional): a thread from the bot has neither, a thread from the X API can have both.
+- `src/core/contract/access-wire.ts:70-73` (two forms of the reset answer): a code from the log has a time limit for the activation, a configured code has none.
+- `src/features/backup/core/restore-state.ts:76-89` (defaults 0 in `countsOf`): a tally is written only when its step ran or found something; a running Restore lacks some.
+- `src/features/ai/core/ai-settings.ts:57` (a saved "recommended" may be saved again without a recommendation): the version check of the CLI can fail after a restart while "recommended" is saved.
+- `src/targets/node/slotted-cli.ts:103`, `:109`: the same case, and a custom choice without a model.
+- `src/features/item/core/search-link.ts:37` (no second search part): a link that the library already holds passes the same writes.
+- `web/src/reader/XPostByline.tsx:52`, `:70`, `:77`: they check author, id and picture address before these become links; a Restore reads zips that no Export wrote.
+- `smoke/document-checks.ts:16-17` (`/index.html` 307, `/share` 303): answers of today's build; `/share` is the share target of the web app manifest.
+- `test/x-withdraw-marks.test.ts:30-42` (`run`, `jobName`, `slice`): current columns of `x_checks`.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/core/kernel/network.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/SettingsSection.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/search-link.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/topic-list-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/paste/batch-run.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/sync-crypto.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/reply-media-only.json: read
+- ~/.cache/threadsift-compat/src/test/token-budget-paths.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/slotted-cli.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-image-objects.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/EmptyState.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/use-highlight-panel.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/gfm-markdown.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/bot-token-api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/look-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/restore-altered-zip.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-thread-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/http/highlight-routes.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/note-state.ts: read
+- ~/.cache/threadsift-compat/src/web/src/bot-setup/BotSetupPage.tsx: read
+- ~/.cache/threadsift-compat/src/test/export-slices.test.ts: read
+- ~/.cache/threadsift-compat/src/test/fetch-replaced-files.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/XPostByline.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/grok-bot-ready.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-wire.ts: read
+- ~/.cache/threadsift-compat/src/smoke/document-checks.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-say-once.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SourceLogo.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/ai-settings.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/access-wire.ts: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-0.svg: read
+- ~/.cache/threadsift-compat/src/test/redirect-private-host.test.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/unread-body.ts: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-marks.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-state.ts: read
+- ~/.cache/threadsift-compat/src/web/src/reader/arrival-cancel.ts: read
+- ~/.cache/threadsift-compat/src/extension/entrypoints/pages.css: read
+- ~/.cache/threadsift-compat/src/design/system/styles/stroke-2.svg: read
+- ~/.cache/threadsift-compat/src/src/core/schema/guard-tables.ts: read
+- ~/.cache/threadsift-compat/src/test/highlights-page.test.ts: read

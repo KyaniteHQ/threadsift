@@ -1,0 +1,141 @@
+# Y05
+
+### Y05-1 Two lists of guard failures that only keep an old enum order
+- Kind: removal
+- What / which older thing it serves: `LEADING_GUARD_FAILURES` and `TRAILING_GUARD_FAILURES` are split so that `redirect-stopped` (and the former `unresolved`) keep their old place in the served `FETCH_RESULTS` enum. One list `GUARD_FAILURES`, spread into `FETCH_FAILURES`, does the same work.
+- Places: `src/core/contract/fetch-results.ts:1-14`
+- Proof: Commit a399794a says it: "two lists only so that `FETCH_FAILURES` keeps `redirect-stopped` and `unresolved` between them: the order of the served `FETCH_RESULTS` enum in the OpenAPI document stays the same". Nothing reads the order: the column `fetch_result` has no CHECK (`migrations/0000_library.sql:45`), and the users take the union type or `z.enum`. Every value itself is still written today and stays.
+- Needs a step first: none
+
+### Y05-2 `highlightLine` description speaks of the removed Grid
+- Kind: removal
+- What / which older thing it serves: The last sentence of `HIGHLIGHT_LINE_DESCRIPTION` ("Grid cards share the title cell height, so a card with no Highlight can have space below its title ...") explains the Grid layout of the earlier web app. It is served in the OpenAPI document.
+- Places: `src/core/contract/item-wire.ts:19` (last sentence only)
+- Proof: The sentence came with bd7db241 (4 December, "List rows and Grid cards"). 5218ebc4 (24 December) says "The Grid, the Layout control and the text covers are gone" and removes the Layout setting. `LOOK_SETTINGS` (`src/core/contract/look-contract.ts`) has no layout, and this is the only "Grid" left in code and docs outside the changelog, the prototype and the migrations. The field itself is read (`web/src/library/ItemRowLines.tsx:67`) and stays.
+- Needs a step first: none
+
+### Y05-3 `revision` description: "or finds its short link failing again"
+- Kind: removal
+- What / which older thing it serves: Half a sentence about Items that stood under an unresolved short link. Such Items no longer exist.
+- Places: `src/core/contract/item-wire.ts:53`, the words "or finds its short link failing again"
+- Proof: 623d12bd: "An Item never stands under a short link any more, so the read note `unresolved` and the code that renamed such an Item are gone." A short link that fails now becomes a Waiting link (`storeUnopened`, `src/features/paste/core/save-link.ts`). `revisionRaisedAt` has one caller, `aliasRaised`, whose one caller is `rememberedFor`, after the link opened. The first half, "A Paste that stores a short link for the Item", is still true and tested (`test/short-link-alias.test.ts:60`).
+- Needs a step first: none
+
+### Y05-4 Optional `revokeTokens` of the key reset
+- Kind: removal
+- What / which older thing it serves: `.optional()`, "Defaults to false" and `?? false` serve a caller that does not know the field. That was the reset request before 15e9d695 added it.
+- Places: `src/features/access/http/access-routes.ts:144-145`; `src/core/contract/access-wire.ts:43-48`; tests that leave it out: `test/owner-key-reset.test.ts:22,50`, `test/passkeys.test.ts:276`
+- Proof: The only caller in the product is `postReset` (`web/src/data/access-api.ts:98-101`), whose parameter is a required boolean. Both forms pass the state of the checkbox (`web/src/access/use-configured-reset.ts:59`, `web/src/access/use-log-reset.ts:82`). The Extension, the bot, the skills, the smoke, the tools and the guides never call this address. It is not part of the agents' API under `/api/v1`. Afterwards the schema refuses a body without the field. That the field was made optional for older callers is inferred; that no caller omits it today is checked.
+- Needs a step first: none
+
+### Y05-5 Optional `dailyBudget` when a token is created
+- Kind: removal
+- What / which older thing it serves: `dailyBudget: DailyBudgetSchema.optional()` and "it defaults to 200" serve a request without the field, the form from before c7e750ab added the budget.
+- Places: `src/features/access/http/access-routes.ts:177-179`; `src/core/contract/access-wire.ts:86`; the description in `src/features/access/http/access-contract.ts:191`. Callers that omit it: `test/bot-script-world.ts:39,71`, `test/agent-token.ts`, `test/ai-task-read-http.ts:21`, `test/x-intake-answer.test.ts:23`
+- Proof: The web app is the only product caller, and it always sends a number or null (`createToken`, `web/src/data/access-api.ts:141-147`; `web/src/settings/use-token-create.ts:68`). The route needs the owner's session, so no agent calls it. Keep `DEFAULT_TOKEN_BUDGET`: the form shows it (`web/src/settings/BudgetField.tsx:18`), and `createBotToken` relies on the default inside `createToken` (`src/features/access/core/tokens.ts:75`), because it passes no budget. Only the wire field becomes required.
+- Needs a step first: none
+
+### Y05-6 A new Daily copy at once after an update (`copy_layout` as a hash)
+- Kind: removal, my choice
+- What / which older thing it serves: `copy_layout` holds a hash of the newest migration, the Export format and the columns. It makes the copy of another build not count, so a later build starts a new one at once.
+- Places: `test/daily-copy.test.ts:85` (title), `:97-99` ("of the build before"); `src/features/backup/core/daily-copy-rules.ts:16-18,35`; `src/features/backup/core/daily-copy.ts:75`; `buildLayout` in `src/features/backup/core/export-format.ts:137`; column in `src/core/schema/export-tables.ts:44`; `test/daily-copy-races.test.ts:187-203`; `docs/architecture/export-backup-and-restore.md:26`; "and after an update that changes the database" in `web/src/settings/daily-copy-text.ts:14`
+- Proof: Within one build the hash is a constant, so the comparison can only fail for a row of another build. One current use remains: the start of a Restore empties the field (`copiesNoLongerCurrent`, `src/core/export-runs/export-state.ts:112`), and `dueCondition`, `runWithCopyCheck` and `daily-copy-status.ts:44` must then not count the older copies. That needs a mark with two values, not a hash.
+- What he loses: after an update with a migration the newest copy in the bucket cannot be restored by the new build for up to a day, until the next copy.
+- Needs a step first: none for the code. The column changes with the one baseline; existing rows need the new mark.
+
+### Y05-7 The Daily copy checks that the database is of this build
+- Kind: removal
+- What / which older thing it serves: `DATABASE_IS_OF_THIS_BUILD` and `NEWEST_MIGRATION` stop an older process from copying a database that a newer build has already migrated. That is deploy overlap.
+- Places: `test/daily-copy.test.ts:36-46` (test of `NEWEST_MIGRATION`) and its import `:9`; `src/features/backup/core/daily-copy-rules.ts:4,12,14`; `src/features/backup/core/daily-copy.ts:73`; `src/features/backup/core/copy-upload.ts:48`; `test/daily-copy-races.test.ts:205`
+- Proof: With one build, the newest row of `d1_migrations` always equals the newest journal entry, so the condition is always true. `NEWEST_MIGRATION` has no other use than this and the hash of Y05-6. Restore does not use it: it compares the zip with `NEWEST_APPLIED` from the database.
+- What would fail in those minutes: on Cloudflare the old Worker could store a copy of the migrated database with the old column list and count it as good. Instead the owner lets no copy run during an update, or deletes that one copy afterwards.
+- Needs a step first: none
+
+### Y05-8 Bot state `ahead`
+- Kind: removal, my choice
+- What / which older thing it serves: The state says that the installed bot is newer than the release this Instance expects. That happens only when the bot runs beside an older Instance build, for example after a rollback of the Instance.
+- Places: `test/bot-install.test.ts:35,42,57` and `:80-86` (the comparison as numbers matters only for `ahead` against `waits`); `src/core/contract/bot-install-contract.ts:56`; `src/features/ai/core/bot-install.ts:40-42`; `stateAhead` and `case "ahead"` in `web/src/settings/bot-update-text.ts:20,44`
+- Proof: The bot installs the release that the Instance names (`EXPECTED_BOT_RELEASE`), so a bot that is newer than its Instance comes from another build of the Instance or from a template published for a newer one. `waits`, `skill-waits` and `refused` belong to the normal update of the bot and stay. `releaseNumber` stays too, because `src/features/ai/core/bot-release-wake.ts:48` uses it to wake an older bot.
+- What he loses: after a rollback of the Instance, Settings would say "older release" (`waits`) about a newer bot, unless the text becomes neutral.
+- Needs a step first: none
+
+### Y05-9 Card notices `x-unreadable` and `x-kept`
+- Kind: unsure
+- What / which older thing it serves: The paste card has two notices for an X Item with `fetch` `unreadable` and no `xNote`. Today only a stored X check that cannot be parsed gives that pair.
+- Places: `web/src/paste/paste-card.ts:106-108`; `web/src/base/x-text.ts:47,67-68`; source: `WithdrawnNote = ... | null` in `src/features/x/core/x-verify-store.ts`, the default `note = null` in `src/features/x/core/x-verify-publish.ts:25`, used at `:35` and in `src/features/x/core/x-verify-job.ts:62`; `kind: "unreadable"` in `src/core/x-verifications/x-verification-read.ts:27,48`
+- Proof: Every other write of `unreadable` to an X Item carries a note: `NOT_REPEATED` and `api-answer-unreadable` (`src/features/x/core/x-api-answer.ts:87,99`), `stopped ?? "x-fewer-replies"` (`x-api-publish.ts:47`), and `x-answer-refused`, `x-fewer-replies`, `x-unconfirmed` (`x-verify-publish.ts:74-118`). Plug-ins and supplied pages are refused for X addresses (`pageHostRefusal`, `fetch-read.ts:15`). Two calls of `withdrawn` without a note remain, both for a row of `x_verifications` that does not match today's schema, which today's build does not write.
+- Open question: a damaged row reaches it as well, and refusing damaged data stays. If the check stays, one of the existing notes could be given there, and both notices and the null note go.
+- Needs a step first: let waiting X checks finish before the update, if the "unreadable" branch goes too
+
+### Y05-10 Names lose code points that no Unicode version has assigned yet
+- Kind: unsure
+- What / which older thing it serves: `\p{Cn}` in `DROPPED_FROM_NAME` and its test guard against "a later Unicode release" that could give a stored name another key. It serves a later runtime, not an older build.
+- Places: `test/name-identity.test.ts:14,53-58`; `src/core/contract/digest-text.ts:26` (only `\p{Cn}`; `Default_Ignorable_Code_Point` drops characters nobody sees and stays)
+- Proof: The title of the test gives the reason. Within one runtime `catalogKey` gives the same name the same key every time.
+- Open question: the two install targets, and the browser, can have different Unicode versions today. Restore compares `catalogKey(name)` with the stored key (`src/features/backup/core/restore-rules.ts:49`), so an Export from one target could be refused on the other. I did not compare the versions. If that case counts, the code stays and only the test title should name it.
+- Needs a step first: none
+
+### Y05-11 Lint message: "a newer build"
+- Kind: removal
+- What / which older thing it serves: The message of `listed-file-deletes` names a file that "a newer build" put there as one of its three reasons.
+- Places: `tools/checks/lint/listed-file-deletes.ts`, message `listed`, the words "a newer build"; the rule is tested in `test/guard-lint.test.ts:47-99`
+- Proof: Files of a newer build beside this one are deploy overlap or a rollback. The other two reasons, a Restore and a later write that puts a file under a listed name, are races of today's build and carry the rule alone. So the rule and its tests stay, and only the three words go.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/fetch-results.ts:24` `refreshedOf` with a null result: a held Item whose first read has not ended has no `fetch`.
+- `src/features/item/core/cover-sources.ts:16-22` `QUOTES_NOT_SAVED_START`: today's X reader writes that line without a quoted row when no quote fits or X refused it (`x-joined-post.ts:107,207`).
+- `src/core/contract/item-wire.ts:72-73` `description`, `excerpt`: `coverTextOf` draws the words of a card without a picture from them (`web/src/frame/ItemArt.tsx:60`).
+- `src/features/paste/core/short-link-aliases.ts:27` `aliasRaised`: a Paste of a short link to a held Item changes its revision, so a guarded delete judged before it is refused (`guarded-delete.ts:65`); the reason is inferred from that check.
+- `design/system/settings.ts:30-51` per-row defaults in `parseStored`: `cacheChoices` stores only the picked values, so a partial object is today's form; the check of the ids refuses damaged storage.
+- `web/src/data/access-api.ts:82` `noContentAnswer` on a 200: a proxy in front of the Instance can answer a sign-in with its own page.
+- `web/src/data/access-api.ts:69` `"activateWithinMs" in body`: a reset code from the log has the limit, a configured one has not.
+- `web/src/data/access-api.ts:124-132,171` accepted 401 and 404: a repeated sign-out or revoke whose first answer was lost, or a session that ended elsewhere.
+- `src/core/contract/access-contract.ts:34-50` refusal codes: each one is sent by today's server.
+- `src/core/contract/access-contract.ts:54-66` `threadsift-database`, `library-changed`, `too-late`, `too-early`: a tab of the same build across a Restore, and a late delete.
+- `src/features/item-note/core/plan-source.ts:100` null Key points: the left join of an Item without a Digest.
+- `web/src/paste/paste-card.ts:110` `title-kept`: a refresh of a held Item that fails today.
+- `test/bot-install.test.ts:54-56` `waits`, `skill-waits`, `refused`: the normal update of the bot.
+- `test/bot-install.test.ts:88` report from a replaced token: the owner makes a new bot token today.
+- `test/x-paid-read-once.test.ts`: lost answers, crashes and the change of the UTC day, all of today's build.
+- `test/guard-lint.test.ts:10-45` `no-item-insert`, `bound-encryption`: rules for today's budget guard and sealed form.
+- `web/public/manifest.webmanifest:2` `id`: the identity of the installed app, no alias of an older address.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/test/post-text-file.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/look/StyleGroup.tsx
+- read: ~/.cache/threadsift-compat/src/test/bot-script-world.ts
+- read: ~/.cache/threadsift-compat/src/test/name-identity.test.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/item-wire.ts
+- read: ~/.cache/threadsift-compat/src/test/reddit-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/test/daily-copy.test.ts
+- read: ~/.cache/threadsift-compat/src/design/system/styles/stroke-3.svg
+- read: ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DESIGN-IT-TWICE.md
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/replaced-content.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/access-contract.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/paste-card.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item-note/core/plan-source.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/core/cover-sources.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/file-references.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/fetch-results.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/test/guard-lint.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/data/access-api.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/pictures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/PanelHead.tsx
+- read: ~/.cache/threadsift-compat/src/web/public/manifest.webmanifest
+- read: ~/.cache/threadsift-compat/src/test/saved-credentials.ts
+- read: ~/.cache/threadsift-compat/src/test/restore-changes.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/frame/FilterRow.tsx
+- read: ~/.cache/threadsift-compat/src/.claude/skills/codebase-design/DEEPENING.md
+- read: ~/.cache/threadsift-compat/src/web/src/base/css-length.ts
+- read: ~/.cache/threadsift-compat/src/test/x-paid-read-once.test.ts
+- read: ~/.cache/threadsift-compat/src/design/system/settings.ts
+- read: ~/.cache/threadsift-compat/src/test/bot-install.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/ui-notes/serve.ts
+- read: ~/.cache/threadsift-compat/src/web/src/base/pages.ts
+- read: ~/.cache/threadsift-compat/src/test/digest-withdrawn-wait.test.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/http/tidying-routes.ts
+- read: ~/.cache/threadsift-compat/src/src/features/catalog/core/filing.ts
+- read: ~/.cache/threadsift-compat/src/src/features/access/http/access-routes.ts
+- read: ~/.cache/threadsift-compat/src/src/core/jobs/job-waiting.ts

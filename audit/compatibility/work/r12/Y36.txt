@@ -1,0 +1,95 @@
+# Y36
+
+### Y36-1 The named import cursor of a batch
+- Kind: removal
+- What / which older thing it serves: a caller stores a text of its own under a name (`import` in `POST /api/v1/items/batch`) and reads it at `GET /api/imports/{name}`. It served the removed Import page of the web app and the older bot, which stored `x-bookmarks` and `x-bookmarks-all` this way.
+- Places: in the share the whole file `src/features/paste/core/import-cursor.ts:11-67` (`importRead`, `readImport`, `cursorWrite`, `saveImport`). Around it: `src/core/contract/import-contract.ts:5-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with its refusal of the reserved name, `StoredCursorSchema`, both import schemas, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,21,33` (`import`, `field: "import"`, the `import` of the answer); `src/features/paste/core/batch-paste.ts:39,266,284-288,295`; `src/features/paste/http/batch-routes.ts:41,62,92`; `src/features/paste/http/import-route.ts`; table `imports` (`src/core/schema/import-tables.ts:7`, `src/features/backup/core/backup-tables.ts:151`, `migrations/0000_library.sql:289,1163-1172`, `tools/checks/writes/derived-rows.ts:206`); "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`. Tests: `test/batch.test.ts`, `restoring.test.ts`, `token-budget.test.ts`, `token-scopes.test.ts`, `waiting-links.test.ts`, `restore-limits.test.ts`, `restore-row-rules.test.ts:85`, `table-rows.ts:137`, `served-reads.test.ts:28`, `openapi.test.ts:199`.
+- Proof: nothing of today's build sends `import` or reads a named cursor.
+  - Web: `web/src/paste/batch-api.ts:23` sends `batchOf(links)` and reads only `results` (line 30). Commit 623d12bd removed the last web use and says "The web app sends no cursor any more ... The cursor stays for the Grok Bot."
+  - Bot: that reason no longer holds. `bot/scripts/threadsift.sh:237` sends only `links`. `bookmarks-cursor` and `bookmarks-finish` (lines 35-36) use `/api/imports/x-bookmarks-marker`, which has its own route and table (`bookmark-window-route.ts`, `bookmark_window`). The bot script before commit a6bbff8a still set `body["import"]`.
+  - Extension, `smoke/`, `tools/` and `skills/threadsift-api/SKILL.md:52`: no use found.
+  - The one remaining trace is the description of the batch route, which offers the field to any agent. But `/api/v1/openapi.json` describes only addresses under `/api/v1/` (`served-document.ts:87-89`), so the read address that a guarded write needs (`previousUpdatedAt`) is not in it.
+- Keep: the bookmark window (route, table, `BOOKMARK_*`, `BookmarkWindow*`) and `BATCH_LINKS_MAX`. `BOOKMARK_IMPORT` stays as the address that today's bot calls; only the refusal of it as an import name goes.
+- Needs a step first: install the current bot release. Check that no script or agent of the owner's own sends `import`, because the API description offers it. Dropping the table changes the schema, so it belongs in the one baseline, with the stored rows left behind.
+
+### Y36-2 The unguarded write of the named cursor
+- Kind: removal (part of Y36-1; matters only if Y36-1 is kept)
+- What / which older thing it serves: `{name, cursor}` without `previous` overwrites any stored cursor. That is the form the older bot sent.
+- Places: `src/features/paste/core/import-cursor.ts:30-33` (the `onConflictDoUpdate` branch), `:62` (`if (previous === undefined) return { cursor }`); `src/core/contract/import-contract.ts:35` (`.optional()` on `previous: z.null()`); the sentence on `{name, cursor}` in `src/features/paste/http/batch-routes.ts:41`.
+- Proof: the script before a6bbff8a built `body["import"] = {"name": extra, "cursor": ids[0]}`. Today no client of the repository sends either form (see Y36-1); only tests do.
+- Needs a step first: as Y36-1.
+
+### Y36-3 `spellingOf` normalises the stored address again
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` on the right side of the comparison lets an Item whose stored address has an older spelling still match its original address.
+- Places: `src/core/contract/link-place.ts:14`. Keep the comparison itself, as `parseLink(originalUrl).normalizedUrl === normalizedUrl`.
+- Proof: commit 72853412 changed the plain comparison to this one, in the change that says "Keep stored keys and aliases intact" for "older spellings". Today's `parseLink` returns its own results unchanged: 38,640 generated links (X, GitHub, YouTube, Reddit, short and plain hosts, with tracking queries) gave no difference on a second pass, and 657457de records the same for 300,000 links at that time. New Items get their address from `parseLink` or from an address already stored (`storedLink`, see Y36-4). The comparison with `originalUrl` stays: a post saved through t.co has another original address (commit 280553ba).
+- Needs a step first: bring every stored `items.normalized_url` to the form that `parseLink` gives today, and merge Items that then share one address. Otherwise such an Item shows and fetches its stored address instead of the pasted one.
+
+### Y36-4 Finding an Item under an older spelling of its address (outside the share, same chain as Y36-3)
+- Kind: removal
+- What / which older thing it serves: when no Item has today's address, the lookup searches for Items stored under earlier spellings of YouTube addresses.
+- Places: `src/core/kernel/link-naming.ts:20-102` (`storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`) and `addresses` of `Naming`; `src/core/contract/share-addresses.ts:63` (`storedAddressPaths`); callers `save-link.ts:98,242`, `page-save.ts:68`, `agent-token-budget.ts:164`; tests `test/kernel-reads.test.ts:239-260`, `test/item-list-order.test.ts:124`. After it, the callers need only the exact address from `parseLink`.
+- Proof: commit 72853412 says: "When only older spellings exist, reuse the lowest matching Item id". `storedAddressPaths` adds paths such as `m.youtube.com/watch`, which today's `parseLink` never returns for a video (`youtubeAddress` writes `youtube.com/watch?v=`). I read this code only as far as the chain needed; whoever has these files should confirm the callers.
+- Needs a step first: as Y36-3.
+
+### Y36-5 `URL.canParse(originalUrl)` in `spellingOf`
+- Kind: unsure
+- What / which older thing it serves: a fallback to the normalised address when the stored original address is no address. It came with the step that renamed stored Items (commits ba5ef770 and 657457de); that step is gone.
+- Places: `src/core/contract/link-place.ts:13`
+- Proof: every save of today stores a parsed address (`itemAddressFor` in `item-insert.ts:31` calls `new URL`). The one other source is an edited Export: Restore has no check on the form of `original_url` (`ITEM_CELLS` in `restore-item-cells.ts:13` does not name it). The guard does not make such a row work, because `communityOf` calls `new URL(originalUrl)` without one for Reddit, and the Item answer requires an HTTP address (`item-wire.ts:28`). But the X check and the bot's answer call `spellingOf` on their own, so there the guard still prevents a throw.
+- Needs a step first: none; if it goes, let Restore refuse an `original_url` that is no HTTP address.
+
+## Looked old but stays
+- `web/src/settings/ai-text.ts:15` "older items that have text but no digest": older Items are a feature; every key of `AI_TEXT` has a reader or is a refusal reason of today (`ai-contract.ts`).
+- `web/src/settings/ai-text.ts:52` `recommendationFallback`: an installed CLI that lacks the recommended model is a current state of a container.
+- `src/features/backup/core/backup-item-table.ts:32` `optional: OPEN_WORK_FIELDS`: written only for an Item with open work, not for an older Export.
+- `src/features/backup/core/restore-files.ts:91` `parseFileKey(key) === null`: handles a file name from an edited Export.
+- `src/core/contract/link-place.ts:31-35` community from the address: an Item has no `community` before its first Fetch.
+- `src/core/contract/body-text.ts:15-20` both UTF-8 fallbacks: pages without a charset, or with an unknown one, exist today.
+- `src/core/kernel/sql-expressions.ts:7` `longAgo` with a time in the future: covers a clock that was set back.
+- `src/core/ai-tasks/ai-task-text.ts:28` clearing `result` of an ended task: removes words of a reply that X reports gone.
+- `extension/lib/save-state-facts.ts`: every state is produced by today's `save.ts`, `save-request.ts`, `refusal.ts` or `instance-call.ts`.
+- `web/src/access/door.css`: every class has a user; `.door .field .btn-quiet` is the button inside `OwnerKeyField`.
+- `test/x-posts.test.ts:201,343`: rows that only an edited Export can hold; they test that a removal finishes and leaves other Items alone.
+- `test/paged-reads.test.ts:50` status `'lost'`: no version of `HIGHLIGHT_STATUSES` that I found had it; a free test value, not an old one.
+- `test-worker/migrate.test.ts`: tests the migration runner, which stays, and also holds with one baseline.
+- `SOURCE_CODE_REVIEW.md`: describes today's build for the add-on reviewer.
+
+## Files
+- ~/.cache/threadsift-compat/src/web/src/app/use-search-key.ts: read
+- ~/.cache/threadsift-compat/src/test/kept-globals.ts: read
+- ~/.cache/threadsift-compat/src/test/x-intake-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/test/reader-thread-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/door.css: read
+- ~/.cache/threadsift-compat/src/SOURCE_CODE_REVIEW.md: read
+- ~/.cache/threadsift-compat/src/src/core/contract/body-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ItemRowLines.tsx: read
+- ~/.cache/threadsift-compat/src/extension/lib/save-state-facts.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/sql-expressions.ts: read
+- ~/.cache/threadsift-compat/src/web/src/app/use-revealed.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/import-cursor.ts: read
+- ~/.cache/threadsift-compat/src/test/instance.ts: read
+- ~/.cache/threadsift-compat/src/web/src/base/use-escape-dismissal.ts: read
+- ~/.cache/threadsift-compat/src/src/features/source/core/source-reader.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListBody.tsx: read
+- ~/.cache/threadsift-compat/src/test/restore-run.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/store/api.ts: read
+- ~/.cache/threadsift-compat/src/src/core/ai-tasks/ai-task-text.ts: read
+- ~/.cache/threadsift-compat/src/web/src/library/ListTools.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-posts.test.ts: read
+- ~/.cache/threadsift-compat/src/src/http/derived-refusals.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/SignOut.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/look/look.ts: read
+- ~/.cache/threadsift-compat/src/test/paged-reads.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/ai-text.ts: read
+- ~/.cache/threadsift-compat/src/test-worker/migrate.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/OwnerKeyReveal.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/reader/Highlights.tsx: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/restore-files.ts: read
+- ~/.cache/threadsift-compat/src/smoke/live.spec.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/link-place.ts: read
+- ~/.cache/threadsift-compat/src/src/features/backup/core/backup-item-table.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/note-contract.ts: read
+- ~/.cache/threadsift-compat/src/src/core/compose/delete-item.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/LookChoices.tsx: read

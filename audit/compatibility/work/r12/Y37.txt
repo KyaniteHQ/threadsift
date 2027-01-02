@@ -1,0 +1,137 @@
+# Finder r12, share Y37
+
+### Y37-1 `items.reading_progress` and its two CHECKs
+- Kind: removal
+- What / which older thing it serves: The reading position that builds before #1440 stored. Migration 0002 turned it into `opened` and set every value to null; the column stays only because a table CHECK names it and `items` was not to be rebuilt.
+- Places: `src/core/schema/item-tables.ts:19-20` (`READING_PROGRESS_MIN`, `READING_PROGRESS_MAX`), `:30-33` (`readingProgressColumn`), `:54` (`readingProgress`), `:64-67` (`items_read_at_end_check`). What keeps it alive: `src/features/backup/core/backup-item-table.ts:31` (`leftOut`), `src/features/item/core/item-revision-triggers.ts:8` (`READING_COLUMNS`), `tools/checks/writes/derived-rows.ts:320`, `test/restore-row-rules.test.ts:28-29` (`NOT_COMPARED`), `docs/architecture/database-and-search.md:38`, `migrations/0000_library.sql:48,55`, `migrations/0002_one_digest.sql:210-212`.
+- Proof: No code in `src` writes or reads the column; the Export leaves it out. `test/restore-row-rules.test.ts` says "no code writes the column and no Export holds it", and the architecture doc says it "stays, always null". With null, both CHECKs are always true. `opened` (`item-tables.ts:55`) is the live field and stays.
+- Needs a step first: The owner's databases must have run migration 0002 (or the one conversion must carry `reading_progress is not null` over to `opened`) before the baseline without the column.
+
+### Y37-2 CHECKs hidden in custom column types
+- Kind: removal
+- What / which older thing it serves: The migration chain. These CHECKs name their table's columns from inside a column type because the columns were added with `ALTER TABLE ... ADD`, which cannot add a table CHECK.
+- Places: `src/core/schema/item-tables.ts:22-28` (`digestMarkerColumn`), `src/core/schema/export-tables.ts:18-23` (`NO_COPY`, `copyStateColumn`). Same pattern outside the share: `src/core/schema/ai-settings-tables.ts:46`, `src/core/schema/digest-tables.ts:17`, `src/core/schema/job-tables.ts:30`.
+- Proof: `digest_marker` came with `ALTER TABLE items ADD` in the old `0015_supplied_digests_and_digest_marker.sql:19` (`git show d912940c^:migrations/...`), `copy_state` with `migrations/0001_daily_copy.sql:4`. Every other rule in these two files is a normal `check(...)`. The rules themselves are needed and stay; only the custom types go, and the rules become `check("items_digest_marker_check", ...)` and `check("exports_copy_check", ...)`. I did not trace the origin of the three types outside the share.
+- Needs a step first: Only possible together with the new single baseline, because it changes the stored table SQL.
+
+### Y37-3 `exports.copy_layout` as a hash of the build
+- Kind: removal, my choice
+- What / which older thing it serves: Recognises a Daily copy that another build made, so that an update that changes the layout makes a new copy at once.
+- Places: `src/core/schema/export-tables.ts:44` and the `copy_layout` part of the CHECK at `:22`; `src/features/backup/core/daily-copy-rules.ts:16-18` (`currentLayout`), `:35`; `src/features/backup/core/daily-copy.ts:73-80`; `src/core/export-runs/export-state.ts:75`; `docs/architecture/export-backup-and-restore.md:26`; `test/daily-copy.test.ts:97` ('of the build before'), `test/daily-copy-races.test.ts:193` ('of the next build').
+- Proof: One build always computes the same hash, so the comparison can only differ for a copy of another build. A current behaviour needs one bit of the column: the start of a Restore empties it (`copiesNoLongerCurrent`, `export-state.ts:112-117`), which hides copies of the replaced library (`daily-copy-status.ts:44`), makes a new copy due and ends one that is running (`export-job.ts:96`). Keep that as a plain "of this library" mark.
+- He loses: after an update with a new layout, the next copy comes up to a day later; until then the bucket holds only copies that the new build cannot restore.
+- Needs a step first: none
+
+### Y37-4 Rollback half of the migration comparison
+- Kind: removal, my choice
+- What / which older thing it serves: Checks a hand-written SQL file that turns the schema back for an older build.
+- Places: `tools/checks/migration-compare.ts:16` (`SequenceSchema`), `:66-77` (`sequencesOf`), `:171-212` (`sameText`, `runInTransaction`, `rolledBack`); `tools/checks/migration-dry-run.ts:17,20,76,88,104` (`--rollback`); `docs/architecture/ci-releases-and-rollback.md:73,192`.
+- Proof: `rolledBack` has one caller, the `--rollback` option, and `sequencesOf`, `sameText` and `runInTransaction` are used only by `rolledBack`. Its only use is to go back to a build from before a migration.
+- He loses: the check of a rollback file. Going back then means putting back the copy of the database made before the update (`ci-releases-and-rollback.md:190`).
+- Needs a step first: none
+
+### Y37-5 Dry run of a migration
+- Kind: removal, my choice
+- What / which older thing it serves: Shows what the pending migrations would do to a database that an older build made.
+- Places: `tools/checks/migration-compare.ts` (the rest of the file, `migrationLines` at `:158`), `tools/checks/migration-dry-run.ts`, `docs/architecture/ci-releases-and-rollback.md:71-77`.
+- Proof: A developer runs it by hand; `git grep migration-dry-run` finds only the tool itself and the doc, no workflow, script or test. With one baseline no database has a pending migration, and `--seed` (all files but the last) has nothing to build from.
+- He loses: a preview for every later migration, and for the one conversion of his own databases.
+- Needs a step first: Keep it until his databases are converted to the single baseline.
+
+### Y37-6 A stored Look value that this build does not know
+- Kind: removal
+- What / which older thing it serves: Reads a Style or other option of an earlier build (for example a removed Style) as the default.
+- Places: `src/core/contract/look-contract.ts:55-63` (`storedLook`, the `parsed.success ? ... : LOOK_SETTINGS[key].default` branch), reached from `src/features/access/http/look-routes.ts:22,31` through `src/features/access/core/instance-look.ts:12`.
+- Proof: Both routes that write `instance_look` take only the strict `LookValuesSchema`, and a Restore does not touch the table, so today's build stores only known values. The commit that added the table (2c719f20, #940) documents it as "An obsolete option reads as the default". Skipping an absent row (`stored === undefined`) is current and stays. After the removal the answer schema and the browser's strict parse reject an unknown value.
+- Needs a step first: In each Instance, choose Theme, Style, Images and Width once, or delete `instance_look` rows whose value is not in `LOOK_SETTINGS`. Otherwise the browser refuses the whole Look answer.
+
+### Y37-7 `knownLook` behind the strict body schema
+- Kind: removal
+- What / which older thing it serves: Filters unknown settings and options out of a request body that was already checked.
+- Places: `src/features/access/http/look-routes.ts:4,31,41` (`knownLook(c.req.valid("json"))`).
+- Proof: `LookValuesSchema` is `z.strictObject(...).partial()` over the same enums, so an unknown key or value is a 400 before the handler runs (`test/look-routes.test.ts`, "refuses a Style and a setting that this release does not have"). `knownLook` can drop nothing at run time. The function itself stays for the browser's `localStorage`.
+- Needs a step first: none. It may still serve the compiler: it turns zod's `T | undefined` into the optional keys of `LookValues`, so the schema's type may need a small change.
+
+### Y37-8 `POST /api/settings/look/initialize`
+- Kind: unsure
+- What / which older thing it serves: Lets a browser fill settings that the Instance has no row for. #940 added it when the Look moved from the browser to the Instance; its deploy note says "a signed-in browser can supply choices for missing rows".
+- Places: `src/features/access/http/look-routes.ts:24-33`, `web/src/look/look-api.ts:21-26` (`initializeLook`), `src/features/access/core/instance-look.ts:23-31`, `web/src/look/look-queue.ts:43-49,193-204`, `test/look-routes.test.ts` ("takes from a browser that opens it for the first time ...").
+- Proof: In the normal flow a pick is stored as a waiting choice and sent with PATCH, also after a reload (`sendWaiting`), so a cached value without a row comes from the builds before #940. Two current paths also reach it: a pick by a demo visitor, which goes only to the cache (`use-settings.ts` `commit`, no queue without an owner session), followed by an owner sign-in in that browser; and a waiting choice that `localStorage` refused while the cache write succeeded. Without the route that browser still shows its cached value, because `firstRead` adopts only stored rows; other browsers would not get it until the next pick.
+- Needs a step first: Open each Instance once in the browser whose Look should win, or pick the Look again.
+
+### Y37-9 Parameter `rule` of `selectItems`
+- Kind: removal
+- What / which older thing it serves: A caller that wanted the stored instead of the current Digest. No such caller is left.
+- Places: `src/features/item/core/item-selection.ts:9` (import of `DigestRule`), `:58` (`rule: DigestRule = "current"`), `:70` (`digestOn(rule)`).
+- Proof: The three calls (`item-selection.ts:75`, `detail-reads.ts:16`, `search-rank.ts:60`) pass two arguments, so `rule` is always "current". Added in 654bde46 (#1039). `digestOn("stored")` and `DigestRule` have other live users and stay.
+- Needs a step first: none
+
+### Y37-10 Addresses of the removed Topic pages in the address test
+- Kind: removal
+- What / which older thing it serves: `/topics` and `/topics/web%2Edev` were the Index and the Topic pages, removed in ccddf067 (#1436).
+- Places: `test/address.test.ts:43-44`
+- Proof: That commit moved the Topic address from the accepted to the refused list and added `/topics` there. No page or rule of today's web app knows `/topics` (only the API has `/api/topics`), so both are unknown paths, which `"/unknown"` in `:45` covers.
+- Needs a step first: none
+
+### Y37-11 Highlight status "ambiguous" next to "gone"
+- Kind: unsure
+- What / which older thing it serves: Two stored reasons for a lost place that nobody tells apart today.
+- Places: `src/core/contract/highlight-contract.ts:11` (`HIGHLIGHT_STATUSES`), `src/core/contract/highlight-anchor.ts:18,89`, `src/core/schema/highlight-tables.ts:20`, `test/restore-row-rules.test.ts:60`.
+- Proof: The API answers `unattached` for both (`src/features/item/core/highlights.ts:66`), the Note file asks only for `attached` (`item-files.ts:86`), and the counts do too. The one reader of "gone" is `placeWithdrawn` (`highlight-places.ts:39`), which also needs an empty prefix and suffix and `hint > 0`. I could not rule out that an ambiguous Highlight has the same empty context, and I found no older build that showed the two differently, so this may be plain surplus and not compatibility.
+- Needs a step first: If merged, rewrite the stored rows with `ambiguous` in the one conversion.
+
+## Looked old but stays
+- `src/core/schema/item-tables.ts:72` `items_id_source`: target of the composite foreign keys of the thread tables (`docs/architecture/database-and-search.md:64`).
+- `src/core/schema/export-tables.ts:52` `exports_state`: the clean-up of Exports and the retired runs look up by state.
+- `src/core/schema/export-tables.ts:32-38` defaults: `openedRun` inserts without these fields.
+- `src/core/schema/item-tables.ts:59` `added_by_token`: the Daily budget counts with it.
+- `src/core/schema/tidying-tables.ts:34-35` nullable `digest_id` and `title`: an Item without a Digest, and an Item whose title the run did not change.
+- `src/core/contract/article-embed-links.ts:7,29` `/v/`, `/embed/` and `platform.twitter.com/embed/Tweet.html`: forms that web pages still hold.
+- `src/features/x/core/x-check-lookup.ts:28` `resource_id ?? value`: varied input from X.
+- `src/targets/node/cli-capture.ts` `keep`: the Codex executor sets it per call.
+- `test/address.test.ts:40-41` `/?refreshed=4`, `/?saved=4`: addresses that the share route makes today.
+- `test/served-routes.test.ts:87,110` OpenAPI 3.0 keywords: refuses wrong output of today's document.
+- `PRODUCT.md:3` `impeccable:product-schema 1`: marker of an outside design tool that the repository uses.
+- `PRODUCT.md:36` "context stub": a current term of `GLOSSARY.md`.
+
+## Files
+- ~/.cache/threadsift-compat/src/src/features/access/http/look-routes.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/export-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/settings/AiProviderFields.tsx: read
+- ~/.cache/threadsift-compat/src/test/typing.ts: read
+- ~/.cache/threadsift-compat/src/src/features/item/core/item-selection.ts: read
+- ~/.cache/threadsift-compat/src/src/core/kernel/job-queue.ts: read
+- ~/.cache/threadsift-compat/src/src/features/paste/core/paste-refusal.ts: read
+- ~/.cache/threadsift-compat/src/test/x-picture-fixtures.ts: read
+- ~/.cache/threadsift-compat/src/src/features/ai/core/callback-credential.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/use-settings-action.ts: read
+- ~/.cache/threadsift-compat/src/test/short-link-hops.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/highlights/HighlightsMain.tsx: read
+- ~/.cache/threadsift-compat/src/test/page-paste.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/access/core/sessions.ts: read
+- ~/.cache/threadsift-compat/src/tools/checks/migration-compare.ts: read
+- ~/.cache/threadsift-compat/src/web/src/access/LoginScreen.tsx: read
+- ~/.cache/threadsift-compat/src/test/x-withdraw-restore.test.ts: read
+- ~/.cache/threadsift-compat/src/test/node-network-encoding.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-short-link-refetch.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/tidying-tables.ts: read
+- ~/.cache/threadsift-compat/src/tools/sample-instance/fake-claude.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/x-settings-contract.ts: read
+- ~/.cache/threadsift-compat/src/web/src/look/look-api.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard-cases/resolved-elsewhere.case.ts: read
+- ~/.cache/threadsift-compat/src/src/targets/node/cli-capture.ts: read
+- ~/.cache/threadsift-compat/src/test/x-thread-refusals.test.ts: read
+- ~/.cache/threadsift-compat/src/src/features/x/core/x-check-lookup.ts: read
+- ~/.cache/threadsift-compat/src/PRODUCT.md: read
+- ~/.cache/threadsift-compat/src/test/address.test.ts: read
+- ~/.cache/threadsift-compat/src/test/network-guard.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/schema/item-tables.ts: read
+- ~/.cache/threadsift-compat/src/web/src/frame/Unreachable.tsx: read
+- ~/.cache/threadsift-compat/src/web/src/settings/use-x-token-form.ts: read
+- ~/.cache/threadsift-compat/src/test/item-saved-rules.test.ts: read
+- ~/.cache/threadsift-compat/src/src/core/contract/highlight-contract.ts: read
+- ~/.cache/threadsift-compat/src/test/served-routes.test.ts: read
+- ~/.cache/threadsift-compat/src/web/src/kit/SwapText.tsx: read
+- ~/.cache/threadsift-compat/src/src/core/contract/article-embed-links.ts: read
+- ~/.cache/threadsift-compat/src/test/highlight-anchor.test.ts: read
+- ~/.cache/threadsift-compat/src/test/x-oembed/link-and-hashtags.json: read

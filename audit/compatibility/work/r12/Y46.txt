@@ -1,0 +1,107 @@
+# Y46
+
+### Y46-1 Named import cursors (`GET /api/imports/{name}`, `import` of a batch, table `imports`)
+- Kind: removal
+- What / which older thing it serves: A caller could store a cursor under a free name with a batch and read it back. Its clients were the web Import page (gone since 623d12bd) and the Threadsift bot before its bookmark window (a6bbff8a, "bot-v15" single-id cursor).
+- Places: `src/features/paste/http/import-route.ts:11-40` (whole file), `src/http/routes.ts:31,59`; `src/features/paste/core/import-cursor.ts:12-68`; `src/features/paste/core/batch-paste.ts:39,284-288`; `src/core/contract/import-contract.ts:5-7,11-38,64,68-72` (`IMPORT_NAME_MAX`, `IMPORT_CURSOR_MAX`, `ImportNameSchema` with its reserved name, `GuardedImportSchema`, `UnguardedImportSchema`, `StoredCursorSchema`, `ImportStateSchema`); `src/core/contract/batch-wire.ts:17,21,33`; `src/features/paste/http/batch-routes.ts:41,71,92` and the cursor words in its 429, 400 and 503 texts; `src/core/schema/import-tables.ts:7-11`; `src/features/backup/core/backup-tables.ts:151-156`; `tools/checks/table-owners.json:23`; `tools/checks/writes/derived-rows.ts:206`; "the import cursor" in `docs/architecture/export-backup-and-restore.md:44`; tests: `test/batch.test.ts`, `test/restoring.test.ts`, `test/restore-limits.test.ts:100-126`, `test/restore-row-rules.test.ts:85`, `test/table-rows.ts:137`, `test/token-budget.test.ts:76-113`, `test/token-scopes.test.ts:116-183`, `test/waiting-links.test.ts:132,174,187,548`, `test/served-reads.test.ts:28`, `test/openapi.test.ts:199`.
+- Proof: No file in `web/src`, `extension` or `bot` sends `import` or calls `/api/imports/{name}`. The bot builds its batch with `links` only (`bot/scripts/threadsift.sh:237`), reads only `results` (`:709-710`), and keeps its place in the other route, `/api/imports/x-bookmarks-marker` (`:35-36`), which has its own table `bookmark_window`. The message of 623d12bd says "The web app sends no cursor any more ... The cursor stays for the Grok Bot", but the bot had already left it in a6bbff8a. `skills/threadsift-api/SKILL.md` does not name it, and the GET is not under `/api/v1`. What would be lost: a script of the owner's own that stores a cursor through the documented `import` field of `POST /api/v1/items/batch`; none is in the repository.
+- Keep: `BOOKMARK_IMPORT`, `BookmarkWindow*`, `BATCH_LINKS_MAX`, the table `bookmark_window` and `bookmark-window-route.ts`.
+- Needs a step first: update the installed bot to the current release, and check that no script of his own sends `import`. Stored rows of `imports` can be dropped.
+
+### Y46-2 Removing a pasted Reddit text spares Highlights on Reddit comments
+- Kind: removal
+- What / which older thing it serves: `postHighlightsDropped` deletes only Highlights with `comment_id is null`, so that Highlights made on the comments of a Reddit thread survive. Only a build that still read Reddit comments could make those.
+- Places: `src/features/item/core/item-withdrawal.ts:44-46` (`postHighlightsDropped`, the filter `isNull(highlights.commentId)`), its only caller `src/features/item/core/pasted-text.ts:100-101`; the test rows `test/pasted-text.test.ts:256-259` (`'c1', 'a reply', ... 'gone'`, written by SQL because no route can) and the expectation `:270-276` (`["a reply"]` becomes `[]`).
+- Proof: The caller runs only for `source = 'reddit'` (`pasted-text.ts:74`). Today a Reddit Item has no comments: `THREAD_SOURCES` is `["x"]` (`src/core/contract/item-contract.ts:14`), and a Highlight on a comment needs the stored body of that comment (`src/features/item/core/highlights.ts:131,162-166`). So every Highlight today's build makes on a Reddit Item is on its post, and dropping all Highlights of the Item does the same. The old rows come from `migrations/0002_one_digest.sql:149`, which set the Reddit Highlights to `gone` and kept them.
+- Keep: dropping the Highlights when the text is removed, and `commentHighlightsDropped`, which X uses.
+- Needs a step first: delete the Highlights with a `comment_id` on Reddit Items in his library, or accept that removing a pasted text deletes them too.
+
+### Y46-3 `reddit` in the source check of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: The CHECK still allows comments of Reddit threads, which builds before migration 0002 stored.
+- Places: `src/core/schema/thread-tables.ts:63` (`listed(["reddit", "x"])`); `migrations/0000_library.sql:744`; the rows it served are deleted in `migrations/0002_one_digest.sql:153`, which rebuilt `threads` with `source = 'x'` (`:163-171`) but not `thread_comments`; the sentence about it in `docs/architecture/database-and-search.md:38`.
+- Proof: The column's own enum is `THREAD_SOURCES` = `["x"]`, and the sibling table checks exactly that (`thread-tables.ts:33`). No fetcher writes Reddit comments any more. `test/restore-row-rules.test.ts:39-40` compares `reddit` for `threads` but leaves it out for `thread_comments`, which hides the difference. With `listed(THREAD_SOURCES)` the database refuses such a row.
+- Needs a step first: none for the data, because 0002 deleted the rows. The change belongs in the new baseline.
+
+### Y46-4 Column `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The reading position of an older Reader. Migration 0002 emptied the column and left it in the table.
+- Places: `migrations/0002_one_digest.sql:210-213`; `src/core/schema/item-tables.ts:20,30-33,54,64-67` (`READING_PROGRESS_*`, `readingProgressColumn`, `items_read_at_end_check`); `src/features/backup/core/backup-item-table.ts:31`; `src/features/item/core/item-revision-triggers.ts:8`; `test/restore-row-rules.test.ts:30-33` (`NOT_COMPARED`); also named in `test/one-digest-migration.test.ts`, `tools/checks/writes/derived-rows.ts` and `docs/architecture/database-and-search.md:38`, whose sentence says that the column stays only because a rebuild of `items` would cascade. A new baseline rebuilds nothing.
+- Proof: Nothing in `src` reads or writes the column; the test itself says "no code writes the column and no Export holds it". Both checks on it always hold. Only `opened` is a current fact.
+- Needs a step first: none beyond having migration 0002 applied. The change belongs in the new baseline.
+
+### Y46-5 Default `'[]'` of `digests.from_comments`
+- Kind: removal
+- What / which older thing it serves: The default filled the new column for Digests written before migration 0002.
+- Places: `migrations/0002_one_digest.sql:206`; `src/core/schema/digest-tables.ts:36-38` (`.default(sql\`'[]'\`)`); tests that lean on it with a plain insert: `test/digest-placed.test.ts:28`, `test/tidy-opening.test.ts:33`, `test/tidying.test.ts:133`.
+- Proof: The one insert is `digestReplaced` (`src/core/digest-state/digest-stored.ts:145`), and its one caller types the row as `$inferSelect`, so `fromComments` is always given (`src/features/digest/core/digest-writes.ts:16,29`). `key_points` beside it has no default.
+- Needs a step first: none for the data. The change belongs in the new baseline, and the named tests must give the column.
+
+### Y46-6 Migrations 0002 and 0007 in the chain
+- Kind: removal
+- What / which older thing it serves: Both convert a library of an earlier build: 0002 removes Summaries, Reddit threads, Proposals, Topic pages, Log, Vault and old Providers, 0007 renames the token scope `digest` to `change`.
+- Places: `migrations/0002_one_digest.sql` (all), `migrations/0007_agent_change.sql` (all), to be folded into one baseline. Each starts with the preamble for old runs: the Restore guard (`:1`), ending running Exports as `replaced` (`:3`), emptying `library_changes` (`:5`) and closing their jobs (`:7`).
+- Proof: On empty storage every UPDATE, DELETE and INSERT ... SELECT on library rows in both files touches nothing; only the final table shapes and triggers count. `guards_restore` and the Export failure `replaced` stay, because current code uses them (`src/core/kernel/guards.ts:11`, `src/core/export-runs/export-state.ts:63`).
+- Needs a step first: bring each Instance to the last migration of the chain with no unfinished Restore, then move its migration record to the new baseline.
+
+### Y46-7 devenv task `image:build`
+- Kind: unsure
+- What / which older thing it serves: The task was made for the publish job of CI (c9c1ff2c), when the gate ran through Nix.
+- Places: `devenv.nix:175-180`.
+- Proof: The gate runs without Nix since 44c6f1dd and calls `tools/image-build.sh localhost/threadsift:publish` itself (`.github/workflows/gate.yml:293`). No workflow, script, other task or doc names `image:build`. Unsure only because a person can still start it by hand to build an image without the smoke label; `container:build` covers the smoke tests.
+- Needs a step first: none
+
+## Looked old but stays
+- `.github/workflows/gate.yml:283-287,298-312`, looking up the image of this commit: a rerun of the same commit reuses the pushed image.
+- `.github/workflows/gate.yml:230`, migrating before the deploy: part of the normal deploy; `tools/live-deploy.sh` was not in this share.
+- `src/core/schema/thread-tables.ts` `threads.source` with one value: its foreign key to `items(id, source)` keeps threads off Items of other Sources.
+- `migrations/0002_one_digest.sql:93`, default `'en'` of `ai_settings_revision.language`: the seed row is inserted without a language (`migrations/0000_library.sql:1612`), so a fresh database needs it until the baseline names it.
+- `migrations/0008_highlight_note.sql`, default 0 of `note_revision`: `highlight-save.ts:51-53` inserts without it.
+- `src/targets/node/codex-protocol.ts:18,22,36-40`, optional and nullable fields: output of the Codex CLI, an outside program whose version the owner updates separately.
+- `src/features/x/core/x-check-step.ts:23-25,138`, missing expiry times and a null `jobId`: the X API may leave the times out, and a run is stored before X gives it a job.
+- `src/features/x/core/x-api-spend.ts:25,133-134`, `posts` and `users`: the daily usage report logs them (`x-api-usage.ts:64-65`).
+- `test/x-withdraw-tables.test.ts:34`, `item_aliases`: holds the short links the owner saves today.
+- `test/pasted-text.test.ts:260-265`, a `made:codex` picture with outcome `failed`: current state when Codex makes no picture.
+- `web/src/store/use-open-item.ts:13,21`, the held Item and reading order: they serve an Item that left the list while it is open.
+- `web/src/settings/ScopePicker.tsx:36-37` through `web/src/kit/CheckOption.tsx:31-32`, `name` and `value`: no code reads them, but they serve no earlier form.
+
+## Files
+- read: ~/.cache/threadsift-compat/src/web/src/base/filters.ts
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-pictures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/paste/PasteBox.tsx
+- read: ~/.cache/threadsift-compat/src/src/core/contract/digest-text.ts
+- read: ~/.cache/threadsift-compat/src/test/x-withdraw-tables.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/library-early.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0007_agent_change.sql
+- read: ~/.cache/threadsift-compat/src/extension/lib/state.ts
+- read: ~/.cache/threadsift-compat/src/test/x-api-spend.test.ts
+- read: ~/.cache/threadsift-compat/src/.github/actions/setup-pnpm/action.yml
+- read: ~/.cache/threadsift-compat/src/web/src/reader/ReaderOriginal.tsx
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-check-step.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-inline-room.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/use-open-item.ts
+- read: ~/.cache/threadsift-compat/src/test/x-oembed/reply-short.json
+- read: ~/.cache/threadsift-compat/src/.github/workflows/gate.yml
+- read: ~/.cache/threadsift-compat/src/test/restore-worker-fixtures.ts
+- read: ~/.cache/threadsift-compat/src/web/src/settings/restore-context.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/settings/token-revoke.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/CheckOption.tsx
+- read: ~/.cache/threadsift-compat/src/src/targets/node/codex-protocol.ts
+- read: ~/.cache/threadsift-compat/src/migrations/0002_one_digest.sql
+- read: ~/.cache/threadsift-compat/src/test/digest-prompt.test.ts
+- read: ~/.cache/threadsift-compat/src/tools/sample-instance/seed-highlights.ts
+- read: ~/.cache/threadsift-compat/src/skills/threadsift-api/SKILL.md
+- read: ~/.cache/threadsift-compat/src/src/features/paste/http/import-route.ts
+- read: ~/.cache/threadsift-compat/src/src/features/item/http/with-counts.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/list-order.ts
+- read: ~/.cache/threadsift-compat/src/src/core/contract/item-path.ts
+- read: ~/.cache/threadsift-compat/src/web/src/access/CodeText.tsx
+- read: ~/.cache/threadsift-compat/src/web/src/kit/use-copy-text.ts
+- read: ~/.cache/threadsift-compat/src/web/src/kit/use-file-picker.ts
+- read: ~/.cache/threadsift-compat/src/devenv.nix
+- read: ~/.cache/threadsift-compat/src/web/src/base/reveal.ts
+- read: ~/.cache/threadsift-compat/src/src/features/x/core/x-api-spend.ts
+- read: ~/.cache/threadsift-compat/src/test/pasted-text.test.ts
+- read: ~/.cache/threadsift-compat/src/web/src/store/delete-text.ts
+- read: ~/.cache/threadsift-compat/src/extension/tsconfig.json
+- read: ~/.cache/threadsift-compat/src/extension/lib/tab-result.ts

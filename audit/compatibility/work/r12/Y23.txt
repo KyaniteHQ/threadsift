@@ -1,0 +1,96 @@
+# Share Y23
+
+### Y23-1 The bot gets a Tidying under the old kind name `proposals`
+- Kind: removal
+- What / which older thing it serves: `kindForBot` renames the kind `tidy` to `proposals`, only because the skill that is installed on the owner's Bot knows the kind of the removed weekly runs and not `tidy`.
+- Places: in the share, `docs/architecture/ai-tasks-and-providers.md:36` (the whole bullet). Code: `src/features/ai/core/bot-task-kinds.ts:25` (`kindForBot`), its two calls `src/features/ai/core/bot-task-send.ts:62` and `src/features/ai/core/ai-task-read.ts:38`. Test: `test/bot-kinds-apply.test.ts:27` (name "under the name its installed skill knows") and `:38`. Skill: `bot/skills/threadsift/SKILL.md:61`. Roadmap: the sentence on `kindForBot` in item 3, `roadmap.md:27`.
+- Proof: today's job kinds hold `tidy` and no `proposals` (`src/core/contract/job-contract.ts:5-7`). Commit d33f7b97 (#1448) brought `kindForBot` together with `tidy`. The doc line gives the installed skill as its only reason. The bot script takes any kind that matches `[a-z][a-z_]{0,39}` (`bot/scripts/threadsift.sh:507`, `:552`, `:722`), so only the list in the skill decides. That list also names `topic_overview`, `topic_proposals` and `disagreement_proposals`, which no job kind creates.
+- Needs a step first: put `tidy` in the list of `SKILL.md:61` in place of the four old kinds, release the bot files and update the owner's Bot to them. Without that, the Bot answers `task-error unsupported-kind` to every Tidying. Let an open Tidying task end before the change.
+
+### Y23-2 CSS selector `.field-area`
+- Kind: removal
+- What / which older thing it serves: it styles the text box of the removed import page.
+- Places: `web/src/frame/page-parts.css:57` (keep `.field`) and `:70` (keep `.field:has(input:focus-visible)`).
+- Proof: these two lines are the only hits for `field-area` in the repository. The last element with the class was `web/src/import/ImportParts.tsx:86` (`field-area imp-box`), removed by 623d12bd (#1443). The three text areas of today (`web/src/kit/CopyableSecret.tsx:43`, `web/src/reader/NoteBox.tsx:159`, `web/src/reader/PastedText.tsx:87`) do not use it.
+- Needs a step first: none
+
+### Y23-3 Second parameter of `hasOpenJob`
+- Kind: removal
+- What / which older thing it serves: the optional `itemId` served two callers that are gone: the wait for a caller's Digest, and the queue of the Obsidian copy.
+- Places: `src/core/jobs/job-rows.ts:50-52` (`hasOpenJob`). `hasOpenJobOf` keeps its own `itemId`, because `src/core/jobs/job-engine.ts:72` passes one.
+- Proof: every call passes a kind or nothing (`digest-marker.ts:35,65,86`, `digest-opening.ts:19`, `digest-stored.ts:96`, `item-status.ts:13`, `digest-input.ts:57`, `made-picture.ts:33`, `thread-read.ts:73`, `x-owed-reads.ts:27`). At ebd81628 the two callers with an id were `CALLER_DIGEST_READY` and `vault-queue.ts:169`. 6a584e54 (#1439) and 11b9f845 (#1434) removed them.
+- Needs a step first: none
+
+### Y23-4 Reason "refused" for the saved address of the Grok Bot
+- Kind: removal
+- What / which older thing it serves: a second check of the stored webhook address at every load, with a state, a note and a notice of its own. Only a row that a build with a looser address rule saved could reach it.
+- Places: reached from the share at `src/features/ai/core/ai-load.ts:31-33`. Check: `src/features/ai/core/grok-bot-ready.ts:26`; its branch in `unreadyAsSave`, `:46`. Value: `src/core/contract/grok-bot-contract.ts:158` (`GROK_BOT_UNREADY`), which also feeds `X_BOT_STATES` (`src/core/contract/x-settings-contract.ts:12`). Note `bot-address-refused`: `src/core/contract/x-read-note.ts:19` and `:52`, `src/features/x/core/x-reader.ts:43`, text in `web/src/base/x-text.ts:53`.
+- Proof: `saveGrokBot` is the only writer of the address (`src/features/ai/core/grok-bot-settings.ts:128`), and its input has passed the same `allowedGrokBotUrl` (`grok-bot-contract.ts:43-46`). No backup module names the table `grok_bot_settings`, so a Restore cannot bring another address. An address changed by hand in the database does not reach the check either: the key is sealed to the address (`grok-bot-settings.ts:44` and `:119`), so it does not open, and `connectionOf` answers `unreadable` one line earlier. What rejects a bad address afterwards: the schema at the save, and the seal.
+- Keep: the value `refused` of a send or ping result (`src/features/ai/core/bot-task-send.ts`, `REFUSAL_OF_RESULT`; `grok-bot-task-test.ts`). That one comes from the request itself, when the network layer refuses the host (`test/grok-bot-network.test.ts:22`).
+- Needs a step first: save the Grok Bot address and key once more with today's build. If a stored Item holds the note `bot-address-refused` in `items.x_note`, clear it in the one conversion.
+
+### Y23-5 Unused `page` in the fetcher plug-in test
+- Kind: removal
+- What / which older thing it serves: a helper option for test cases that sent a captured page along. Those cases were deleted.
+- Places: `test/fetcher-plugins.test.ts:15-17` (`Supplied`), the parameter `supplied` at `:31-35`, and the import of `Json` at `:12`.
+- Proof: all three calls pass only an address (`:43`, `:59`, `:67`), so `supplied` is always `{}`. 28bc8046 (#1162) removed `PAGE` and the cases that used it and left the interface.
+- Needs a step first: none
+
+### Y23-6 "the removed Pins" in the doc on Tidying
+- Kind: removal
+- What / which older thing it serves: half a sentence explains today's design by a feature that no longer exists.
+- Places: `docs/architecture/ai-tasks-and-providers.md:34`, last sentence: "There is no table of old names, because that would be the removed Pins."
+- Proof: it is the only mention of Pins in `docs`, `src`, `web`, `GLOSSARY.md` and `roadmap.md`, so a reader cannot look the word up. d33f7b97 (#1448) added it. The two sentences before it (an old name can come back, and the next Tidying joins it again) state the current behaviour and stay.
+- Needs a step first: none
+
+## Looked old but stays
+- `src/core/contract/restore-contract.ts:89` `missing-files`, covered by `test/missing-text-fixtures.ts`: no Export of any version left a named file out on purpose (`ExportFileMissing` came with the first file Export, 83c66c9c, one day before the Restore of files). A zip that the owner edited or that lost entries still reaches it.
+- `src/features/backup/core/zip-read.ts:221` second read through `entryBytes`: our own zips always fit the first read, but a zip packed again by another tool can have long extra fields in its local headers.
+- `src/features/backup/core/zip.ts` ZIP64 parts: a current Export above 4 GiB or 65,534 entries needs them.
+- `web/src/reader/reader-text.ts:77` `read === undefined`: a Digest that an agent supplies has no count (`digest-publish.ts:112` writes null).
+- `web/src/reader/reader-text.ts:93` cause `older`: a Digest of an earlier text of the same Item, after a refresh.
+- `web/src/reader/reader-text.ts:20` `READER_STALE`: a failed reload in an open tab.
+- `web/src/base/x-api-text.ts:43-46` `partOld`, `partRecent`: today's Daily check splits itself after `job-failed` or `timed-out` (`src/features/x/core/x-check-slice.ts:12`).
+- `web/src/base/x-api-text.ts` `X_API_NOTICES`, `X_API_KEPT_NOTICES`, `VERIFY_REFUSALS`, `CHECK_REASONS`: each key has a writer in `src/features/x/core` today.
+- `web/src/settings/restore-fingerprint.ts:7` `inPage`: serves a browser that refuses local storage; `unknown` serves an upload begun in another browser.
+- `tools/theme-script.ts:21` fall back to the default option: a first visit has nothing stored.
+- `src/core/kernel/guards.ts:11` optional `: SQLITE_…` ending: the two databases, D1 and the container's SQLite, word the error differently.
+- `src/core/kernel/guards.ts:40` `evenIfOvertaken` returns its input: it marks a write for the check `check:writes`.
+- `src/core/schema/schema-checks.ts:24` `UninitializedDatabase`: refuses a database without its seed rows.
+- `src/core/contract/x-attribution.ts:10-11` nullable name and picture: an author can have one without the other (`src/features/item/core/x-reader-columns.ts:10`).
+- `docs/architecture/ai-tasks-and-providers.md:7` Digest jobs after a Provider save: Items saved today before a Provider is set.
+- `test/owed-reads.test.ts:78` and `:147` rows written by SQL: they stage notes and checks that today's build writes.
+
+## Files
+- `~/.cache/threadsift-compat/src/web/src/frame/page-parts.css` read
+- `~/.cache/threadsift-compat/src/docs/architecture/ai-tasks-and-providers.md` read
+- `~/.cache/threadsift-compat/src/web/src/base/x-api-text.ts` read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/zip-read.ts` read
+- `~/.cache/threadsift-compat/src/web/src/kit/HelpTip.tsx` read
+- `~/.cache/threadsift-compat/src/src/core/jobs/job-rows.ts` read
+- `~/.cache/threadsift-compat/src/web/src/reader/reader-text.ts` read
+- `~/.cache/threadsift-compat/src/web/src/app/ModuleBoundary.tsx` read
+- `~/.cache/threadsift-compat/src/web/src/base/clear-on-escape.ts` read
+- `~/.cache/threadsift-compat/src/test/missing-text-fixtures.ts` read
+- `~/.cache/threadsift-compat/src/web/src/access/ResetParts.tsx` read
+- `~/.cache/threadsift-compat/src/src/features/backup/core/zip.ts` read
+- `~/.cache/threadsift-compat/src/src/features/item/core/item-reading.ts` read
+- `~/.cache/threadsift-compat/src/src/core/contract/x-attribution.ts` read
+- `~/.cache/threadsift-compat/src/tools/checks/check.ts` read
+- `~/.cache/threadsift-compat/src/tools/theme-script.ts` read
+- `~/.cache/threadsift-compat/src/src/core/schema/schema-checks.ts` read
+- `~/.cache/threadsift-compat/src/vitest.worker.config.ts` read
+- `~/.cache/threadsift-compat/src/smoke/screen-checks.ts` read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/ai-load.ts` read
+- `~/.cache/threadsift-compat/src/src/core/contract/correction-contract.ts` read
+- `~/.cache/threadsift-compat/src/web/src/settings/ai-form-input.ts` read
+- `~/.cache/threadsift-compat/src/test/fetcher-plugins.test.ts` read
+- `~/.cache/threadsift-compat/src/src/features/ai/core/guarded-outcome.ts` read
+- `~/.cache/threadsift-compat/src/src/features/related/core/related-prepare.ts` read
+- `~/.cache/threadsift-compat/src/src/features/item/core/address-conditions.ts` read
+- `~/.cache/threadsift-compat/src/test/owed-reads.test.ts` read
+- `~/.cache/threadsift-compat/src/web/src/settings/restore-fingerprint.ts` read
+- `~/.cache/threadsift-compat/src/tools/extension-store-tags.ts` read
+- `~/.cache/threadsift-compat/src/src/core/kernel/guards.ts` read
+- `~/.cache/threadsift-compat/src/web/src/library/library-desk.css` read
+- `~/.cache/threadsift-compat/src/web/src/app/lazy-pages.tsx` read

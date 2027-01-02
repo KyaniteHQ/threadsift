@@ -1,0 +1,19 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- H04-12 -> T24-1 (both notices, `WithdrawnNote`, `withdrawn`, `rebuilt`, `verificationOf` and the test are all in its list; its step has the SQL for Items that already ended without a note). T28-14 is part of T24-1. Checked again: two writers can leave `fetch = 'unreadable'` beside an empty note, `rateLimitedFetch` and `gaveUpFetch` (`src/features/item/core/fetch-result.ts:43-71`). Both set a failure reason, so the card shows the failure title. A later Paste or refresh clears the reason only together with opening a new read. When an Export made during that read is restored, the Item gets the reason `gave-up` (`src/features/backup/core/restore-rewrites.ts:54`). So the two notices still need a damaged or foreign row, as T24-1 says. The "smaller cut" of the find (a note for the two calls) keeps the mechanism and is no separate removal.
+- H04-14 -> T24-8 (stays: the API text in `src/features/paste/http/save-route-text.ts:9` does not name `quoted`, so a caller that follows it would get 400)
+- H06-7 -> T24-1 (thread and verdicts) and T24-2 (`readSuppliedDigest` and the test "goes on without a Digest that it cannot read")
+- Q11-18 -> T24-8 (stays: the bot is a language model that can forget `"quoted": []`; the find brings the same argument and no new fact)
+- Q12-17 -> T24-1, T24-2 and T24-3 (the stored thread without `images`)
+- U3-4 -> T24-1 and T24-2
+- Y29-6 -> T24-7 (stays, tidying only: a plain list would take the place of the line; the find also names no older build that stored unfiltered photos)
+- Y32-8 -> T24-1 and T24-2 (its doubt, the refusal of a damaged row, is answered there: the strict parse throws and the check ends as `x-unconfirmed`)
+- Y34-4 -> T24-5 (same edit at `src/features/item/core/store-media.ts:56` and `:1`, same proof)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

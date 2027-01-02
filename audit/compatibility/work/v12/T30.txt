@@ -1,0 +1,21 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Q12-26 -> T30-4 (executors `http` and `caller`: `test/ai-task-lifecycle.test.ts:54`, `test/write-order.test.ts:31`, `test/x-withdraw-order.test.ts:54`), T30-12 (`shared.test` in `test/fetchers/first.mts:4`), T16-4 (`topic_proposals` in `test/bot-task-route.test.ts:128-137`), T23-6 (comment Highlight in `test/pasted-text.test.ts:256-259,275`). T23-6 deletes that Highlight instead of moving it to an X Item, because the code it tests goes too. `test/pasted-text.test.ts:4` in the script's comment is only an import line; the find itself means `test/fetchers/first.mts:4`
+- U2-8 -> T30-15 (all three parameters, with their tests)
+- U5-16 -> T30-12 (`signedInInstance`, `jumpToComments` and its import) and R5-T23-14 (`Fixture.kept`, both lines)
+- U5-17 -> T30-12 (all parameters except two), R1-T22-1 (`session` of `libraryHeader`) and T30-15 (`own` of `childNetworkEnvironment`)
+- U6-27 -> R10-T30-3 (stays). The find's example is true: `.impeccable/design.json:268` says inline code keeps the size of the text around it, and `DESIGN.md:239` says 0.88 times. No known entry names that line. It is tidying only: a wrong sentence in a generated file, where nothing goes away, and the new stamp by the skill that R10-T30-3 asks for corrects it
+- Y06-1 -> T30-3 (same places, and the two route texts as well)
+- Y18-9 -> T30-15 (`src/features/item/core/highlight-publish.ts:34,42`; the test changes at `test/item-writers-neighbour.test.ts:68,73,146-147`)
+- Y23-4 -> T30-3. `src/features/ai/core/ai-load.ts:31-33` needs no change: it passes the reason to `unreadyAsProvider`, which takes the shorter list as it is
+- Y29-8 -> T30-3 (delete after a step). `src/features/ai/core/grok-bot-ready.ts:38-40` needs no change: it names only `secret-missing` and `unreadable`. The find's doubt (the send does not check https, a user name or a query) does not save the check: Save applies the same rule, and the key is sealed to its address, so a changed address ends as `unreadable` one line earlier
+- Y43-6 -> T30-12 (`test/grok-bot-provider-save.test.ts:23`)
+- Y54-2 -> T30-12 (`test/item-writers-neighbour.test.ts:48,189,196`)
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

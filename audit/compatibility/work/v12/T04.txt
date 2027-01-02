@@ -1,0 +1,17 @@
+New removals: 0, new places or corrections: 0, new unsure: 0, new stays: 0
+
+## Covered
+- Y12-6 -> R1-T04-2 (stays). The entry lists the rule, its use and its test. The extra place, `src/features/backup/core/restore-rules.ts:5`, is only the import of `isRedditShareLink` and stays with the rule.
+  - The find's history is right, and was known: d912940c (#1400) removed `aliasAnswers` and added this refusal.
+  - Its one new argument is that an alias ending at `bit.ly` passes, so the rule would recognise an old form instead of making a general check. That does not change the verdict, because the two addresses behave differently today. Read in the code, with `parseLink` run on both:
+    - Reddit share link: `parseLink` gives `source: "other"`, so `redditReader` does not take it (`src/features/reddit/core/reddit-reader.ts:6`). `pageSourceReader` then returns `NOT_REQUESTED` for every Reddit address (`src/features/fetch/core/page-source-reader.ts:27`). Unless a fetcher plug-in takes the address first (`src/features/fetch/core/fetch-read.ts:50-52`), the Item is never requested.
+    - `bit.ly`: the same page reader requests it, and `SMALL_POLICY` follows Short links (`src/core/kernel/fetch-policies.ts:4-12`). It stops only when the link leads to Reddit or X.
+  - Concrete case that would break: an altered or damaged Export holds such a row, and the user pastes that Short link again. `heldRead` hands on the stored address (`src/features/paste/core/links-held.ts:17-34`) and `saveItem` saves with it (`src/features/paste/core/save-link.ts:252-273`). No other check in Restore refuses the row, as the find itself says. The rule is a plain refusal of invalid input, with no message or conversion for an old form.
+  - Correction to the find, not to the entry: without the rule the share link would not be "sent to the fetch" as a request. Without a fetcher plug-in that takes it, the job would end with no request.
+
+## Changes to known entries
+None.
+
+## New entries
+None.
+

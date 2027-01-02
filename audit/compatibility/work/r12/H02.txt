@@ -1,0 +1,163 @@
+# H02: commits 9a49daae..4b58abf1 (7 to 10 Nov 2026)
+
+### H02-1 Lookup of Items stored under an older YouTube spelling
+- Kind: removal
+- What / which older thing it serves: Finds an Item whose `normalized_url` was written by an earlier `parseLink` (`m.youtube.com`, extra query fields). Commit 72853412 (#899) added it with the words "When only older spellings exist, reuse the lowest matching Item id" and "Keep stored keys intact".
+- Places: `src/core/contract/share-addresses.ts:63` `storedAddressPaths`; `src/core/kernel/link-naming.ts:20-99` (`held`, `storedAddressesRead`, `storedAddresses`, `matchingAddresses`, `addressesOf`, `storedLink`), `:101-114` (the list `addresses` of `namingOf`), `:130` `firstStored`, `:134` `namedItem`. Callers: `src/features/access/core/agent-token-budget.ts:164`, `src/features/paste/core/links-held.ts:21,30-41`, `src/features/paste/core/page-save.ts:68`, `src/features/paste/core/save-link.ts:98,242`, `src/features/item/core/item-filters.ts:63,95`. Tests: `test/kernel-reads.test.ts:238-262`, `test/item-list-order.test.ts:122`. Docs: the sentence "The filter by web address passes every stored spelling" in `docs/architecture/speed.md`.
+- Proof: Every writer of today stores `parseLink(address).normalizedUrl`, and a second `parseLink` of that value changes nothing: a probe over 600,000 generated links found 0 changes (sampled, not a formal proof), and `test/link-identity.test.ts` asserts the same for its cases. So with empty storage only the exact match can hit. Both tests have to insert the old spelling by hand. What stays: the exact match on `items.normalized_url` and the lookup of short links in `item_aliases`. Also superfluous then: the check of `link.normalizedUrl` in `page-save.ts:71`, because `pageLinkRefusal` (`paste.ts:64`) has already measured the same value.
+- Needs a step first: Recompute `items.normalized_url` with today's `parseLink` in every Instance. Two Items of one video collide on the unique key, so merge those by hand without losing a Note or Highlight. Check `waiting_links.normalized_url` the same way. Then take a fresh Export, because a Restore of an older one brings the old keys back. Without the step, a paste of such a video makes a second Item.
+
+### H02-2 `spellingOf` parses the stored key again
+- Kind: removal
+- What / which older thing it serves: `parseLink(normalizedUrl).normalizedUrl` instead of `normalizedUrl`, for keys in an older spelling (same commit 72853412).
+- Places: `src/core/contract/link-place.ts:14` `spellingOf`
+- Proof: For a key that today's build wrote, both sides are equal (probe of H02-1). The comparison with `parseLink(originalUrl)` stays, because the original link can be a short link.
+- Needs a step first: the same as H02-1
+
+### H02-3 Second comparison in `capturesItem`
+- Kind: removal
+- What / which older thing it serves: `|| identity === parseLink(key).normalizedUrl` accepts a captured page for an Item whose stored key has an older spelling.
+- Places: `src/features/item/core/captured-page.ts:43`; it is also the Restore rule through `capturesItsItem` in `src/features/backup/core/restore-rules.ts:29`
+- Proof: With a key of today `parseLink(key).normalizedUrl === key`, so the second half equals the first. After the removal the first comparison refuses an old key.
+- Needs a step first: the same as H02-1, including the fresh Export
+
+### H02-4 Doc sentence "Existing duplicates stay"
+- Kind: removal
+- What / which older thing it serves: Says that rows made under an older `parseLink` or `catalogKey` rule stay as they are.
+- Places: `docs/architecture/database-and-search.md`, section Identity, "A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows. Existing duplicates stay"
+- Proof: It describes stored rows of earlier rules only. Replace it by the rule of `AGENTS.md`: such a change converts the stored rows once. The refusal of a key that differs from `catalogKey(name)` stays, because it refuses invalid input.
+- Needs a step first: the same as H02-1
+
+### H02-5 `'reddit'` in the CHECK of `thread_comments`
+- Kind: removal
+- What / which older thing it serves: Stored comments of Reddit threads (cc67dbce, slice 12a), which no build since 1a54df54 (#1438) writes.
+- Places: `src/core/schema/thread-tables.ts:63` `thread_comments_source_check`; `docs/architecture/database-and-search.md:38`, last clause
+- Proof: `THREAD_SOURCES` is `["x"]`, the check of `threads` already says `= 'x'`, and only `x-thread.ts` calls `threadNodesOf`. Migration 0002 deletes the Reddit rows. The doc says itself that the check "still names Reddit".
+- Needs a step first: every Instance has run migration 0002; the change itself belongs in the new baseline (H02-16) and needs a fresh Export
+
+### H02-6 Column `source` of both thread tables, and what hangs on it
+- Kind: removal
+- What / which older thing it serves: Tells Reddit threads from X threads (4a79c3ab, #685). Only X is left.
+- Places: `src/core/schema/thread-tables.ts:23,41` with the composite foreign keys `:29-32,59-62` and both source checks; `src/core/schema/item-tables.ts:72` unique index `items_id_source`; `src/core/contract/item-contract.ts:14-16` `THREAD_SOURCES`, `ThreadSource`; `src/features/item/core/thread-store.ts:45,52,62,90,108` (`Owner.source`); filters in `src/features/item/core/thread-removal.ts:40`, `src/features/x/core/x-check-ids.ts:12`, `src/features/x/core/x-check-locate.ts:86`; `src/features/backup/core/backup-tables.ts:36,41`; `test/restore-row-rules.test.ts` (`threads`, `thread_comments`); the line on `items_id_source` in `docs/architecture/database-and-search.md:64`
+- Proof: Both tables can hold one value only, so the column says nothing and each filter is always true. The index exists only as the target of the composite keys (the doc says so). One thing is lost: the database would no longer refuse a thread on an Item that is not from X. A plain foreign key on `item_id` keeps the cascade; if the owner wants that guard, this entry is his choice.
+- Needs a step first: new baseline and a fresh Export, because the columns are part of the Export
+
+### H02-7 A "more" row with a parent
+- Kind: removal
+- What / which older thing it serves: Reddit's "load more comments" inside a branch (cc67dbce).
+- Places: `src/core/contract/comment-view.ts:115` (`row.parentId === null || shown.has(row.parentId)`) and `:126`; `src/core/contract/comment-node.ts:25` (`...Place` of kind `more`)
+- Proof: `moreNode` (`src/features/source/core/thread-rows.ts:16`) is the only producer of kind `more` and always sets `parentId: null` and `depth: 0`. So the second half of the condition never decides, and the node needs neither field. The kind `more` itself stays, because X threads use it.
+- Needs a step first: every Instance has run migration 0002, which deleted the Reddit rows
+
+### H02-8 A comment without an author
+- Kind: removal
+- What / which older thing it serves: Deleted accounts in Reddit threads.
+- Places: `src/core/contract/comment-node.ts:15` (`author` nullable for kind `comment`); `web/src/reader/KeptComment.tsx:95`; `web/src/reader/Comments.tsx` `FoldButton` with `repliesToggleLabel(null)`; the empty-handle branch in `commentLines`, `src/features/item-note/core/item-note.ts`; the comment with `author: null` in `test/item-note-format.test.ts`
+- Proof: Every stored comment comes from a `ReplyEntry`, whose `author` is a string, and from `StoredReply.author`, which is `XHandle` (`src/core/contract/x-wire.ts`). A withdrawal deletes the reply row (`xRepliesDropped`) and never empties its author. The column stays nullable for `more`, and the plain label stays for stubs.
+- Needs a step first: every Instance has run migration 0002
+
+### H02-9 The Reader's drawing of a comment that is not from X
+- Kind: removal
+- What / which older thing it serves: The head line with `u/name` for comments of Reddit threads (slice 12b).
+- Places: `web/src/reader/KeptComment.tsx:103-107` (`source !== "x"`, `cm-author`); the prop `source` passed through `Node`, `Row`, `Replies`, `Thread` and `CommentTree` in `web/src/reader/Comments.tsx`; `.cm-author` in `web/src/reader/reader.css:534`; the parameter `source` of `commentLines` and `commentSection` in `src/features/item-note/core/item-note.ts`
+- Proof: Comment rows exist only for X (`threads_source_check`, `x-thread.ts`), so `source` is always `"x"` wherever a comment is drawn. `handleOf` itself stays, because `web/src/store/kept-strip.ts` uses it for the author of an Item.
+- Needs a step first: every Instance has run migration 0002
+
+### H02-10 Comment ids with letters and in any case
+- Kind: removal
+- What / which older thing it serves: Reddit's base-36 comment ids. `.toLowerCase()` came with c41ba5df (#834).
+- Places: `src/core/contract/comment-id.ts:5` `CommentId`; users `src/core/contract/digest-schema.ts:19,25`, `src/core/contract/highlight-contract.ts:15`, `web/src/reader/highlight-target.ts:19`
+- Proof: Only X replies can be named, and their id is `StatusIdSchema` (digits only, the same maximum length, `src/core/contract/x-wire.ts`). That schema can take the place of `CommentId` and refuses the letters.
+- Needs a step first: Highlights on old Reddit comments still hold such an id: migration 0002 set them to `gone` and kept `comment_id`. Convert them without losing the quote or its note, or the answer that lists them no longer fits its schema.
+
+### H02-11 Special treatment of Highlights on old Reddit comments
+- Kind: removal
+- What / which older thing it serves: Keeps the Highlights that owners made on Reddit comments before 1a54df54, when the pasted text of the Item is removed.
+- Places: `src/features/item/core/item-withdrawal.ts:45` (`isNull(highlights.commentId)` in `postHighlightsDropped`, whose only caller is `src/features/item/core/pasted-text.ts:101`); `src/features/item/core/withdrawal-read.ts:222` (`eq(items.source, "x")` in `markedXReplies`); the inserted row `'c1'`, `'a reply'` in `test/pasted-text.test.ts:257` and its assertion
+- Proof: `storePastedText` takes Reddit Items only, and a Reddit Item has no comments today, so a Highlight on a comment of one comes only from an earlier build. The same holds for the filter by Source beside `comment_id is not null`. The test has to insert the row by hand.
+- Needs a step first: convert those Highlights (as in H02-10). Without it, removing the pasted text deletes them, and the X check would be sent their Reddit ids.
+
+### H02-12 `items.reading_progress`
+- Kind: removal
+- What / which older thing it serves: The earlier reading progress in percent. Migration 0002 emptied it and turned it into `opened`.
+- Places: `src/core/schema/item-tables.ts:19-20,30-33,54,64-67` (column, `items_reading_progress_check`, `items_read_at_end_check`); `src/features/item/core/item-revision-triggers.ts:8`; `src/features/backup/core/backup-item-table.ts:31`; `tools/checks/writes/derived-rows.ts:320`; `NOT_COMPARED` in `test/restore-row-rules.test.ts`; `docs/architecture/database-and-search.md:38`
+- Proof: No code writes or reads the value, and the doc says it "stays, always null, because a table CHECK names it". That reason disappears with a new baseline.
+- Needs a step first: every Instance has run 0002, then the new baseline (H02-16)
+
+### H02-13 Column defaults that only an `ALTER TABLE` needed
+- Kind: removal
+- What / which older thing it serves: Values for the rows that existed when the column was added.
+- Places: `src/core/schema/digest-tables.ts:36-38` (`from_comments` default `'[]'`); `src/core/schema/ai-settings-tables.ts:55` (`language` default); test inserts that leave the columns out, such as `test/digest-placed.test.ts:28` and `test/restore-worker-fixtures.ts:26`
+- Proof: `digestReplaced` inserts a whole row (`typeof digests.$inferSelect` without `id`), and the row of `ai_settings_revision` is made once by the migrations, where a new baseline can name the language. The doc's own rule is "Give a column a DEFAULT only when an insert leaves it out". `highlights.note_revision` keeps its default, because `highlightInsert` leaves it out.
+- Needs a step first: new baseline (H02-16)
+
+### H02-14 Constraints hidden in column types
+- Kind: removal
+- What / which older thing it serves: `customType` columns whose type text carries a `constraint`, because a CHECK could only be added together with its column by `ALTER TABLE`.
+- Places: `src/core/schema/item-tables.ts:22-33` (`digestMarkerColumn`, `readingProgressColumn`); `src/core/schema/job-tables.ts:30-33` (`attemptSuppliedColumn`); `src/core/schema/ai-settings-tables.ts:45-47` (`languageColumn`); `src/core/schema/digest-tables.ts:17-25` (`fromCommentsColumn`: only its `dataType`, the JSON conversion stays); `src/core/schema/export-tables.ts:20` (`copyStateColumn`)
+- Proof: A table that is created whole can carry the same rule as a normal `check(...)`, as its neighbours do. No behaviour is lost when the rule moves there. That `ALTER TABLE` was the reason is read from the migrations for `language` and `from_comments` (0002) and `copy_state` (0001); for the ones already in 0000 it is an inference.
+- Needs a step first: new baseline (H02-16)
+
+### H02-15 Tests of single migrations and their fixtures
+- Kind: removal
+- What / which older thing it serves: They build a library of an earlier schema and check its conversion.
+- Places: `test/one-digest-migration.test.ts`, `test/tidy-migration.test.ts`, `test/change-scope-migration.test.ts`, `test/highlight-note-migration.test.ts`, `test/migration-fixtures.ts`
+- Proof: Each calls `olderLibrary` and then `converted`. An Instance that starts empty never converts a row. `test/d1-migrations.test.ts` stays, because it applies the chain to an empty database.
+- Needs a step first: the same as H02-16
+
+### H02-16 Migrations 0001 to 0008
+- Kind: removal
+- What / which older thing it serves: They convert databases of earlier builds: rebuilt tables, moved rows, tables made in 0000 and dropped later (`proposals`, `pins`, `log_entries`, `mirror_notes`, `reddit_account`, `openrouter_connect_transactions`, `catalog_version` and others).
+- Places: `migrations/0000_library.sql` to `migrations/0008_highlight_note.sql`, `migrations/meta`; the rules for converting in `docs/architecture/database-and-search.md:34-42` and `docs/architecture/export-backup-and-restore.md:38`
+- Proof: On an empty database every `UPDATE`, `DELETE` and copy in them touches no library row, and the `guards` lines find no Restore. One new baseline gives the same schema. The runner (`applyMigrations` in `src/targets/node/database.ts` and the one of the Worker) stays. Roadmap item 1 names this work.
+- Needs a step first: every real database has run 0008. Rewrite the records in `d1_migrations` of each one, or the baseline runs again over existing tables. Take a fresh Export and prove that it restores, because older ones are refused (`other-release`).
+
+### H02-17 Tools that rehearse a migration
+- Kind: removal, my choice
+- What / which older thing it serves: A general aid for future schema changes: applies pending migrations to a copy of a database, compares the rows and tests a rollback file.
+- Places: `tools/checks/migration-dry-run.ts`, `tools/checks/migration-compare.ts`, `docs/architecture/ci-releases-and-rollback.md:73-77`
+- Proof: Nothing in the product or the gate calls them; only the doc names them. Without them the owner loses the rehearsal on a copy before he converts a library with real Notes and Highlights. Keep them at least until the step of H02-16 is done.
+- Needs a step first: H02-16
+
+### H02-18 Version check of Claude Code
+- Kind: removal, my choice
+- What / which older thing it serves: Offers the recommended model only from Claude Code 2.1.354 on, so that an older installed program still works with its own default.
+- Places: `src/targets/node/claude-code.ts:43-57` (`VERSION_OUTPUT`, `supportsSonnet56`, `VERSION_UNKNOWN`), `:225-233` `recommendationOf`; the versions in `test/cli-sign-in.test.ts:66-67`; `--version` in `tools/sample-instance/fake-claude.ts:20`
+- Proof: This is an older build of another company's program, not of Threadsift, and a current volume can still hold one, so it is not dead. The guide installs the newest version. Without the check Settings always recommends `claude-sonnet-5-6`. I expect an older program to fail Verify with that model, but did not test it.
+- Needs a step first: update Claude Code in the container's volume and restart
+
+### H02-19 CSS class `field-area`
+- Kind: removal
+- What / which older thing it serves: The earlier import text box (`className="field-area imp-box"`), which 623d12bd (#1443) removed.
+- Places: `web/src/frame/page-parts.css:57,70`
+- Proof: No file outside these two selectors names the class. Commit 623d12bd removes the element that carried it. This comes from a CSS search of the whole tree, not from a commit of this slice.
+- Needs a step first: none
+
+## Looked old but stays
+- `ALIAS_RULE` in `restore-rules.ts:70`: refuses an alias that points at an unresolved Reddit share link. No build of today writes one, so it refuses invalid input and converts nothing.
+- `item_aliases` and `aliasRaised`: current behaviour for short links and Reddit share links.
+- `LONG_SAVED_LINK` and `holdsShortAddress`: an Item can have a long original link from a paste without a page.
+- Ceiling in `github-cooldown.ts:30-47`: written for older rows, but a clock that was set back still reaches it (`test/clock-set-back.test.ts`).
+- `finalKeyOf` and the temporary file names in `file-keys.ts`: a crash during a write leaves them today.
+- Comment state `"older"` in `comment-view.ts:89`: a stored Digest of an earlier text of the same Item, a current state.
+- Stub `"not-saved"` in `comment-view.ts`: an X reply whose parent is not in the thread (`walk` in `x-thread.ts`).
+- Highlight states `gone` and `ambiguous`, and `placeWithdrawn`: current results of a changed text or a withdrawn X post.
+- Fetch result `not-requested` with `x_note` null: an X post saved while no reader is set up.
+- Export failure `"replaced"`: still set by `export-state.ts`, `copy-upload.ts` and `export-job.ts`, not only by migrations.
+- `other-release` and `other-build`: they refuse an Export of another schema and convert nothing.
+- Triggers on `settings` that raise `ai_settings_revision`: introduced for writers that did not know the revision, but they are the only thing that raises it today when the Provider changes.
+- `acrossTabs` without `navigator.locks`: a container on plain HTTP has no such API.
+- `cachedValues` in `look-storage.ts`, and the `.catch` in `routing.ts`: they refuse damaged browser storage and an empty history state; no old form is named.
+- Reddit as a Source, with both kinds, oEmbed, the official box and pasted text: current support.
+- `isPlainCodeDrop`: written for Reddit comments, used for X replies today.
+- "Deploying beside the previous release" in `database-and-search.md:44`: states that nothing avoids the overlap; it serves no older build.
+- The disabled `@playwright/test` rule in `renovate.json`: follows nixpkgs, and the smoke tests use Playwright.
+
+## Covered
+- Read the full message of all 74 commits of the slice, without a keyword filter.
+- Checked in today's tree: links and identity, short links, page saves, Reddit and X threads, comments, Digests with Kept comments, GitHub fetch and token, CLI Providers, AI tasks, jobs and wait reasons, files and images, Highlights and Notes, catalog keys and case folding, Extension, browser storage, schema and all migrations, Renovate, tools and docs.
+- Searched with no result: data steps and the `updating` answer, `tools/pr-copy`, the `e2e` folder, `CONTEXT.md`, `docs/spec.md`, `PROJECTION_VERSION`, `threadsift.last-list`, `note-draft`, the Extension's fill of a Reddit Item, Workers AI and OpenRouter outside the migrations and one migration test.
+- Every wait reason, X read note and fetch result in the lists still has a place that produces it; for the two notes that only SQL writes (`bot-failed`, `bot-timed-out`) I looked at the SQL in `x-intake-state.ts`.
+- Partial: for the web app I searched for leftovers by name, by storage key and by CSS class (a rough script that found only H02-19) and did not read every component. The bot's script and skill, and `BOT_ADDRESSES`, are not in this slice and were only searched for words. Workflows were searched, not read line by line.
+- No test of the repository was run. The only code run was the probe of H02-1, in this folder.
+- "Every Instance has run the migration" and the state of stored rows were not checked; each step above says what the owner has to do.
