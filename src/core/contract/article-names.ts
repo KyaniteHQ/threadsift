@@ -19,7 +19,7 @@ const REPLY_NAME = /comment|discussion|repl/u;
 const LAST_PART =
   /^(?:advertisements?|sponsor(?:s|ed)?(?:-.*)?|promoted(?:-.*)?|newsletter|subscribe(?:-.*)?|(?:about-)?(?:the-)?author|see-also|read-(?:next|more|also)|further-reading|(?:related|recommended|latest)-(?:articles?|content|news|posts?|reads?|reading|stories)|more-(?:articles?|posts?|stories|from-.*|like-this))$/u;
 const DEFINITION_PANEL_LINKS = ".dfn-panel a[href]";
-const NUMBER_LINK = ".xref";
+const SECTION_LINK = /^(?:\p{Lu}\.)?\p{N}[\p{N}.]*$/u;
 const NOTE_MARK = /^\[\p{N}{1,4}\]$/u;
 const CONTROL_LABEL = /^(?:back|go|jump|return|scroll|skip)-(?:back-)?to-/u;
 const CONTROL_ADDRESS = /^#(?:content|top|site-content|page-header|main.*)$/iu;
@@ -247,7 +247,7 @@ function keepHeadingWords({ links, measures }: Survey): void {
 function keepLinkWords({ links, measures }: Survey, base: string): void {
   for (const { link, text, heading, block, around: aside } of links) {
     if (heading !== null || aside !== null || isNoteLink(link)) continue;
-    if (!WORD.test(text) && !link.matches(NUMBER_LINK)) continue;
+    if (!WORD.test(text) && !(link.matches(".xref") && SECTION_LINK.test(text))) continue;
     if (CONTROL_LABEL.test(slugOf(text))) continue;
 
     const address = link.getAttribute("href") ?? "";

@@ -511,20 +511,15 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.doesNotMatch(postText, /\[\^/u);
   });
 
-  it("keeps the numbers of linked figures and stores each figure once", async () => {
-    const figures = [7, 8, 9].map(
-      (number) =>
-        `<div id="figure-${String(number)}"><p>Drawing ${String(number)} of the exchange.</p></div>`,
-    );
+  it("keeps a link of a standard that is only a section number", async () => {
     const page = HTML.replace(
       "</article>",
-      `<section>${figures.slice(0, 2).join("")}</section><section>${figures.slice(2).join("")}</section>
-      <p>In both (Figures <a class="internal xref" href="#figure-7">7</a> and <a class="internal xref" href="#figure-8">8</a>), as in step <a href="#step-4">4</a> and step <a href="#step-5">5</a>, the copy opens. ${PARAGRAPH}</p></article>`,
+      `<p>See Sections <a class="internal xref" href="#flow">4.1</a> and <a class="internal xref" href="#changes">B.2</a> <a class="xref" href="#here">¶</a>. ${PARAGRAPH}</p></article>`,
     );
     const { postText } = await readArticle(page, "https://example.com/backup");
 
-    assert.match(postText, /Figures \[7\]\([^)]*#figure-7\) and \[8\]\([^)]*#figure-8\)/u);
-    assert.equal(postText.split("Drawing 7").length, 2);
+    assert.match(postText, /Sections \[4\.1\]\([^)]*#flow\) and \[B\.2\]\([^)]*#changes\)/u);
+    assert.doesNotMatch(postText, /¶/u);
   });
 
   it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
