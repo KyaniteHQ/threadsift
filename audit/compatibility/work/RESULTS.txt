@@ -1,3 +1,4 @@
 RESULT hunt round 8: kept 7 new entries (A 6, B 1, of them unsure 0), 4 changes kept. not clean
 RESULT hunt round 9: kept 2 new entries (A 2, B 0, of them unsure 0), 0 changes kept. not clean
 RESULT hunt round 10: kept 2 new entries (A 0, B 2, of them unsure 0), 1 changes kept. not clean
+STOPPED 2027-01-02 17:21 the files of hunt round 11 are on devbox but were not pushed, a check needs a look
