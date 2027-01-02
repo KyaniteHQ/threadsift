@@ -80,15 +80,21 @@ function trimmed(text: string, start: number, end: number) {
   return { from: start + lead, to: end - trail };
 }
 
-export function draftOf(selection: Selection): SelectionDraft | null {
+export function selectedText(selection: Selection): { body: HTMLElement; range: Range } | null {
   if (selection.rangeCount !== 1 || selection.isCollapsed) return null;
 
   const selected = selection.getRangeAt(0);
   const body = bodyOfWords(selected);
 
-  if (body === null) return null;
+  return body === null ? null : { body, range: rangeWithin(body, selected) };
+}
 
-  const range = rangeWithin(body, selected);
+export function draftOf(selection: Selection): SelectionDraft | null {
+  const selected = selectedText(selection);
+
+  if (selected === null) return null;
+
+  const { body, range } = selected;
   const target = targetOfKey(body.dataset["target"] ?? "");
   const projection = projectDom(body);
   const span = projection.spanOf(range);
